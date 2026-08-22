@@ -8,6 +8,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from typing import Any, Mapping
 
 import cv2
 import numpy as np
@@ -39,7 +40,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cluster-cosine", type=float, default=0.58)
     parser.add_argument("--minimum-cluster-samples", type=int, default=2)
     parser.add_argument("--maximum-samples-per-cluster", type=int, default=6)
-    parser.add_argument("--benchmark-disjoint", action="store_true", required=True)
+    role = parser.add_mutually_exclusive_group(required=True)
+    role.add_argument("--benchmark-disjoint", action="store_true")
+    role.add_argument(
+        "--target-video-review-only",
+        action="store_true",
+        help="Create anonymous, non-enrollment candidates from one target video.",
+    )
     return parser.parse_args()
 
 
@@ -51,6 +58,9 @@ def main() -> int:
         raise ValueError("end-sec must be after start-sec")
     if args.minimum_cluster_samples < 2:
         raise ValueError("minimum-cluster-samples must be at least two")
+    if args.target_video_review_only and len(args.video) != 1:
+        raise ValueError("target-video-review-only accepts exactly one video")
+    benchmark_disjoint = bool(args.benchmark_disjoint)
     adapter = OpenCvSFaceIdentityAdapter(
         str(args.detector_model),
         str(args.recognizer_model),
@@ -59,7 +69,8 @@ def main() -> int:
     observations: list[EnrollmentFaceObservation] = []
     sources = []
     for video_index, video_path in enumerate(args.video, start=1):
-        source_video_id = f"enrollment_{video_index:03d}"
+        source_prefix = "enrollment" if benchmark_disjoint else "target_video"
+        source_video_id = f"{source_prefix}_{video_index:03d}"
         sources.append(
             {
                 "source_video_id": source_video_id,
@@ -126,13 +137,16 @@ def main() -> int:
                 "samples": samples,
             }
         )
-    payload = {
-        "schema_version": "agu.face-enrollment-candidates.v1",
-        "benchmark_disjoint": True,
-        "producer": "agu_yunet_sface",
-        "model_id": adapter.model_id,
-        "sources": sources,
-        "config": {
+    payload = build_candidate_manifest_payload(
+        benchmark_disjoint=benchmark_disjoint,
+        producer=(
+            "agu_yunet_sface"
+            if benchmark_disjoint
+            else "agu_yunet_sface_target_video_review"
+        ),
+        model_id=adapter.model_id,
+        sources=sources,
+        config={
             "sample_interval_sec": args.sample_interval_sec,
             "start_sec": args.start_sec,
             "end_sec": args.end_sec,
@@ -141,9 +155,8 @@ def main() -> int:
             "cluster_cosine": args.cluster_cosine,
             "minimum_cluster_samples": args.minimum_cluster_samples,
         },
-        "clusters": clusters,
-    }
-    payload["manifest_sha256"] = _canonical_sha256({**payload, "manifest_sha256": ""})
+        clusters=clusters,
+    )
     args.manifest.parent.mkdir(parents=True, exist_ok=True)
     args.manifest.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
@@ -157,6 +170,40 @@ def main() -> int:
         )
     )
     return 0
+
+
+def build_candidate_manifest_payload(
+    *,
+    benchmark_disjoint: bool,
+    producer: str,
+    model_id: str,
+    sources: list[Mapping[str, Any]],
+    config: Mapping[str, Any],
+    clusters: list[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Build a sealed candidate manifest without assigning identities."""
+
+    source_role = (
+        "benchmark_disjoint_enrollment"
+        if benchmark_disjoint
+        else "target_video_review_only"
+    )
+    payload: dict[str, Any] = {
+        "schema_version": "agu.face-enrollment-candidates.v1",
+        "source_role": source_role,
+        "benchmark_disjoint": benchmark_disjoint,
+        "runtime_consumable": False,
+        "identity_verified": False,
+        "identity_assignment": "none",
+        "producer": producer,
+        "model_id": model_id,
+        "sources": [dict(source) for source in sources],
+        "config": dict(config),
+        "clusters": [dict(cluster) for cluster in clusters],
+        "manifest_sha256": "",
+    }
+    payload["manifest_sha256"] = _canonical_sha256(payload)
+    return payload
 
 
 def _extract_video_faces(

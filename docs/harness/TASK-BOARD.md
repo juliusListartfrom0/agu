@@ -36,6 +36,18 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 
 ## In Progress
 
+> Target-video face candidate boundary (2026-08-23): the existing
+> `build_face_enrollment_candidates.py` path now supports
+> `--target-video-review-only`. It emits a hash-sealed anonymous manifest with
+> `source_role=target_video_review_only`, `benchmark_disjoint=false`,
+> `runtime_consumable=false`, and `identity_verified=false`; the enrollment
+> approval path rejects it. On the supplied 805-second MOV, a full 3-second
+> YuNet/SFace smoke detected 48 face observations and retained one anonymous
+> four-sample cluster. Source/video and crop hashes verified. This is review
+> evidence only, not a roster, identity, or accuracy result. Focused face
+> enrollment/gallery tests: 44 passed; P2 remains
+> `blocked_external_authorization` and P5 remains `not_ready`.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample

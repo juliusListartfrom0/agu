@@ -334,6 +334,15 @@ python -m scripts.build_face_enrollment_candidates \
   --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
   --benchmark-disjoint
 
+# 目标比赛视频只生成匿名复核候选，不得作为 enrollment 或准确率验证集
+python -m scripts.build_face_enrollment_candidates \
+  --video /absolute/path/to/target.mov \
+  --output-dir analysis_outputs/target_face_review/crops \
+  --manifest analysis_outputs/target_face_review/candidates.json \
+  --detector-model /absolute/path/to/face_detection_yunet.onnx \
+  --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
+  --target-video-review-only
+
 # 可选：从大清单生成哈希绑定的审核子集，避免把未查看的聚类声明为已审核
 python -m scripts.select_face_enrollment_candidates \
   --candidates analysis_outputs/faces/candidates.json \
@@ -940,6 +949,15 @@ python -m scripts.build_face_enrollment_candidates \
   --detector-model /absolute/path/to/face_detection_yunet.onnx \
   --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
   --benchmark-disjoint
+
+# A target game can only produce anonymous review candidates; it is not enrollment or an accuracy split.
+python -m scripts.build_face_enrollment_candidates \
+  --video /absolute/path/to/target.mov \
+  --output-dir analysis_outputs/target_face_review/crops \
+  --manifest analysis_outputs/target_face_review/candidates.json \
+  --detector-model /absolute/path/to/face_detection_yunet.onnx \
+  --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
+  --target-video-review-only
 
 # Optional: create a hash-bound review subset without claiming unseen clusters were reviewed
 python -m scripts.select_face_enrollment_candidates \

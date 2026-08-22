@@ -18,6 +18,13 @@ does not promote a backend, change the default SFace path, or establish the
 - The default remains `opencv_sface_if_available`; gallery and query artifacts
   must use the same backend/model ID and are still protected by the existing
   quality, threshold, margin, provenance, and collision gates.
+- `scripts.build_face_enrollment_candidates` now has an explicit
+  `--target-video-review-only` mode. It emits the same hash-bound anonymous
+  clusters but marks them `source_role=target_video_review_only`,
+  `benchmark_disjoint=false`, `runtime_consumable=false`, and
+  `identity_verified=false`; the enrollment approval path rejects this mode.
+  This prevents target-video self-enrollment from being presented as an
+  independent accuracy or roster artifact.
 - The optional package was installed into the canonical `.venv` only for the
   local screen and was not added to AGU base requirements. The current local
   torch/package metadata combination is not a release dependency contract.

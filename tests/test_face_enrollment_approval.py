@@ -6,6 +6,7 @@ import json
 import pytest
 
 from scripts.approve_face_enrollment_candidates import approve_candidates
+from scripts.build_face_enrollment_candidates import build_candidate_manifest_payload
 
 
 def _candidates() -> dict[str, object]:
@@ -81,5 +82,34 @@ def test_face_enrollment_approval_rejects_duplicate_cluster_claim() -> None:
                     {"person_id": "p2", "cluster_ids": ["c1"]},
                 ],
                 "rejected_cluster_ids": ["c2", "c3"],
+            },
+        )
+
+
+def test_target_video_candidates_are_review_only_and_not_enrollment() -> None:
+    payload = build_candidate_manifest_payload(
+        benchmark_disjoint=False,
+        producer="agu_yunet_sface_target_video_review",
+        model_id="sface-test",
+        sources=[{"source_video_id": "target_video_001"}],
+        config={"sample_interval_sec": 3.0},
+        clusters=[],
+    )
+
+    assert payload["source_role"] == "target_video_review_only"
+    assert payload["benchmark_disjoint"] is False
+    assert payload["runtime_consumable"] is False
+    assert payload["identity_verified"] is False
+    assert payload["manifest_sha256"]
+
+    with pytest.raises(ValueError, match="benchmark-disjoint"):
+        approve_candidates(
+            payload,
+            {
+                "schema_version": "agu.face-enrollment-review.v1",
+                "candidate_manifest_sha256": payload["manifest_sha256"],
+                "reviewer": "test",
+                "persons": [],
+                "rejected_cluster_ids": [],
             },
         )
