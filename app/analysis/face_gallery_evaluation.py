@@ -101,6 +101,12 @@ def parse_face_gallery_query_manifest_payload(
     evaluation_split = _normalize_evaluation_split(payload.get("evaluation_split"))
 
     gallery_person_ids = {entry.person_id for entry in gallery.entries}
+    gallery_sample_hashes = {
+        sample_sha256.strip().lower()
+        for entry in gallery.entries
+        for sample_sha256 in entry.sample_sha256
+        if sample_sha256.strip()
+    }
     query_ids: set[str] = set()
     sample_hashes: set[str] = set()
     entries: list[FaceGalleryQueryManifestEntry] = []
@@ -129,6 +135,8 @@ def parse_face_gallery_query_manifest_payload(
                 or sample_sha256 in sample_hashes
             ):
                 raise ValueError(f"invalid query sample for {query_id}")
+            if sample_sha256 in gallery_sample_hashes:
+                raise ValueError(f"query sample overlaps face gallery enrollment: {path}")
             sample_hashes.add(sample_sha256)
             samples.append(FaceGalleryQueryManifestSample(path=path, sha256=sample_sha256))
         if len(samples) < 2:

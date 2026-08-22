@@ -135,6 +135,11 @@ source manifest, and YuNet/SFace model mismatch fails closed. This provides a
 repeatable preparation path once independently labeled held-out crops exist;
 it does not create labels or make the current user video a benchmark.
 
+The manifest parser also rejects any query crop whose SHA-256 already appears
+in a gallery enrollment entry. This is a fail-closed provenance guard against
+query/gallery sample leakage; a query set that reuses enrollment material is
+not eligible for development calibration or held-out accuracy evaluation.
+
 The manifest declares `evaluation_split=development` or `heldout`; missing
 values retain the backward-compatible `heldout` default. The calibration CLI
 rejects anything other than an explicit `development` artifact, so a legacy or

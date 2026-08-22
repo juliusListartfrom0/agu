@@ -459,6 +459,52 @@ def test_face_gallery_query_builder_seals_manifest_and_model_output(tmp_path: Pa
     assert parsed.queries[0].quality == pytest.approx(0.90)
 
 
+def test_face_gallery_query_manifest_rejects_gallery_enrollment_overlap(tmp_path: Path) -> None:
+    gallery = parse_face_gallery(
+        seal_face_gallery_payload(
+            {
+                "model_id": "sface-test",
+                "source_manifest_sha256": "manifest",
+                "benchmark_disjoint": True,
+                "entries": [
+                    {
+                        "person_id": "player-01",
+                        "embedding": [1.0, 0.0],
+                        "sample_count": 3,
+                        "quality": 0.90,
+                        "sample_sha256": ["a" * 64],
+                    },
+                    {
+                        "person_id": "player-02",
+                        "embedding": [0.0, 1.0],
+                        "sample_count": 3,
+                        "quality": 0.90,
+                    },
+                ],
+            }
+        )
+    )
+    manifest_payload = _query_manifest(tmp_path, gallery)
+    manifest_payload = seal_face_gallery_query_manifest_payload(
+        {
+            **manifest_payload,
+            "manifest_sha256": "",
+            "entries": [
+                {
+                    **manifest_payload["entries"][0],
+                    "samples": [
+                        {**manifest_payload["entries"][0]["samples"][0], "sha256": "a" * 64},
+                        manifest_payload["entries"][0]["samples"][1],
+                    ],
+                }
+            ],
+        }
+    )
+
+    with pytest.raises(ValueError, match="overlaps face gallery enrollment"):
+        parse_face_gallery_query_manifest_payload(manifest_payload, gallery)
+
+
 def test_face_gallery_query_builder_rejects_changed_crop_and_model(tmp_path: Path) -> None:
     gallery = _gallery()
     manifest_payload = _query_manifest(tmp_path, gallery)
