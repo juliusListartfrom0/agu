@@ -200,6 +200,13 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > returned `1 passed` in the same bounded run. No exact-SHA production
 > authorization, Module-A execution, or production artifact was created.
 
+> Local API smoke recheck (2026-08-23): with the documented `vlm_mode=off`
+> request field, AGU returned HTTP 200 for `/health` and `/ready`; task
+> `c1825bdef79f4442afb80ba6a5b5d367` reached `completed`, `progress=100`, and
+> `error=null` on the two-frame `examples/adam.mp4` smoke. The service was
+> stopped afterward. This validates the API task contract only and changes no
+> identity, P2, or P5 gate.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,

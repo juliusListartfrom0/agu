@@ -47,11 +47,26 @@ therefore not an accuracy or roster proof.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `2.20
+The current read-only memory check reports aggregate Codex RSS of about `1.72
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
 memory check before continuing.
+
+## Local API smoke — 2026-08-23
+
+The canonical local FastAPI hook was rerun with the documented `vlm_mode=off`
+field and a two-frame `examples/adam.mp4` request:
+
+```text
+/health -> 200 {"status":"ok"}
+/ready  -> 200 {"status":"ready"}
+task_id=c1825bdef79f4442afb80ba6a5b5d367
+final status=completed progress=100 error=null
+```
+
+The service was stopped after the poll. This validates the existing API task
+contract only; it does not create player identity, VLM, P2, or P5 evidence.
 
 ## Next actions
 
