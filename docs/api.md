@@ -306,8 +306,11 @@ It also requires every gallery person to have at least two known queries by defa
 
 Use `scripts.build_face_gallery_queries` to construct that artifact from a sealed
 `agu.face-gallery-query-manifest.v1` crop manifest. The builder checks every crop SHA-256, reuses the
-configured local YuNet/SFace adapter, and binds the output to both the source manifest and the exact
-gallery hash. It is an offline preparation command and is not part of the runtime API.
+configured local YuNet/SFace adapter, rejects any crop SHA-256 already present in the gallery
+enrollment samples, and binds the output to both the source manifest and the exact gallery hash.
+It is an offline preparation command and is not part of the runtime API. The input labels must still
+come from an independently reviewed source; Wikimedia candidate manifests marked
+`identity_verified=false` are not held-out ground truth.
 
 `scripts.calibrate_face_gallery` may search similarity and margin grids on a labeled development
 artifact whose `evaluation_split` is explicitly `development`; held-out or legacy artifacts are
