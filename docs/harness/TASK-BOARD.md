@@ -59,6 +59,15 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > fragmentation, and an actual enrollment approval call rejected the subset.
 > Selector tests: `8 passed`; P2/P5 unchanged.
 
+> Anonymous cluster review artifact (2026-08-23):
+> `record_target_face_review.py` now seals exhaustive target-video group
+> decisions without `person_id`, `team_id`, `jersey_number`, or runtime use.
+> The real Top-12 review groups clusters `0001`/`0004` as a preliminary
+> `candidate_same_person` hypothesis and leaves the other ten unresolved;
+> output SHA `f69a6b56...eaf28de7`. This remains identity-unverified and does
+> not alter gallery, API, accuracy, P2, or P5 state. Focused new tests: `3
+> passed`.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample

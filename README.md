@@ -350,6 +350,12 @@ python -m scripts.select_face_enrollment_candidates \
   --cluster-id face-cluster-0002 \
   --output analysis_outputs/target_face_review/review_subset.json
 
+# 封存穷举的匿名复核/合并决定；不会生成 person_id 或可运行时图库
+python -m scripts.record_target_face_review \
+  --candidates analysis_outputs/target_face_review/review_subset.json \
+  --decisions /absolute/path/to/target_face_review_decisions.json \
+  --output analysis_outputs/target_face_review/review.json
+
 # 可选：从大清单生成哈希绑定的审核子集，避免把未查看的聚类声明为已审核
 python -m scripts.select_face_enrollment_candidates \
   --candidates analysis_outputs/faces/candidates.json \
@@ -972,6 +978,12 @@ python -m scripts.select_face_enrollment_candidates \
   --cluster-id face-cluster-0001 \
   --cluster-id face-cluster-0002 \
   --output analysis_outputs/target_face_review/review_subset.json
+
+# Seal exhaustive anonymous review/merge decisions; this never creates person_id or a runtime gallery.
+python -m scripts.record_target_face_review \
+  --candidates analysis_outputs/target_face_review/review_subset.json \
+  --decisions /absolute/path/to/target_face_review_decisions.json \
+  --output analysis_outputs/target_face_review/review.json
 
 # Optional: create a hash-bound review subset without claiming unseen clusters were reviewed
 python -m scripts.select_face_enrollment_candidates \

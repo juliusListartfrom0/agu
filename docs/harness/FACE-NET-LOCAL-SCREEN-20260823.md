@@ -28,6 +28,10 @@ does not promote a backend, change the default SFace path, or establish the
 - `scripts.select_face_enrollment_candidates` preserves this boundary when
   selecting an explicit target-video review subset; it does not convert the
   subset into a benchmark-disjoint enrollment manifest.
+- `scripts/record_target_face_review.py` seals exhaustive anonymous group
+  decisions. It permits a review-only `candidate_same_person` grouping, but
+  rejects identity fields and always emits `identity_verified=false` and
+  `runtime_consumable=false`.
 - The optional package was installed into the canonical `.venv` only for the
   local screen and was not added to AGU base requirements. The current local
   torch/package metadata combination is not a release dependency contract.
@@ -145,6 +149,15 @@ under different views, so the cluster count is not a player count and no
 automatic cross-cluster merge is promoted. An actual approval call against the
 top-12 artifact failed closed with `enrollment candidates must be
 benchmark-disjoint`.
+
+The top-12 review-only artifact was then given a preliminary anonymous review:
+clusters `0001` and `0004` were recorded as a `candidate_same_person` group
+based on visual consistency, while the other ten clusters remain
+`unresolved`. The sealed review artifact has 11 anonymous groups, no rejected
+clusters, no identity fields, and manifest SHA
+`f69a6b56ec2d16e782a4dd8be246d52fa8f30401bc3070ef4580a8d1eaf28de7`. This is
+an auditable review hypothesis, not a verified player identity or an input to
+the runtime gallery.
 
 ## License and release boundary
 
