@@ -89,6 +89,18 @@ existing local gallery is not promoted to a production roster by this change.
   VLM-raw-response-free report is retained at
   `analysis_outputs/local_vlm_full_video_report_bed2aa0a.json`.
 
+- A bounded 0–30 second VLM-off smoke configured
+  `analysis_outputs/face_enrollment_candidates_july04_full/face_gallery.json`
+  and completed with `/health=ok`, `/ready=ready`, and task
+  `status=completed`, `progress=100`, `error=null`. The sealed gallery loaded
+  successfully. AGU emitted 12 identity-feature records: 11 were not evaluated
+  because the clip did not contain enough usable face evidence, and one was
+  rejected with `rejected_quality` because its SFace quality was `0.5163`, below
+  the runtime `0.65` gate. Direct gallery matches remained zero and no named
+  identity was propagated. The gallery manifest's `enrollment_001` has the
+  exact SHA-256 of the supplied July04 video, so this run is functional wiring
+  evidence only and is excluded from independent accuracy or held-out claims.
+
 ## Held-out evaluation contract
 
 `app/analysis/face_gallery_evaluation.py` and
