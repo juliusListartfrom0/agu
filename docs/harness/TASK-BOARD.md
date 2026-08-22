@@ -41,6 +41,15 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 ## In Progress
 
+> API contract boundary hardening (2026-08-23): `AnalysisRequest` now uses
+> `extra="forbid"`, so stale or misspelled request fields are rejected with
+> HTTP 422 before a task is created. This prevents an ignored `vlm_enabled`
+> field from silently falling back to the default `low-confidence` VLM mode;
+> clients must use the documented `vlm_mode` field. Regression coverage is in
+> `tests/test_analysis_request_contract.py`; the local service hook with
+> `vlm_mode=off` still completed successfully. P2 remains
+> `blocked_external_authorization` and P5 remains `not_ready`.
+
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports
 > `--target-video-review-only`. It emits a hash-sealed anonymous manifest with

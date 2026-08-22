@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Size2D(BaseModel):
@@ -539,6 +539,12 @@ class LongVideoAnalysisResponse(BaseModel):
 
 class AnalysisRequest(BaseModel):
     """Payload for running a new analysis pipeline."""
+
+    # Reject misspelled or stale client fields at the API boundary.  In
+    # particular, silently ignoring ``vlm_enabled`` would leave the default
+    # ``low-confidence`` mode active instead of honoring the caller's intent.
+    model_config = ConfigDict(extra="forbid")
+
     video_path: str = Field(..., description="Path to the video file to analyze.")
     vlm_mode: str = Field(
         default="low-confidence", 

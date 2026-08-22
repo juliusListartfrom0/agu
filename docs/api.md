@@ -67,6 +67,11 @@ Request body:
 }
 ```
 
+The request schema rejects unknown fields with HTTP `422` before a task is
+created. Use `vlm_mode` (`off`, `low-confidence`, or `always`) to control VLM
+behavior; the legacy-looking `vlm_enabled` field is not accepted and must not
+be used as a substitute.
+
 Response body:
 
 ```json

@@ -153,6 +153,9 @@ python -m app.cli report \
   --output-dir analysis_outputs/<task_id>-report
 ```
 
+请求中的未知字段会在创建任务前返回 `422`。VLM 使用 `vlm_mode`（`off`、
+`low-confidence` 或 `always`）控制；不要使用未纳入契约的 `vlm_enabled` 字段。
+
 CLI 预设：
 
 - `fast`：关闭 VLM，降低跟踪分辨率和采样频率，适合冒烟。
@@ -801,6 +804,10 @@ python -m app.cli report \
   --video /absolute/path/to/game.mp4 \
   --output-dir analysis_outputs/<task_id>-report
 ```
+
+Unknown request fields are rejected with `422` before a task is created. Use
+`vlm_mode` (`off`, `low-confidence`, or `always`) to control VLM behavior;
+`vlm_enabled` is not part of the API contract.
 
 CLI presets:
 
