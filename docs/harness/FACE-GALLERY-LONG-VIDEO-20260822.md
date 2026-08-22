@@ -59,8 +59,9 @@ existing local gallery is not promoted to a production roster by this change.
   suite: 2,197 passed, 5 skipped, 15 warnings. Harness and local FastAPI
   health/ready/task smoke passed.
 
-- Held-out evaluator tests, including the CLI fixture: 4 passed. Full
-  repository suite after adding the evaluator: 2,201 passed, 5 skipped,
+- Held-out evaluator tests, including the CLI fixture and tiny-fixture gate: 5
+  passed. Full repository suite after strengthening the evaluator gate: 2,202
+  passed, 5 skipped,
   15 warnings. The local service smoke again returned `/health=ok`,
   `/ready=ready`, and a bounded VLM-off analysis task reached
   `status=completed`, `progress=100`, `error=null`.
@@ -77,8 +78,9 @@ IDs and unknown-person queries with `expected_person_id=null`.
 
 The evaluator reports known recall, known precision, false-accept rate,
 rejection rate, and per-query decisions. Its default acceptance gate requires
-known recall >= 0.80 and false-accept rate <= 0.05, with at least one known and
-one unknown query; these thresholds are configurable. Exit code `0` means the
+known recall >= 0.80 and false-accept rate <= 0.05, with at least 20 known and
+20 unknown queries; the count and metric thresholds are configurable. Lower
+counts are reserved for fixtures or explicitly labeled exploratory runs. Exit code `0` means the
 gate passed and exit code `2` means it did not. Query embeddings and labels are
 never loaded by the runtime API. Until a separately labeled held-out bundle is
 available, this remains a measurement mechanism rather than an accuracy claim.

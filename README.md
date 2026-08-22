@@ -372,12 +372,14 @@ python -m scripts.evaluate_face_gallery \
   --queries analysis_outputs/game/heldout_face_queries.json \
   --minimum-known-recall 0.80 \
   --maximum-false-accept-rate 0.05 \
+  --minimum-known-queries 20 \
+  --minimum-unknown-queries 20 \
   --output analysis_outputs/game/face_gallery_evaluation.json
 ```
 
 查询集必须使用 `agu.face-gallery-query.v1`、声明
 `benchmark_disjoint=true`，同时包含已知球员和未知人员样本，并绑定图库 hash、查询清单 hash
-和自身 artifact hash。评估器只有在已知召回率和未知误接受率都达标、且不存在模型不一致时返回退出码 `0`；退出码 `2`
+和自身 artifact hash。默认至少需要 20 个已知查询和 20 个未知查询；评估器只有在已知召回率和未知误接受率都达标、且不存在模型不一致时返回退出码 `0`；退出码 `2`
 表示门禁未通过。当前本地视频/现有图库不是 held-out 基准，不能用来产生准确率结论。
 
 验收比赛本身不得用于补录该比赛缺失的球员人脸；否则会破坏独立验收。球衣号码只能作为人脸名单内的注册属性：运行时仍由 AGU OCR/VLM 从原片读取，并要求同队、分区一致和置信度门禁后才能传播该人脸身份。无法严格匹配时应保留 `unknown`，不能用球衣颜色、轨迹顺序或 Codex 猜测代替身份真值。

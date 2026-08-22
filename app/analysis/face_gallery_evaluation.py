@@ -130,8 +130,8 @@ def evaluate_face_gallery_queries(
     minimum_query_quality: float = 0.65,
     minimum_known_recall: float = 0.80,
     maximum_false_accept_rate: float = 0.05,
-    minimum_known_queries: int = 1,
-    minimum_unknown_queries: int = 1,
+    minimum_known_queries: int = 20,
+    minimum_unknown_queries: int = 20,
 ) -> dict[str, Any]:
     """Evaluate known and unknown held-out face queries with explicit gates."""
 

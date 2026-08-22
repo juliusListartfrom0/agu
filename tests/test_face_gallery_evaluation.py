@@ -91,6 +91,8 @@ def test_face_gallery_evaluation_reports_correct_reject_and_false_accept() -> No
         parse_face_gallery_query_payload(artifact, gallery).queries,
         minimum_known_recall=0.80,
         maximum_false_accept_rate=0.05,
+        minimum_known_queries=1,
+        minimum_unknown_queries=1,
     )
 
     assert result["metrics"]["correct_match_count"] == 2
@@ -132,6 +134,8 @@ def test_face_gallery_evaluation_accepts_known_queries_when_unknown_is_rejected(
         parse_face_gallery_query_payload(artifact, gallery).queries,
         minimum_known_recall=0.80,
         maximum_false_accept_rate=0.05,
+        minimum_known_queries=1,
+        minimum_unknown_queries=1,
     )
 
     assert result["accepted"] is True
@@ -173,6 +177,35 @@ def test_face_gallery_evaluation_rejects_tampered_or_wrong_gallery_artifact() ->
     )
     with pytest.raises(ValueError, match="gallery hash does not match"):
         parse_face_gallery_query_payload(artifact, wrong_gallery)
+
+
+def test_face_gallery_evaluation_default_gate_rejects_tiny_fixture() -> None:
+    gallery = _gallery()
+    artifact = _query_artifact(
+        {
+            "query_id": "known-01",
+            "expected_person_id": "player-01",
+            "embedding": [1.0, 0.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        },
+        {
+            "query_id": "unknown-01",
+            "expected_person_id": None,
+            "embedding": [0.70710678, 0.70710678],
+            "sample_count": 3,
+            "quality": 0.90,
+        },
+    )
+
+    result = evaluate_face_gallery_queries(
+        gallery,
+        parse_face_gallery_query_payload(artifact, gallery).queries,
+    )
+
+    assert result["accepted"] is False
+    assert result["metrics"]["minimum_known_queries"] == 20
+    assert result["metrics"]["minimum_unknown_queries"] == 20
 
 
 def test_face_gallery_evaluation_cli_writes_gated_result(
@@ -231,6 +264,10 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
             str(query_path),
             "--output",
             str(output_path),
+            "--minimum-known-queries",
+            "1",
+            "--minimum-unknown-queries",
+            "1",
         ],
     )
 

@@ -30,8 +30,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--minimum-query-quality", type=float, default=0.65)
     parser.add_argument("--minimum-known-recall", type=float, default=0.80)
     parser.add_argument("--maximum-false-accept-rate", type=float, default=0.05)
-    parser.add_argument("--minimum-known-queries", type=int, default=1)
-    parser.add_argument("--minimum-unknown-queries", type=int, default=1)
+    parser.add_argument(
+        "--minimum-known-queries",
+        type=int,
+        default=20,
+        help="Minimum labeled known-person queries required by the gate (default: 20)",
+    )
+    parser.add_argument(
+        "--minimum-unknown-queries",
+        type=int,
+        default=20,
+        help="Minimum labeled unknown-person queries required by the gate (default: 20)",
+    )
     return parser.parse_args()
 
 
