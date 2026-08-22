@@ -44,6 +44,7 @@ class FaceGalleryQueryArtifact:
 class FaceGalleryQueryManifestSample:
     path: str
     sha256: str
+    bbox: tuple[int, int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -138,7 +139,13 @@ def parse_face_gallery_query_manifest_payload(
             if sample_sha256 in gallery_sample_hashes:
                 raise ValueError(f"query sample overlaps face gallery enrollment: {path}")
             sample_hashes.add(sample_sha256)
-            samples.append(FaceGalleryQueryManifestSample(path=path, sha256=sample_sha256))
+            samples.append(
+                FaceGalleryQueryManifestSample(
+                    path=path,
+                    sha256=sample_sha256,
+                    bbox=_normalize_query_bbox(sample.get("bbox"), path=path),
+                )
+            )
         if len(samples) < 2:
             raise ValueError(f"query {query_id} must contain at least two samples")
         entries.append(
@@ -184,6 +191,14 @@ def build_face_gallery_query_payload(
             image = read_image(path)
             if image is None or image.size == 0:
                 raise ValueError(f"unable to read query sample: {sample.path}")
+            if sample.bbox is not None:
+                x1, y1, x2, y2 = sample.bbox
+                height, width = image.shape[:2]
+                x1, y1 = max(0, x1), max(0, y1)
+                x2, y2 = min(width, x2), min(height, y2)
+                if x2 <= x1 or y2 <= y1:
+                    raise ValueError(f"invalid query sample bbox: {sample.path}")
+                image = image[y1:y2, x1:x2].copy()
             crops.append(image)
         result = adapter.embed_player_crops(crops)
         if result is None:
@@ -566,6 +581,32 @@ def _is_sha256(value: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _normalize_query_bbox(
+    value: Any,
+    *,
+    path: str,
+) -> tuple[int, int, int, int] | None:
+    if value is None:
+        return None
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence) or len(value) != 4:
+        raise ValueError(f"invalid query sample bbox: {path}")
+    coordinates: list[int] = []
+    for raw_coordinate in value:
+        if isinstance(raw_coordinate, bool):
+            raise ValueError(f"invalid query sample bbox: {path}")
+        try:
+            coordinate = float(raw_coordinate)
+        except (TypeError, ValueError):
+            raise ValueError(f"invalid query sample bbox: {path}") from None
+        if not np.isfinite(coordinate) or coordinate < 0.0:
+            raise ValueError(f"invalid query sample bbox: {path}")
+        coordinates.append(int(round(coordinate)))
+    x1, y1, x2, y2 = coordinates
+    if x2 <= x1 or y2 <= y1:
+        raise ValueError(f"invalid query sample bbox: {path}")
+    return (x1, y1, x2, y2)
 
 
 def _normalize_evaluation_split(value: object) -> str:

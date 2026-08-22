@@ -459,6 +459,48 @@ def test_face_gallery_query_builder_seals_manifest_and_model_output(tmp_path: Pa
     assert parsed.queries[0].quality == pytest.approx(0.90)
 
 
+def test_face_gallery_query_builder_applies_optional_sample_bbox(tmp_path: Path) -> None:
+    gallery = _gallery()
+    manifest_payload = _query_manifest(tmp_path, gallery)
+    first_entry = manifest_payload["entries"][0]
+    manifest_payload = seal_face_gallery_query_manifest_payload(
+        {
+            **manifest_payload,
+            "manifest_sha256": "",
+            "entries": [
+                {
+                    **first_entry,
+                    "samples": [
+                        {**first_entry["samples"][0], "bbox": [1, 2, 10, 12]},
+                        first_entry["samples"][1],
+                    ],
+                }
+            ],
+        }
+    )
+    manifest = parse_face_gallery_query_manifest_payload(manifest_payload, gallery)
+    assert manifest.entries[0].samples[0].bbox == (1, 2, 10, 12)
+
+    class _RecordingFaceAdapter(_FakeFaceAdapter):
+        def __init__(self) -> None:
+            self.crop_shapes = []
+
+        def embed_player_crops(self, crops):
+            self.crop_shapes.append([tuple(crop.shape) for crop in crops])
+            return super().embed_player_crops(crops)
+
+    adapter = _RecordingFaceAdapter()
+    build_face_gallery_query_payload(
+        manifest,
+        gallery,
+        adapter,
+        resolve_path=lambda raw_path: tmp_path / raw_path,
+        read_image=lambda path: cv2.imread(str(path)),
+    )
+
+    assert adapter.crop_shapes == [[(10, 9, 3), (24, 24, 3)]]
+
+
 def test_face_gallery_query_manifest_rejects_gallery_enrollment_overlap(tmp_path: Path) -> None:
     gallery = parse_face_gallery(
         seal_face_gallery_payload(
