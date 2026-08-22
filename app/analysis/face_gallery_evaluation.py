@@ -99,6 +99,11 @@ def parse_face_gallery_query_manifest_payload(
     source_manifest_sha256 = str(payload.get("source_manifest_sha256") or "").strip()
     if not _is_sha256(source_manifest_sha256):
         raise ValueError("query source manifest hash is required")
+    if (
+        _is_sha256(gallery.source_manifest_sha256)
+        and source_manifest_sha256 == gallery.source_manifest_sha256.lower()
+    ):
+        raise ValueError("query source manifest must differ from gallery enrollment source")
     evaluation_split = _normalize_evaluation_split(payload.get("evaluation_split"))
 
     gallery_person_ids = {entry.person_id for entry in gallery.entries}

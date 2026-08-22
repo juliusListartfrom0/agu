@@ -547,6 +547,43 @@ def test_face_gallery_query_manifest_rejects_gallery_enrollment_overlap(tmp_path
         parse_face_gallery_query_manifest_payload(manifest_payload, gallery)
 
 
+def test_face_gallery_query_manifest_rejects_same_source_manifest(tmp_path: Path) -> None:
+    gallery = parse_face_gallery(
+        seal_face_gallery_payload(
+            {
+                "model_id": "sface-test",
+                "source_manifest_sha256": "b" * 64,
+                "benchmark_disjoint": True,
+                "entries": [
+                    {
+                        "person_id": "player-01",
+                        "embedding": [1.0, 0.0],
+                        "sample_count": 3,
+                        "quality": 0.90,
+                    },
+                    {
+                        "person_id": "player-02",
+                        "embedding": [0.0, 1.0],
+                        "sample_count": 3,
+                        "quality": 0.90,
+                    },
+                ],
+            }
+        )
+    )
+    manifest_payload = _query_manifest(tmp_path, gallery)
+    manifest_payload = seal_face_gallery_query_manifest_payload(
+        {
+            **manifest_payload,
+            "manifest_sha256": "",
+            "source_manifest_sha256": gallery.source_manifest_sha256,
+        }
+    )
+
+    with pytest.raises(ValueError, match="source manifest must differ"):
+        parse_face_gallery_query_manifest_payload(manifest_payload, gallery)
+
+
 def test_face_gallery_query_builder_rejects_changed_crop_and_model(tmp_path: Path) -> None:
     gallery = _gallery()
     manifest_payload = _query_manifest(tmp_path, gallery)
