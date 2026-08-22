@@ -162,11 +162,14 @@ available, this remains a measurement mechanism rather than an accuracy claim.
 
 Existing public-research face galleries were checked as possible independent
 enrollment sources using temporary, hash-sealed roster wrappers only; the
-source artifacts were not modified. Coverage is currently incomplete: the
-LAL–BOS gallery covers 9/19 roster players, ATL–CHI covers 11/23, and CHI–UTA
-covers 6/20. The repository has no corresponding sealed query-crop manifest or
-held-out query artifact for these galleries, and the reserved source videos are
-not present locally. They remain candidate enrollment material, not an
+source artifacts were not modified. Base galleries cover LAL–BOS `9/19`,
+ATL–CHI `11/23`, and CHI–UTA `6/20`. Complete variants improve this to
+LAL–BOS `19/19` (`face_gallery_complete`) and CHI–UTA `19/20`
+(`merged_face_gallery_v4`), which pass the 0.95 roster gate; ATL–CHI
+`combined_multiproto` reaches `21/23` and remains below the gate. The repository
+still has no corresponding sealed query-crop manifest or held-out query
+artifact, and the reserved source videos are not present locally. The passing
+variants are therefore candidate enrollment material, not an
 accuracy-ready held-out evaluation set.
 
 The real-video accuracy gate remains open: the enrollment gallery must be
