@@ -59,7 +59,14 @@ calibration, and a fresh held-out cross-source benchmark.
   `face_identity=facenet_pytorch`; the repository example task completed with
   `76` records and `error=null`. The clip yielded no usable face feature, so
   this proves backend loading/configuration only, not recognition accuracy.
-- The separately supplied user-media path was rejected by the existing API
-  path-access policy; that boundary was not bypassed during verification.
+- User-video bounded smoke: with an explicit `BASKETBALL_ALLOWED_VIDEO_ROOTS`
+  entry, the supplied MOV completed a `max_frames=180`, `tracking_fps=6`,
+  `vid_stride=4` task in `25.03s`. It produced `174` records and `12` identity
+  features; `7` had non-empty FaceNet embeddings, with quality values from
+  `0.5347` to `0.8767` and sample counts from `1` to `5`. The model ID was
+  `facenet_pytorch_inception_resnet_v1_vggface2_v1`. This is a bounded first
+  window, with no gallery/name assignment and no accuracy claim.
+- The user-video path was allowed only through the explicit configured-root
+  policy; the API path-access boundary was not bypassed.
 - P2 remains `blocked_external_authorization`; this work supplies no Apple
   entitlement, user approval, or kernel read-isolation attestation.
