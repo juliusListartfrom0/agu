@@ -55,9 +55,11 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > `compile_ok=true`, ad-hoc, without entitlement, approval, or kernel
 > attestation; the synthetic simulation remains
 > `production_capability=false`/`p5_ready=false`. The focused TASK-0258 suite
-> passed `322` tests, the P3 review-only graph passed `7` with `43` deselected,
+> passed `328` tests, the P3 review-only graph passed `7` with `43` deselected,
 > and the P4 admission guard passed `1`. The latest canonical full suite is
-> `2241 passed, 5 skipped, 15 warnings`. No P2/P3/P4/P5 authority changed.
+> `2249 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
+> handoff preflight is covered by six tests and remains explicitly
+> non-authorizing. No P2/P3/P4/P5 authority changed.
 
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports

@@ -11,7 +11,7 @@ boundary between local diagnostics and externally authenticated proof.
 | --- | --- | --- | --- |
 | P0 | Complete | Repository state, Harness, focused checks, and documentation are synchronized on the current worktree | None within P0 scope |
 | P1 | Complete | Sealed independent fresh-context receipt at `46c35e6`: `Critical=0`, `Required=0`, `Optional=0` | Does not authorize P2 or production execution |
-| P2 | Local diagnostics pass; platform gate blocked | `322` focused TASK-0258 tests; `49` local FD/worker tests; `2241 passed, 5 skipped, 15 warnings`; probe compiles but is ad-hoc; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
+| P2 | Local diagnostics pass; platform gate blocked | `328` focused TASK-0258 tests; `49` local FD/worker tests; `2249 passed, 5 skipped, 15 warnings`; probe compiles but is ad-hoc; layout-only bundle preflight is covered; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
 | P3 | Review-only replay pass | Rechecked `7 passed, 43 deselected` in `7.89s`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
 | P4 | Admission guard pass | Rechecked `1 passed` in `7.89s`; unauthorized production invocation fails before writes | One externally authorized Module-A run and terminal/publication receipts |
 | P5 | Not ready | Dated readiness audit; source and causal/VLM gates remain open | Rights-cleared production-distinct source, independent label-hidden causal evidence, per-source held-production P/R ≥ `0.85`, independent-VLM evidence |
@@ -33,7 +33,10 @@ The local simulation returns `evidence_class=review_only_synthetic`,
 `production_capability=false`, and `p5_ready=false`. Its diagnostic events and
 manifest hashes are synthetic identifiers only. The local FD/worker recheck
 proves descriptor/bootstrap/cleanup behavior but cannot mint OS-enforced
-sandbox or kernel evidence.
+sandbox or kernel evidence. The new System Extension validator only checks
+future bundle topology and returns `evidence_class=layout_only` with
+`production_capability=false`; it cannot mint signing, entitlement, approval,
+or kernel evidence.
 
 ## Face identity readiness boundary
 
@@ -47,7 +50,7 @@ therefore not an accuracy or roster proof.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `1.93
+The current read-only memory check reports aggregate Codex RSS of about `1.73
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the

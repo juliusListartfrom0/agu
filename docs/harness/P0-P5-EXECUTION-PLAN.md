@@ -239,12 +239,19 @@ model execution or readiness transition.
       external authorization blocker; it is not a P2 completion receipt.
 - [x] Refresh the repository-local P2 receipt on 2026-08-23:
       `docs/specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md`.
-      The latest focused TASK-0258 suite is `322 passed` and the latest full
-      suite is `2241 passed, 5 skipped, 15 warnings`; the capability probe and
+      The latest focused TASK-0258 suite is `328 passed` and the latest full
+      suite is `2249 passed, 5 skipped, 15 warnings`; the capability probe and
       simulation remain fail-closed with no entitlement, approval, or kernel
       attestation. The signed-artifact probe also rejects symlinked parent
       paths, and the read-only host check reports `systemextensionsctl list`
       → `0 extension(s)`. This is still local evidence, not the platform gate.
+- [x] Add the local System Extension handoff preflight:
+      `scripts/validate_task0258_system_extension_layout.py` checks only the
+      future `.systemextension` bundle layout and emits
+      `evidence_class=layout_only`/`production_capability=false`. It is useful
+      for catching packaging errors before external signing, but it does not
+      verify a signature, entitlement, user approval, or kernel evidence and
+      cannot close P2.
 - [ ] Complete macOS Endpoint Security/syscall read-isolation observation.
 - [ ] Complete the OS-enforced FD review sandbox and verify worker/process
       cleanup. The pure bootstrap now rejects arbitrary target argv, fixes the

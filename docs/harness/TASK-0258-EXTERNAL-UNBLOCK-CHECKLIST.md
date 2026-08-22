@@ -91,6 +91,26 @@ team. A Developer ID or development signing identity is acceptable only when
 the corresponding provisioning/capability evidence and installation path are
 also recorded; an ad-hoc signature is never sufficient for this gate.
 
+## Local bundle-layout preflight
+
+Before handing a real build to the platform operator, AGU can check the
+minimum bundle topology without claiming any platform authority:
+
+```bash
+.venv/bin/python scripts/validate_task0258_system_extension_layout.py \
+  --system-extension /absolute/path/to/AGUEndpointSecurity.systemextension --json
+```
+
+The expected successful result is `status=valid_layout` with
+`evidence_class=layout_only` and `production_capability=false`. The validator
+checks the `.systemextension` suffix, `Contents/Info.plist`, `SYSX` package
+type, safe `CFBundleExecutable`, regular `Contents/MacOS/<executable>`, and
+the executable bit. It rejects symlinked bundle boundaries and executable
+paths. It deliberately does **not** check the code signature, provisioning
+profile, Endpoint Security entitlement, user approval, or kernel
+read-isolation. After this preflight, the signed-artifact capability probe and
+the external installation/evidence steps below are still mandatory.
+
 ## Verify before installation
 
 Replace `<signed-artifact>` with the actual executable or `.systemextension`
