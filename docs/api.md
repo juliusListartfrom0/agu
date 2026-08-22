@@ -301,6 +301,11 @@ the runtime API, so held-out labels cannot become runtime identity evidence. Its
 at least 20 known-person and 20 unknown-person queries; lower counts are suitable only for unit
 fixtures or explicitly documented exploratory runs.
 
+Use `scripts.build_face_gallery_queries` to construct that artifact from a sealed
+`agu.face-gallery-query-manifest.v1` crop manifest. The builder checks every crop SHA-256, reuses the
+configured local YuNet/SFace adapter, and binds the output to both the source manifest and the exact
+gallery hash. It is an offline preparation command and is not part of the runtime API.
+
 `result.long_video.segments[]` contains segment-level summary and VLM audit status:
 
 | Field | Type | Meaning |

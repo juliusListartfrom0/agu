@@ -76,6 +76,13 @@ gallery hash and model ID, and is sealed with a query-manifest hash plus its
 own canonical SHA-256. It must contain both known-person queries with expected
 IDs and unknown-person queries with `expected_person_id=null`.
 
+`scripts/build_face_gallery_queries.py` now builds the query artifact from a
+sealed `agu.face-gallery-query-manifest.v1` crop manifest. Each crop is
+content-hash checked, the manifest binds the exact gallery and an independent
+source manifest, and YuNet/SFace model mismatch fails closed. This provides a
+repeatable preparation path once independently labeled held-out crops exist;
+it does not create labels or make the current user video a benchmark.
+
 The evaluator reports known recall, known precision, false-accept rate,
 rejection rate, and per-query decisions. Its default acceptance gate requires
 known recall >= 0.80 and false-accept rate <= 0.05, with at least 20 known and

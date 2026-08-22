@@ -1,17 +1,25 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import sys
 from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
 
 from app.analysis.face_gallery import parse_face_gallery, seal_face_gallery_payload
 from app.analysis.face_gallery_evaluation import (
+    build_face_gallery_query_payload,
     evaluate_face_gallery_queries,
+    parse_face_gallery_query_manifest_payload,
     parse_face_gallery_query_payload,
+    seal_face_gallery_query_manifest_payload,
     seal_face_gallery_query_payload,
 )
+from app.analysis.face_identity import FaceIdentityResult
+from scripts.build_face_gallery_queries import main as build_face_gallery_queries_main
 from scripts.evaluate_face_gallery import main as evaluate_face_gallery_main
 
 
@@ -49,6 +57,47 @@ def _query_artifact(*queries):
             "query_manifest_sha256": "query-manifest",
             "benchmark_disjoint": True,
             "queries": list(queries),
+        }
+    )
+
+
+class _FakeFaceAdapter:
+    model_id = "sface-test"
+
+    def embed_player_crops(self, crops):
+        return FaceIdentityResult(
+            embedding=np.asarray([1.0, 0.0], dtype=np.float32),
+            model_id=self.model_id,
+            sample_count=len(crops),
+            quality=0.90,
+        )
+
+
+def _query_manifest(tmp_path: Path, gallery, *, model_id: str = "sface-test"):
+    samples = []
+    for index in range(2):
+        path = tmp_path / f"known-{index}.png"
+        image = np.full((24, 24, 3), 30 + index, dtype=np.uint8)
+        assert cv2.imwrite(str(path), image)
+        samples.append(
+            {
+                "path": path.name,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+        )
+    return seal_face_gallery_query_manifest_payload(
+        {
+            "gallery_sha256": gallery.gallery_sha256,
+            "source_manifest_sha256": "a" * 64,
+            "benchmark_disjoint": True,
+            "model_id": model_id,
+            "entries": [
+                {
+                    "query_id": "known-01",
+                    "expected_person_id": "player-01",
+                    "samples": samples,
+                }
+            ],
         }
     )
 
@@ -206,6 +255,120 @@ def test_face_gallery_evaluation_default_gate_rejects_tiny_fixture() -> None:
     assert result["accepted"] is False
     assert result["metrics"]["minimum_known_queries"] == 20
     assert result["metrics"]["minimum_unknown_queries"] == 20
+
+
+def test_face_gallery_query_builder_seals_manifest_and_model_output(tmp_path: Path) -> None:
+    gallery = _gallery()
+    manifest_payload = _query_manifest(tmp_path, gallery)
+    manifest = parse_face_gallery_query_manifest_payload(manifest_payload, gallery)
+
+    artifact = build_face_gallery_query_payload(
+        manifest,
+        gallery,
+        _FakeFaceAdapter(),
+        resolve_path=lambda raw_path: tmp_path / raw_path,
+        read_image=lambda path: cv2.imread(str(path)),
+    )
+    parsed = parse_face_gallery_query_payload(artifact, gallery)
+
+    assert parsed.query_manifest_sha256 == manifest.manifest_sha256
+    assert parsed.queries[0].expected_person_id == "player-01"
+    assert parsed.queries[0].sample_count == 2
+    assert parsed.queries[0].quality == pytest.approx(0.90)
+
+
+def test_face_gallery_query_builder_rejects_changed_crop_and_model(tmp_path: Path) -> None:
+    gallery = _gallery()
+    manifest_payload = _query_manifest(tmp_path, gallery)
+    manifest = parse_face_gallery_query_manifest_payload(manifest_payload, gallery)
+    changed_path = tmp_path / "known-0.png"
+    assert cv2.imwrite(str(changed_path), np.full((24, 24, 3), 99, dtype=np.uint8))
+    with pytest.raises(ValueError, match="query sample hash mismatch"):
+        build_face_gallery_query_payload(
+            manifest,
+            gallery,
+            _FakeFaceAdapter(),
+            resolve_path=lambda raw_path: tmp_path / raw_path,
+            read_image=lambda path: cv2.imread(str(path)),
+        )
+
+    original_manifest = _query_manifest(tmp_path, gallery)
+    original_manifest = {
+        **original_manifest,
+        "gallery_sha256": gallery.gallery_sha256,
+    }
+    # The model check is deliberately before crop reads so a mismatched adapter
+    # cannot partially process a benchmark artifact.
+    manifest = parse_face_gallery_query_manifest_payload(original_manifest, gallery)
+    wrong_adapter = _FakeFaceAdapter()
+    wrong_adapter.model_id = "sface-other"
+    with pytest.raises(ValueError, match="adapter model does not match"):
+        build_face_gallery_query_payload(
+            manifest,
+            gallery,
+            wrong_adapter,
+            resolve_path=lambda raw_path: tmp_path / raw_path,
+            read_image=lambda path: cv2.imread(str(path)),
+        )
+
+
+def test_face_gallery_query_builder_cli_writes_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gallery = _gallery()
+    gallery_payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": "manifest",
+            "benchmark_disjoint": True,
+            "entries": [
+                {
+                    "person_id": "player-01",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+                {
+                    "person_id": "player-02",
+                    "embedding": [0.0, 1.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+            ],
+        }
+    )
+    manifest_payload = _query_manifest(tmp_path, gallery)
+    gallery_path = tmp_path / "gallery.json"
+    manifest_path = tmp_path / "query_manifest.json"
+    output_path = tmp_path / "queries.json"
+    gallery_path.write_text(json.dumps(gallery_payload), encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest_payload), encoding="utf-8")
+    monkeypatch.setattr(
+        "scripts.build_face_gallery_queries.OpenCvSFaceIdentityAdapter",
+        lambda *args, **kwargs: _FakeFaceAdapter(),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "build_face_gallery_queries",
+            "--manifest",
+            str(manifest_path),
+            "--gallery",
+            str(gallery_path),
+            "--detector-model",
+            str(tmp_path / "detector.onnx"),
+            "--recognizer-model",
+            str(tmp_path / "recognizer.onnx"),
+            "--output",
+            str(output_path),
+        ],
+    )
+
+    assert build_face_gallery_queries_main() == 0
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+    assert payload["gallery_sha256"] == gallery.gallery_sha256
+    assert len(payload["queries"]) == 1
 
 
 def test_face_gallery_evaluation_cli_writes_gated_result(

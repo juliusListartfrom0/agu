@@ -366,6 +366,22 @@ python -m scripts.check_face_gallery_coverage \
 
 拿到与验收比赛隔离的已标注查询集后，使用哈希绑定的离线评估器量化人脸识别门禁：
 
+先将独立查询 crop 清单（`agu.face-gallery-query-manifest.v1`）构建为
+与图库和源清单绑定的 query artifact：
+
+```bash
+python -m scripts.build_face_gallery_queries \
+  --manifest analysis_outputs/game/heldout_face_query_manifest.json \
+  --gallery analysis_outputs/game/face_gallery.json \
+  --detector-model /absolute/path/to/face_detection_yunet.onnx \
+  --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
+  --output analysis_outputs/game/heldout_face_queries.json
+```
+
+manifest 中每个 query 至少提供两个 crop、每个 crop 的 SHA-256、已知球员 ID
+或 `null`（未知人员）；构建器会复用本地 YuNet/SFace adapter，并在文件内容、图库 hash
+或模型不一致时拒绝生成 artifact。
+
 ```bash
 python -m scripts.evaluate_face_gallery \
   --gallery analysis_outputs/game/face_gallery.json \

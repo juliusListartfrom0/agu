@@ -6,13 +6,14 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
 
 from app.analysis.face_gallery import FaceGallery, match_face_gallery
 
 SCHEMA_VERSION = "agu.face-gallery-query.v1"
+QUERY_MANIFEST_SCHEMA_VERSION = "agu.face-gallery-query-manifest.v1"
 EVALUATION_SCHEMA_VERSION = "agu.face-gallery-evaluation.v1"
 
 
@@ -34,6 +35,179 @@ class FaceGalleryQueryArtifact:
     query_manifest_sha256: str
     queries: tuple[FaceGalleryQuery, ...]
     artifact_sha256: str
+
+
+@dataclass(frozen=True)
+class FaceGalleryQueryManifestSample:
+    path: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class FaceGalleryQueryManifestEntry:
+    query_id: str
+    expected_person_id: str | None
+    samples: tuple[FaceGalleryQueryManifestSample, ...]
+    team_id: str | None = None
+
+
+@dataclass(frozen=True)
+class FaceGalleryQueryManifest:
+    gallery_sha256: str
+    source_manifest_sha256: str
+    entries: tuple[FaceGalleryQueryManifestEntry, ...]
+    manifest_sha256: str
+
+
+def seal_face_gallery_query_manifest_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Seal the crop manifest that is used to build a held-out query artifact."""
+
+    sealed = {
+        **dict(payload),
+        "schema_version": QUERY_MANIFEST_SCHEMA_VERSION,
+        "manifest_sha256": "",
+    }
+    sealed["manifest_sha256"] = _canonical_sha256(sealed)
+    return sealed
+
+
+def parse_face_gallery_query_manifest_payload(
+    payload: Mapping[str, Any],
+    gallery: FaceGallery,
+) -> FaceGalleryQueryManifest:
+    """Validate a benchmark-disjoint crop manifest before model inference."""
+
+    if payload.get("schema_version") != QUERY_MANIFEST_SCHEMA_VERSION:
+        raise ValueError("unsupported face gallery query manifest schema")
+    if payload.get("benchmark_disjoint") is not True:
+        raise ValueError("face gallery query manifest must be explicitly benchmark-disjoint")
+    claimed_sha256 = str(payload.get("manifest_sha256") or "")
+    expected_sha256 = _canonical_sha256({**dict(payload), "manifest_sha256": ""})
+    if not claimed_sha256 or claimed_sha256 != expected_sha256:
+        raise ValueError("face gallery query manifest hash mismatch")
+    gallery_sha256 = str(payload.get("gallery_sha256") or "").strip()
+    if gallery_sha256 != gallery.gallery_sha256:
+        raise ValueError("gallery hash does not match query manifest")
+    manifest_model_id = str(payload.get("model_id") or "").strip()
+    if manifest_model_id and manifest_model_id != gallery.model_id:
+        raise ValueError("query manifest model does not match gallery model")
+    source_manifest_sha256 = str(payload.get("source_manifest_sha256") or "").strip()
+    if not _is_sha256(source_manifest_sha256):
+        raise ValueError("query source manifest hash is required")
+
+    gallery_person_ids = {entry.person_id for entry in gallery.entries}
+    query_ids: set[str] = set()
+    sample_hashes: set[str] = set()
+    entries: list[FaceGalleryQueryManifestEntry] = []
+    for raw in payload.get("entries") or []:
+        if not isinstance(raw, Mapping):
+            raise ValueError("face gallery query manifest entries must be objects")
+        query_id = str(raw.get("query_id") or "").strip()
+        if not query_id or query_id in query_ids:
+            raise ValueError("query manifest query_id values must be non-empty and unique")
+        query_ids.add(query_id)
+        expected_person_id = raw.get("expected_person_id")
+        if expected_person_id is not None:
+            expected_person_id = str(expected_person_id).strip()
+            if not expected_person_id or expected_person_id not in gallery_person_ids:
+                raise ValueError(f"unknown expected person for query {query_id}")
+        samples: list[FaceGalleryQueryManifestSample] = []
+        for sample in raw.get("samples") or []:
+            if not isinstance(sample, Mapping):
+                raise ValueError(f"query samples must be objects for {query_id}")
+            path = str(sample.get("path") or "").strip()
+            sample_sha256 = str(sample.get("sha256") or "").strip().lower()
+            if (
+                not path
+                or "\x00" in path
+                or not _is_sha256(sample_sha256)
+                or sample_sha256 in sample_hashes
+            ):
+                raise ValueError(f"invalid query sample for {query_id}")
+            sample_hashes.add(sample_sha256)
+            samples.append(FaceGalleryQueryManifestSample(path=path, sha256=sample_sha256))
+        if len(samples) < 2:
+            raise ValueError(f"query {query_id} must contain at least two samples")
+        entries.append(
+            FaceGalleryQueryManifestEntry(
+                query_id=query_id,
+                expected_person_id=expected_person_id,
+                samples=tuple(samples),
+                team_id=str(raw.get("team_id") or "").strip() or None,
+            )
+        )
+    if not entries:
+        raise ValueError("face gallery query manifest is empty")
+    return FaceGalleryQueryManifest(
+        gallery_sha256=gallery_sha256,
+        source_manifest_sha256=source_manifest_sha256,
+        entries=tuple(entries),
+        manifest_sha256=claimed_sha256,
+    )
+
+
+def build_face_gallery_query_payload(
+    manifest: FaceGalleryQueryManifest,
+    gallery: FaceGallery,
+    adapter: Any,
+    *,
+    resolve_path: Callable[[str], Path],
+    read_image: Callable[[Path], np.ndarray | None],
+) -> dict[str, Any]:
+    """Build a sealed query artifact from hash-bound face crops."""
+
+    model_id = str(getattr(adapter, "model_id", "") or "").strip()
+    if model_id != gallery.model_id:
+        raise ValueError("query adapter model does not match gallery model")
+    queries: list[dict[str, Any]] = []
+    for entry in manifest.entries:
+        crops: list[np.ndarray] = []
+        for sample in entry.samples:
+            path = resolve_path(sample.path)
+            actual_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            if actual_sha256 != sample.sha256:
+                raise ValueError(f"query sample hash mismatch: {sample.path}")
+            image = read_image(path)
+            if image is None or image.size == 0:
+                raise ValueError(f"unable to read query sample: {sample.path}")
+            crops.append(image)
+        result = adapter.embed_player_crops(crops)
+        if result is None:
+            raise ValueError(f"insufficient consistent query samples for {entry.query_id}")
+        result_model_id = str(getattr(result, "model_id", "") or "").strip()
+        if result_model_id != gallery.model_id:
+            raise ValueError(f"query result model does not match gallery for {entry.query_id}")
+        sample_count = int(getattr(result, "sample_count", 0) or 0)
+        quality = float(getattr(result, "quality", 0.0) or 0.0)
+        if sample_count < 2 or not 0.0 <= quality <= 1.0:
+            raise ValueError(f"invalid query evidence for {entry.query_id}")
+        embedding = np.asarray(result.embedding, dtype=np.float32)
+        if embedding.ndim != 1 or embedding.size == 0 or not np.all(np.isfinite(embedding)):
+            raise ValueError(f"invalid query embedding for {entry.query_id}")
+        norm = float(np.linalg.norm(embedding))
+        if norm < 0.99 or norm > 1.01:
+            raise ValueError(f"query embedding for {entry.query_id} must be L2 normalized")
+        queries.append(
+            {
+                "query_id": entry.query_id,
+                "expected_person_id": entry.expected_person_id,
+                "team_id": entry.team_id,
+                "embedding": [float(value) for value in embedding.tolist()],
+                "sample_count": sample_count,
+                "quality": quality,
+                "model_id": result_model_id,
+            }
+        )
+    return seal_face_gallery_query_payload(
+        {
+            "model_id": gallery.model_id,
+            "gallery_sha256": gallery.gallery_sha256,
+            "query_manifest_sha256": manifest.manifest_sha256,
+            "source_manifest_sha256": manifest.source_manifest_sha256,
+            "benchmark_disjoint": True,
+            "queries": queries,
+        }
+    )
 
 
 def seal_face_gallery_query_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -243,3 +417,13 @@ def _canonical_sha256(payload: Mapping[str, Any]) -> str:
         separators=(",", ":"),
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _is_sha256(value: str) -> bool:
+    if len(value) != 64:
+        return False
+    try:
+        int(value, 16)
+    except ValueError:
+        return False
+    return True
