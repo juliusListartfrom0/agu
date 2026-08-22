@@ -128,6 +128,13 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > (file). These are synthetic identifiers only and create no external P2
 > evidence or P5 readiness.
 
+> Current local acceptance matrix (2026-08-23): the canonical TASK-0258
+> regression suite re-ran with `320 passed in 13.26s`; the P3 review-only graph
+> command returned `7 passed, 43 deselected`; and the P4 admission-guard test
+> returned `1 passed`. These results verify local replay/guard behavior only:
+> no exact-SHA production authorization was issued, no Module-A run executed,
+> and P2/P5 state is unchanged.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,

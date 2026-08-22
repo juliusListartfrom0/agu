@@ -92,3 +92,18 @@ simulation.discovery_manifest.manifest_file_sha256=a47e8f8260bf2b466584f339e98c6
 The manifest hashes identify the synthetic simulation artifacts only. No
 Apple-issued entitlement, authorized team signature, user approval, or
 OS/kernel read-isolation receipt was observed or inferred from this run.
+
+## Current local acceptance matrix — 2026-08-23
+
+The current worktree was rechecked after the exact probe/simulation run:
+
+```text
+TASK-0258 regression suite: 320 passed in 13.26s
+P3 review-only graph: 7 passed, 43 deselected in 3.78s
+P4 admission guard: 1 passed in 3.78s
+```
+
+The P3 result proves only static-input replay and review-only graph binding;
+the P4 result proves unauthorized production invocation fails before writes.
+Neither issues an exact-SHA production authorization or executes Module A.
+P2 remains `blocked_external_authorization`, and P5 remains not ready.
