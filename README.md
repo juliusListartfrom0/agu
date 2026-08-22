@@ -383,7 +383,8 @@ manifest 中每个 query 至少提供两个 crop、每个 crop 的 SHA-256、已
 YuNet/SFace adapter，在文件内容、图库 hash、模型不一致，或查询 crop SHA 已出现在图库入库样本
 中时拒绝生成 artifact。查询标签必须来自独立审核来源；标记为
 `identity_verified=false` 的 Wikimedia 候选不能直接作为 held-out 真值。默认按 `heldout`
-处理，校准命令只接受显式 `development` artifact。
+处理，校准命令只接受显式 `development` artifact。对于整图中脸部较小的参考图，manifest sample
+可附带 `[x1, y1, x2, y2]` bbox；构建器会在 embedding 前裁剪并保留原图 SHA-256。
 
 如果需要调整相似度和 margin，只能在独立 development split 上校准：
 

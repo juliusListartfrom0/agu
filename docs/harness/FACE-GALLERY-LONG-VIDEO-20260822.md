@@ -139,6 +139,12 @@ The manifest parser also rejects any query crop whose SHA-256 already appears
 in a gallery enrollment entry. This is a fail-closed provenance guard against
 query/gallery sample leakage; a query set that reuses enrollment material is
 not eligible for development calibration or held-out accuracy evaluation.
+Samples may carry an optional `[x1, y1, x2, y2]` bounding box. The builder clips
+that box before YuNet/SFace embedding while hashing the complete source image,
+so small-face reference images can be evaluated without changing their source
+files. Commit `caee1c1` adds this path; the focused evaluator suite has 15
+passing tests and the full repository suite has 2,212 passed, 5 skipped, and
+15 warnings.
 
 The manifest declares `evaluation_split=development` or `heldout`; missing
 values retain the backward-compatible `heldout` default. The calibration CLI
@@ -181,6 +187,11 @@ The apparent CHI–UTA `external_reference_annotated_faces_v2` material was also
 checked by content hash: its crop hashes are already present in
 `merged_face_gallery_v4` enrollment entries. It is therefore not an independent
 query set and must not be reused for held-out evaluation.
+
+The 2026-08-23 ATL–CHI reference-image probe found the same boundary in a
+second source: one annotated person had a duplicate path, and several Wikimedia
+samples overlapped the target gallery by SHA-256. The new parser rejected these
+records; no query artifact or accuracy claim was created from them.
 
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against

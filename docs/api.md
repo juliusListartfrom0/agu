@@ -308,6 +308,10 @@ Use `scripts.build_face_gallery_queries` to construct that artifact from a seale
 `agu.face-gallery-query-manifest.v1` crop manifest. The builder checks every crop SHA-256, reuses the
 configured local YuNet/SFace adapter, rejects any crop SHA-256 already present in the gallery
 enrollment samples, and binds the output to both the source manifest and the exact gallery hash.
+Each manifest sample may also carry an integer or finite numeric `bbox` in
+`[x1, y1, x2, y2]` coordinates; the builder clips and applies that box before face embedding while
+retaining the full source-image SHA. This supports small faces in independently reviewed reference
+images without rewriting the source files.
 It is an offline preparation command and is not part of the runtime API. The input labels must still
 come from an independently reviewed source; Wikimedia candidate manifests marked
 `identity_verified=false` are not held-out ground truth.

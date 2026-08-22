@@ -47,6 +47,14 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > video accuracy remain open; P2 remains `blocked_external_authorization` and
 > P5 remains `not_ready`.
 
+> Face-query crop support (2026-08-23): commit `caee1c1` adds
+> optional `[x1, y1, x2, y2]` boxes to query-manifest samples. The builder clips
+> the box before YuNet/SFace embedding while retaining the full-image SHA. A
+> diagnostic ATL–CHI reference-image attempt then correctly rejected one
+> duplicate path and multiple gallery-overlapping samples; no exploratory
+> artifact was minted because the source is not identity-verified and is not a
+> video benchmark.
+
 > P2 free-route audit (2026-08-22): the official Apple review confirms that a
 > free Apple Account/Personal Team, local ad-hoc signing, and SIP-disabled
 > debugging can support development diagnostics but cannot provide the managed
