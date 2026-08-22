@@ -60,3 +60,35 @@ The memory guard at the end of the refresh reported aggregate Codex RSS about
 `1.93 GiB`, with status `ok`, below the `8 GiB` stop threshold. These are
 repository-local diagnostics only; they do not authorize P3/P4/P5 or create
 Apple platform evidence.
+
+## Exact same-day re-probe receipt — 2026-08-23
+
+The capability probe and local simulation were run again as an exact, bounded
+P2 re-probe. The probe returned exit code `0` and the simulation returned exit
+code `0`; the result remains fail-closed:
+
+```text
+machine=arm64
+platform=macOS-26.5.2-arm64-arm-64bit
+sdk_header_present=true
+sdk_stub_present=true
+source_present=true
+compile_ok=true
+signature_kind=adhoc
+endpoint_security_entitlement_present=false
+external_user_approval_observed=false
+kernel_read_isolation_attestation_observed=false
+status=blocked_external_authorization
+
+simulation.evidence_class=review_only_synthetic
+simulation.production_capability=false
+simulation.p5_ready=false
+simulation.endpoint_security_diagnostic.event_count=2
+simulation.endpoint_security_diagnostic.finalization_verified=true
+simulation.discovery_manifest.manifest_artifact_sha256=d7a890d68484e5993e4fadcb87869cf3cfd3d616c6b06cd71d9ccc2854a64af7
+simulation.discovery_manifest.manifest_file_sha256=a47e8f8260bf2b466584f339e98c6c2a6b3128bb04562181337835f6993ad045
+```
+
+The manifest hashes identify the synthetic simulation artifacts only. No
+Apple-issued entitlement, authorized team signature, user approval, or
+OS/kernel read-isolation receipt was observed or inferred from this run.

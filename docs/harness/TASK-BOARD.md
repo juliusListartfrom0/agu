@@ -115,6 +115,19 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > `production_capability=false`, `p5_ready=false`, and clean diagnostic
 > finalization. This refresh changes no P2/P3/P4/P5 authority.
 
+> P2 exact local re-probe follow-up (2026-08-23): the capability probe and
+> review-only simulation both exited successfully. The probe still reports
+> `compile_ok=true`, `signature_kind=adhoc`, and entitlement / user approval /
+> kernel read-isolation attestation all `false`; status remains
+> `blocked_external_authorization`. The simulation remains synthetic with
+> `production_capability=false`, `p5_ready=false`, and
+> `finalization_verified=true`. Its diagnostic manifest hashes are
+> `d7a890d68484e5993e4fadcb87869cf3cfd3d616c6b06cd71d9ccc2854a64af7`
+> (artifact) and
+> `a47e8f8260bf2b466584f339e98c6c2a6b3128bb04562181337835f6993ad045`
+> (file). These are synthetic identifiers only and create no external P2
+> evidence or P5 readiness.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,
