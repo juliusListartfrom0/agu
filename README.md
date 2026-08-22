@@ -454,6 +454,24 @@ python -m scripts.evaluate_face_gallery \
 和自身 artifact hash。默认至少需要 20 个已知查询和 20 个未知查询；评估器只有在已知召回率和未知误接受率都达标、且不存在模型不一致时返回退出码 `0`；退出码 `2`
 表示门禁未通过；同时要求图库中的每位球员默认至少有 2 个 known 查询，避免少数球员样本掩盖名单覆盖缺口。当前本地视频/现有图库不是 held-out 基准，不能用来产生准确率结论。
 
+在正式构建图库或运行 held-out 推理前，可用 readiness audit 检查权利声明、独立源清单、样本 SHA-256 不重叠、盲态标签和每位球员查询覆盖。它要求一个外部维护并哈希封存的
+`agu.face-identity-rights-ledger.v1`：`enrollment` 与 `heldout` 两条记录都必须声明
+`rights_cleared=true`、`rights_basis`、`identity_labels_verified=true` 和
+`label_provenance=independent_reviewer`；`heldout` 还必须声明
+`labels_sealed_before_inference=true`。该 ledger 是审计输入，不是 AGU 对版权或身份事实的独立法律认证；审计只返回
+`data_readiness_only`，永不允许运行时晋级。
+
+```bash
+./.venv/bin/python -m scripts.audit_face_identity_data_readiness \
+  --enrollment-manifest /absolute/path/to/rights_cleared_enrollment.json \
+  --heldout-query-manifest /absolute/path/to/heldout_face_query_manifest.json \
+  --rights-ledger /absolute/path/to/face_identity_rights_ledger.json \
+  --enrollment-source-manifest-sha256 <64-hex-enrollment-source-sha> \
+  --output analysis_outputs/game/face_identity_data_readiness.json
+```
+
+审计退出码 `0` 只表示数据具备进入正式评估门禁的结构条件；退出码 `2` 表示缺失授权、独立性、盲态或覆盖条件。目标比赛视频的匿名候选清单不符合 enrollment schema，会被明确拒绝。
+
 验收比赛本身不得用于补录该比赛缺失的球员人脸；否则会破坏独立验收。球衣号码只能作为人脸名单内的注册属性：运行时仍由 AGU OCR/VLM 从原片读取，并要求同队、分区一致和置信度门禁后才能传播该人脸身份。无法严格匹配时应保留 `unknown`，不能用球衣颜色、轨迹顺序或 Codex 猜测代替身份真值。
 
 ### 9. Codex 辅助标注防泄漏

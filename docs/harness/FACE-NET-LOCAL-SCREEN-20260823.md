@@ -202,6 +202,27 @@ review SHA is
 This remains a visual same-person hypothesis only; no cluster is a named
 player or runtime gallery entry.
 
+## Enrollment/held-out data readiness audit
+
+The new offline `scripts/audit_face_identity_data_readiness.py` command is the
+next preflight for replacing the currently inadequate Wikimedia/CHI–UTA
+material. It accepts only a benchmark-disjoint `agu.annotated-face-list.v1`
+for enrollment and a hash-sealed `evaluation_split=heldout` query manifest;
+the anonymous `target_video_review_only` candidate schema is rejected. It
+checks that the explicit enrollment and held-out source-manifest hashes differ,
+all sample SHA-256 values are valid and disjoint, the held-out labels name only
+enrolled people, the default 20 known/20 unknown counts are met, and every
+enrolled person has at least two known queries.
+
+The command also requires a separately maintained,
+`agu.face-identity-rights-ledger.v1` with `rights_cleared=true`, a non-empty
+rights basis, independently reviewed identity labels, and
+`labels_sealed_before_inference=true` for the held-out record. This ledger is
+an auditable attestation input, not an independent legal determination by AGU.
+The result is always `evidence_class=data_readiness_only` and
+`runtime_promotion_allowed=false`; a passing result authorizes only the next
+formal gallery/query build and held-out evaluation step.
+
 ## License and release boundary
 
 The upstream Python repository is available at
@@ -234,5 +255,8 @@ calibration, and a fresh held-out cross-source benchmark.
   policy; the API path-access boundary was not bypassed.
 - Development split and rebinding utility tests: `3 passed`; Ruff and Python
   compilation passed for both new scripts.
+- Enrollment/held-out data-readiness audit tests: `7 passed`; the CLI test
+  verified that declared sample SHA-256 values are checked against the actual
+  temporary files. No real rights-cleared data was created by this audit.
 - P2 remains `blocked_external_authorization`; this work supplies no Apple
   entitlement, user approval, or kernel read-isolation attestation.

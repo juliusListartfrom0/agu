@@ -115,6 +115,18 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > `production_capability=false`, `p5_ready=false`, and clean diagnostic
 > finalization. This refresh changes no P2/P3/P4/P5 authority.
 
+> Face identity data-readiness preflight (2026-08-23): added
+> `scripts/audit_face_identity_data_readiness.py` and focused tests. The
+> fail-closed audit requires a benchmark-disjoint annotated enrollment list,
+> a held-out query manifest, an independently maintained hash-sealed rights
+> ledger, distinct source-manifest hashes, disjoint sample hashes, 20 known /
+> 20 unknown held-out queries, and at least two known queries per enrolled
+> person. It explicitly rejects anonymous `target_video_review_only`
+> candidates and always reports `data_readiness_only` with
+> `runtime_promotion_allowed=false`. This creates the intake gate for the
+> missing rights-cleared enrollment and held-out labels; it does not create
+> those data or change the current face accuracy, P2, or P5 state.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample
