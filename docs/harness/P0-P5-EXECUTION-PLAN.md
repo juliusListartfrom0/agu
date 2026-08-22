@@ -239,9 +239,12 @@ model execution or readiness transition.
       external authorization blocker; it is not a P2 completion receipt.
 - [x] Refresh the repository-local P2 receipt on 2026-08-23:
       `docs/specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md`.
-      The focused TASK-0258 suite is `320 passed`; the capability probe and
+      The latest focused TASK-0258 suite is `322 passed` and the latest full
+      suite is `2239 passed, 5 skipped, 15 warnings`; the capability probe and
       simulation remain fail-closed with no entitlement, approval, or kernel
-      attestation. This is still local evidence, not the platform gate.
+      attestation. The signed-artifact probe also rejects symlinked parent
+      paths, and the read-only host check reports `systemextensionsctl list`
+      → `0 extension(s)`. This is still local evidence, not the platform gate.
 - [ ] Complete macOS Endpoint Security/syscall read-isolation observation.
 - [ ] Complete the OS-enforced FD review sandbox and verify worker/process
       cleanup. The pure bootstrap now rejects arbitrary target argv, fixes the
