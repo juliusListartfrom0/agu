@@ -127,6 +127,15 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > missing rights-cleared enrollment and held-out labels; it does not create
 > those data or change the current face accuracy, P2, or P5 state.
 
+> Face-data inventory follow-up (2026-08-23): local read-only inventory found
+> HCTV source manifests with `continuous_causal_gate.rights_cleared=true`, but
+> those records explicitly keep `training_media_eligible=false` and describe
+> video/causal annotation rights, not a face-identity rights ledger. The
+> FaceNet development gallery/query assets are `evaluation_split=development`
+> and the existing CHI–UTA annotated list has no face-identity rights
+> attestation. No current local artifact therefore satisfies the new formal
+> intake gate; no synthetic rights ledger or held-out labels were created.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample
