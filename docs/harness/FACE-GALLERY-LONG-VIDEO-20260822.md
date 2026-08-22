@@ -158,6 +158,17 @@ gate passed and exit code `2` means it did not. Query embeddings and labels are
 never loaded by the runtime API. Until a separately labeled held-out bundle is
 available, this remains a measurement mechanism rather than an accuracy claim.
 
+## Public gallery source audit
+
+Existing public-research face galleries were checked as possible independent
+enrollment sources using temporary, hash-sealed roster wrappers only; the
+source artifacts were not modified. Coverage is currently incomplete: the
+LAL–BOS gallery covers 9/19 roster players, ATL–CHI covers 11/23, and CHI–UTA
+covers 6/20. The repository has no corresponding sealed query-crop manifest or
+held-out query artifact for these galleries, and the reserved source videos are
+not present locally. They remain candidate enrollment material, not an
+accuracy-ready held-out evaluation set.
+
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against
 held-out labels. The existing local gallery is not promoted to a production
