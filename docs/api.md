@@ -257,7 +257,7 @@ Important request fields:
 | `vlm_identity_merge_confidence` | number or null | Minimum VLM same-player confidence required to emit a confirmed merge |
 | `r2plus1d_device` | string or null | Optional R(2+1)D device override: `auto`, `cpu`, `cuda`, `mps`, or `mps_if_available` |
 
-Face identity is configured at service level with `BASKETBALL_FACE_IDENTITY_BACKEND`, `BASKETBALL_FACE_DETECTION_MODEL_PATH`, `BASKETBALL_FACE_RECOGNITION_MODEL_PATH`, and `BASKETBALL_FACE_DETECTION_SCORE_THRESHOLD`. The default `opencv_sface_if_available` backend uses local OpenCV YuNet and SFace ONNX models and falls back to Haar sampling when either model is unavailable. `BASKETBALL_FACE_IDENTITY_MAX_SAMPLES` controls the per-track identity sampling budget (default `24`, bounded to `1..64`); increasing it can improve face evidence coverage at additional local compute cost without relaxing SFace quality gates.
+Face identity is configured at service level with `BASKETBALL_FACE_IDENTITY_BACKEND`, `BASKETBALL_FACE_DETECTION_MODEL_PATH`, `BASKETBALL_FACE_RECOGNITION_MODEL_PATH`, and `BASKETBALL_FACE_DETECTION_SCORE_THRESHOLD`. The default `opencv_sface_if_available` backend uses local OpenCV YuNet and SFace ONNX models and falls back to Haar sampling when either model is unavailable. The opt-in `facenet_pytorch` backend uses YuNet for detection and a local FaceNet/InceptionResnet-V1 VGGFace2 state-dict path for recognition; it is not a base dependency, does not download weights through AGU, and must only be enabled after reviewing the external package and weight licenses. `BASKETBALL_FACE_IDENTITY_DEVICE` and `BASKETBALL_FACE_IDENTITY_BATCH_SIZE` control that optional backend's local execution. `BASKETBALL_FACE_IDENTITY_MAX_SAMPLES` controls the per-track identity sampling budget (default `24`, bounded to `1..64`); increasing it can improve face evidence coverage at additional local compute cost without relaxing face-quality gates.
 
 The segmented long-video `/analysis/run` route and the offline official
 identity path can load a sealed `agu.face-gallery.v1` asset configured by
@@ -267,7 +267,7 @@ and `BASKETBALL_FACE_GALLERY_MINIMUM_MARGIN` (default `0.08`). Registered identi
 assignment also requires `BASKETBALL_FACE_ENROLLED_MINIMUM_QUALITY` (default
 `0.65`); lower-quality track faces remain anonymous even when their centroid
 cosine passes. The gallery and
-query must use the same SFace model; the best same-team match must clear both
+query must use the same configured face model; the best same-team match must clear both
 gates and the track samples must pass the existing face-quality gate. A shared
 gallery person anchors a canonical ID, different gallery people form a hard
 no-merge constraint, and unmatched tracks retain traditional ReID plus an
@@ -290,11 +290,11 @@ even when the action and enrolled face are visible; conflicting `live_game_actio
 and replay flags fail closed as non-live. This gate affects the experimental
 raw-only scripts and does not change the compatibility API response schema.
 
-SFace output is quality-gated per local track: at least two face samples must form a majority cluster with internal cosine similarity of at least `0.50`. Unstable detections from track-ID switches, back-facing heads, or background people are omitted instead of being averaged into identity evidence. The resulting quality is exposed as `player_identity_features[].face_embedding_quality`.
+Face output is quality-gated per local track: at least two face samples must form a majority cluster with internal cosine similarity of at least `0.50`. Unstable detections from track-ID switches, back-facing heads, or background people are omitted instead of being averaged into identity evidence. The resulting quality is exposed as `player_identity_features[].face_embedding_quality`; quality scales still require backend-specific development calibration before a non-default backend can be promoted.
 
 For an actual accuracy gate, use the offline `scripts.evaluate_face_gallery` command with a sealed
 `agu.face-gallery-query.v1` artifact. The query artifact must be benchmark-disjoint, bind the exact
-gallery hash and SFace model, and contain both labeled known-person queries and labeled unknown-person
+gallery hash and face model, and contain both labeled known-person queries and labeled unknown-person
 queries. The evaluator reports known recall, known precision, false-accept rate, rejection rate, and
 per-query correct/missed/wrong/false-accept decisions, plus per-gallery-person query coverage and
 recall. It also reports aggregate `match_status_counts` so quality, threshold, model-mismatch, and
@@ -308,7 +308,7 @@ It also requires every gallery person to have at least two known queries by defa
 
 Use `scripts.build_face_gallery_queries` to construct that artifact from a sealed
 `agu.face-gallery-query-manifest.v1` crop manifest. The builder checks every crop SHA-256, reuses the
-configured local YuNet/SFace adapter, rejects any crop SHA-256 already present in the gallery
+configured local face adapter, rejects any crop SHA-256 already present in the gallery
 enrollment samples, and binds the output to both the source manifest and the exact gallery hash.
 When both source hashes are available, it also rejects a query manifest that uses the same source
 manifest as gallery enrollment; query source provenance must be independent.

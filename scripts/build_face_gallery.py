@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a sealed SFace gallery from a benchmark-disjoint annotated face list."""
+"""Build a sealed face gallery from a benchmark-disjoint annotated face list."""
 
 from __future__ import annotations
 
@@ -16,7 +16,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.analysis.face_gallery import seal_face_gallery_payload  # noqa: E402
-from app.analysis.face_identity import OpenCvSFaceIdentityAdapter  # noqa: E402
+from app.analysis.face_identity import (  # noqa: E402
+    FaceIdentityAdapter,
+    OpenCvSFaceIdentityAdapter,
+    build_face_identity_adapter,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -26,6 +30,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--detector-model", type=Path, required=True)
     parser.add_argument("--recognizer-model", type=Path, required=True)
     parser.add_argument("--score-threshold", type=float, default=0.60)
+    parser.add_argument("--face-backend", default="opencv_sface")
+    parser.add_argument("--face-device", default="cpu")
+    parser.add_argument("--face-batch-size", type=int, default=8)
     return parser.parse_args()
 
 
@@ -37,11 +44,7 @@ def main() -> int:
         raise ValueError("unsupported annotated face list schema")
     if manifest.get("benchmark_disjoint") is not True:
         raise ValueError("face gallery sources must be explicitly benchmark-disjoint")
-    adapter = OpenCvSFaceIdentityAdapter(
-        str(args.detector_model),
-        str(args.recognizer_model),
-        score_threshold=args.score_threshold,
-    )
+    adapter = _build_adapter(args)
     entries = []
     for person in manifest.get("persons") or []:
         person_id = str(person.get("person_id") or "").strip()
@@ -103,6 +106,27 @@ def main() -> int:
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"gallery_sha256": payload["gallery_sha256"], "person_count": len(entries)}, indent=2))
     return 0
+
+
+def _build_adapter(args: argparse.Namespace) -> FaceIdentityAdapter:
+    if args.face_backend == "opencv_sface":
+        return OpenCvSFaceIdentityAdapter(
+            str(args.detector_model),
+            str(args.recognizer_model),
+            score_threshold=args.score_threshold,
+        )
+    adapter = build_face_identity_adapter(
+        backend=args.face_backend,
+        detector_model_path=str(args.detector_model),
+        recognizer_model_path=str(args.recognizer_model),
+        score_threshold=args.score_threshold,
+        device=args.face_device,
+        batch_size=args.face_batch_size,
+        allow_fallback=False,
+    )
+    if adapter is None:
+        raise ValueError(f"face backend is disabled: {args.face_backend}")
+    return adapter
 
 
 if __name__ == "__main__":

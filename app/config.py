@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     face_detection_score_threshold: float = 0.60
     face_identity_allow_fallback: bool = True
     face_identity_max_samples: int = 24
+    face_identity_device: str = "cpu"
+    face_identity_batch_size: int = 8
     face_gallery_path: str = ""
     face_gallery_similarity_threshold: float = 0.45
     face_gallery_minimum_margin: float = 0.08

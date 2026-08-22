@@ -5,7 +5,11 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from app.analysis.face_identity import OpenCvSFaceIdentityAdapter, build_face_identity_adapter
+from app.analysis.face_identity import (
+    FaceIdentityResult,
+    OpenCvSFaceIdentityAdapter,
+    build_face_identity_adapter,
+)
 
 
 def test_sface_adapter_aggregates_normalized_face_embeddings(tmp_path):
@@ -168,3 +172,35 @@ def test_required_sface_backend_raises_when_models_are_missing(tmp_path):
             recognizer_model_path=str(tmp_path / "missing-sface.onnx"),
             allow_fallback=True,
         )
+
+
+def test_facenet_backend_is_selectable_without_changing_sface_default(monkeypatch, tmp_path):
+    sentinel = FaceIdentityResult(
+        embedding=np.array([1.0, 0.0], dtype=np.float32),
+        model_id="facenet-test",
+        sample_count=2,
+        quality=0.9,
+    )
+
+    class _FakeFaceNetAdapter:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        def embed_player_crops(self, crops):
+            return sentinel
+
+    monkeypatch.setattr("app.analysis.face_identity.FaceNetPytorchIdentityAdapter", _FakeFaceNetAdapter)
+    result = build_face_identity_adapter(
+        backend="facenet_pytorch",
+        detector_model_path=str(tmp_path / "yunet.onnx"),
+        recognizer_model_path=str(tmp_path / "facenet.pt"),
+        device="cpu",
+        batch_size=4,
+        allow_fallback=False,
+    )
+
+    assert result.embed_player_crops([]) is sentinel
+    assert result.kwargs["detector_model_path"].endswith("yunet.onnx")
+    assert result.kwargs["recognizer_model_path"].endswith("facenet.pt")
+    assert result.kwargs["device"] == "cpu"
+    assert result.kwargs["batch_size"] == 4

@@ -112,27 +112,7 @@ class OpenCvSFaceIdentityAdapter:
         self,
         embeddings: Sequence[np.ndarray],
     ) -> tuple[list[np.ndarray], float]:
-        if len(embeddings) < 2:
-            return [], 0.0
-        matrix = np.stack(embeddings, axis=0)
-        similarities = matrix @ matrix.T
-        medoid_index = int(np.argmax(similarities.mean(axis=1)))
-        selected_indices = [
-            index for index, similarity in enumerate(similarities[medoid_index]) if float(similarity) >= 0.50
-        ]
-        required_count = max(2, (len(embeddings) + 1) // 2)
-        if len(selected_indices) < required_count:
-            return [], 0.0
-        selected = [embeddings[index] for index in selected_indices]
-        pair_scores = [
-            float(selected[left] @ selected[right])
-            for left in range(len(selected))
-            for right in range(left + 1, len(selected))
-        ]
-        quality = _bounded_quality(np.mean(pair_scores)) if pair_scores else 0.0
-        if quality < 0.50:
-            return [], quality
-        return selected, quality
+        return _select_consistent_embeddings(embeddings)
 
     def _embed_best_face(self, player_crop: np.ndarray) -> Optional[np.ndarray]:
         if player_crop is None or player_crop.size == 0 or min(player_crop.shape[:2]) < 20:
@@ -198,16 +178,156 @@ class OpenCvSFaceIdentityAdapter:
         return detected
 
 
+class FaceNetPytorchIdentityAdapter:
+    """Optional FaceNet/VGGFace2 recognizer using the existing local YuNet detector.
+
+    This backend is intentionally opt-in.  The Python package and its pretrained
+    weights are not part of AGU's base dependencies or redistributed assets.  A
+    caller must provide a local state-dict path and accept the model's own
+    licensing terms before enabling it.
+    """
+
+    model_id = "facenet_pytorch_inception_resnet_v1_vggface2_v1"
+
+    def __init__(
+        self,
+        detector_model_path: str,
+        recognizer_model_path: str,
+        score_threshold: float = 0.60,
+        device: str = "cpu",
+        batch_size: int = 8,
+    ) -> None:
+        detector_path = Path(detector_model_path).expanduser()
+        recognizer_path = Path(recognizer_model_path).expanduser()
+        if not detector_path.is_file():
+            raise FileNotFoundError(f"YuNet face detector model not found: {detector_path}")
+        if not recognizer_path.is_file():
+            raise FileNotFoundError(f"FaceNet recognizer weights not found: {recognizer_path}")
+        try:
+            import torch
+            from facenet_pytorch import InceptionResnetV1
+        except ImportError as exc:
+            raise RuntimeError(
+                "facenet_pytorch backend requires the optional facenet-pytorch package"
+            ) from exc
+
+        self.score_threshold = max(0.0, min(1.0, float(score_threshold)))
+        self._detector = cv2.FaceDetectorYN.create(
+            str(detector_path),
+            "",
+            (320, 320),
+            self.score_threshold,
+            0.30,
+            5000,
+        )
+        state_dict = torch.load(
+            str(recognizer_path),
+            map_location="cpu",
+            weights_only=True,
+        )
+        # The published VGGFace2 state dict includes its classifier head.  Load
+        # with that head present, then use the 512-D embedding path only.
+        self._model = InceptionResnetV1(classify=True, num_classes=8631)
+        self._model.load_state_dict(state_dict, strict=True)
+        self._model.classify = False
+        self._device = _resolve_torch_device(torch, device)
+        self._model.to(self._device).eval()
+        self._batch_size = max(1, min(64, int(batch_size)))
+        self._torch = torch
+        self._lock = threading.Lock()
+
+    def embed_player_crops(self, crops_bgr: Sequence[np.ndarray]) -> Optional[FaceIdentityResult]:
+        tensors: list[object] = []
+        with self._lock:
+            for crop in crops_bgr:
+                face_crop = self._select_face_crop(crop)
+                if face_crop is None:
+                    continue
+                rgb = cv2.cvtColor(cv2.resize(face_crop, (160, 160)), cv2.COLOR_BGR2RGB)
+                tensors.append(
+                    self._torch.from_numpy(rgb).permute(2, 0, 1).float() / 127.5 - 1.0
+                )
+            if not tensors:
+                return None
+            embeddings: list[np.ndarray] = []
+            with self._torch.inference_mode():
+                for start in range(0, len(tensors), self._batch_size):
+                    batch = self._torch.stack(tensors[start : start + self._batch_size]).to(self._device)
+                    output = self._model(batch).detach().cpu().numpy().astype(np.float32)
+                    embeddings.extend(_l2_normalize(row) for row in output)
+
+        reliable_embeddings, quality = _select_consistent_embeddings(embeddings)
+        if not reliable_embeddings:
+            return None
+        aggregate = _l2_normalize(np.stack(reliable_embeddings, axis=0).mean(axis=0))
+        prototypes = _supported_face_prototypes(reliable_embeddings)
+        if not prototypes:
+            prototypes = [(aggregate, quality, len(reliable_embeddings))]
+        return FaceIdentityResult(
+            embedding=aggregate,
+            model_id=self.model_id,
+            sample_count=len(reliable_embeddings),
+            quality=quality,
+            prototype_embeddings=tuple(item[0] for item in prototypes),
+            prototype_qualities=tuple(item[1] for item in prototypes),
+            prototype_sample_counts=tuple(item[2] for item in prototypes),
+        )
+
+    def _select_face_crop(self, player_crop: np.ndarray) -> Optional[np.ndarray]:
+        if player_crop is None or player_crop.size == 0 or min(player_crop.shape[:2]) < 20:
+            return None
+        height, width = player_crop.shape[:2]
+        self._detector.setInputSize((width, height))
+        _, faces = self._detector.detect(player_crop)
+        if faces is None:
+            return None
+        candidates = []
+        for face in faces:
+            face_width = float(face[2])
+            face_height = float(face[3])
+            center_x = (float(face[0]) + face_width / 2.0) / width
+            center_y = (float(face[1]) + face_height / 2.0) / height
+            if face_width < 10.0 or face_height < 10.0:
+                continue
+            if not (-0.02 <= center_x <= 1.02 and -0.02 <= center_y <= 0.42):
+                continue
+            candidates.append((float(face[-1]), face))
+        if not candidates:
+            return None
+        _, face = max(
+            candidates,
+            key=lambda item: item[0]
+            - abs(((float(item[1][0]) + float(item[1][2]) / 2.0) / width) - 0.5) * 0.15,
+        )
+        return _align_yunet_face(player_crop, face)
+
+
 def build_face_identity_adapter(
     backend: str,
     detector_model_path: str,
     recognizer_model_path: str,
     score_threshold: float = 0.60,
+    device: str = "cpu",
+    batch_size: int = 8,
     allow_fallback: bool = True,
-) -> Optional[OpenCvSFaceIdentityAdapter]:
+) -> Optional[FaceIdentityAdapter]:
     normalized_backend = (backend or "opencv_sface_if_available").strip().lower()
     if normalized_backend in {"off", "none", "haar", "opencv_haar"}:
         return None
+    if normalized_backend in {"facenet_pytorch", "facenet", "facenet_pytorch_if_available"}:
+        try:
+            return FaceNetPytorchIdentityAdapter(
+                detector_model_path=detector_model_path,
+                recognizer_model_path=recognizer_model_path,
+                score_threshold=score_threshold,
+                device=device,
+                batch_size=batch_size,
+            )
+        except Exception as exc:
+            if not allow_fallback or normalized_backend == "facenet_pytorch":
+                raise
+            LOGGER.warning("Falling back because FaceNet/PyTorch is unavailable: %s", exc)
+            return None
     if normalized_backend not in {
         "opencv_sface",
         "opencv_sface_if_available",
@@ -231,6 +351,71 @@ def _l2_normalize(vector: np.ndarray) -> np.ndarray:
     vector = vector.astype(np.float32)
     norm = float(np.linalg.norm(vector))
     return vector / norm if norm > 0.0 else vector
+
+
+def _resolve_torch_device(torch_module: object, requested: str) -> object:
+    normalized = str(requested or "cpu").strip().lower()
+    if normalized in {"mps", "mps_if_available"}:
+        backends = getattr(torch_module, "backends")
+        if getattr(getattr(backends, "mps"), "is_available")():
+            return torch_module.device("mps")
+        return torch_module.device("cpu")
+    if normalized == "cuda" and getattr(torch_module, "cuda").is_available():
+        return torch_module.device("cuda")
+    return torch_module.device("cpu")
+
+
+def _align_yunet_face(image: np.ndarray, face: np.ndarray) -> Optional[np.ndarray]:
+    """Align a YuNet five-point detection to the ArcFace/SFace 112px template."""
+
+    landmarks = np.asarray(face[4:14], dtype=np.float32).reshape(5, 2)
+    target = np.asarray(
+        [
+            [38.2946, 51.6963],
+            [73.5318, 51.5014],
+            [56.0252, 71.7366],
+            [41.5493, 92.3655],
+            [70.7299, 92.2041],
+        ],
+        dtype=np.float32,
+    )
+    transform, _ = cv2.estimateAffinePartial2D(landmarks, target, method=cv2.LMEDS)
+    if transform is None:
+        return None
+    return cv2.warpAffine(
+        image,
+        transform,
+        (112, 112),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0,
+    )
+
+
+def _select_consistent_embeddings(
+    embeddings: Sequence[np.ndarray],
+) -> tuple[list[np.ndarray], float]:
+    if len(embeddings) < 2:
+        return [], 0.0
+    matrix = np.stack(embeddings, axis=0)
+    similarities = matrix @ matrix.T
+    medoid_index = int(np.argmax(similarities.mean(axis=1)))
+    selected_indices = [
+        index for index, similarity in enumerate(similarities[medoid_index]) if float(similarity) >= 0.50
+    ]
+    required_count = max(2, (len(embeddings) + 1) // 2)
+    if len(selected_indices) < required_count:
+        return [], 0.0
+    selected = [embeddings[index] for index in selected_indices]
+    pair_scores = [
+        float(selected[left] @ selected[right])
+        for left in range(len(selected))
+        for right in range(left + 1, len(selected))
+    ]
+    quality = _bounded_quality(np.mean(pair_scores)) if pair_scores else 0.0
+    if quality < 0.50:
+        return [], quality
+    return selected, quality
 
 
 def _supported_face_prototypes(

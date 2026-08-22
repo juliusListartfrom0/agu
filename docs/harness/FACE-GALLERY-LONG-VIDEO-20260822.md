@@ -10,6 +10,9 @@ Program membership, Endpoint Security, or a system extension.
 ## Decisions
 
 - YuNet/SFace remains the local face detector/embedding baseline.
+- An explicit opt-in `facenet_pytorch`/VGGFace2 adapter now reuses YuNet
+  detection and local FaceNet embeddings; it is experimental only, with no AGU
+  auto-download or redistribution of package/weights.
 - Per-track face identity sampling is configurable through
   `BASKETBALL_FACE_IDENTITY_MAX_SAMPLES` (default `24`, bounded to `1..64`),
   using deterministic evenly spaced frames.
@@ -249,3 +252,13 @@ The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against
 held-out labels. The existing local gallery is not promoted to a production
 roster by this change.
+
+## FaceNet local follow-up (2026-08-23)
+
+The optional FaceNet/VGGFace2 screen is recorded in
+[`FACE-NET-LOCAL-SCREEN-20260823.md`](FACE-NET-LOCAL-SCREEN-20260823.md). The
+AGU adapter produced `27/28` known recall with quality gates disabled for
+diagnosis and `17/28` under the current `.65` quality gate, with `0/20` false
+accepts in both cases. This is diagnostic reference-crop evidence, not a
+production or real-video accuracy result. The default YuNet/SFace backend,
+quality thresholds, and P2/P5 status are unchanged.

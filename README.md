@@ -82,7 +82,7 @@ AGU 优先以 adapter、配置和 feature flag 封装开源组件：
 - 视频 IO：OpenCV、FFmpeg；
 - 检测与跟踪：Ultralytics YOLO、可选的离线 Transformers RF-DETR、ByteTrack、BoT-SORT；
 - 姿态：可配置本地姿态模型；
-- 人脸识别：OpenCV YuNet + SFace；
+- 人脸识别：OpenCV YuNet + SFace；另提供显式 opt-in 的 FaceNet/VGGFace2 本地实验 adapter；
 - 动作识别：PyTorch R(2+1)D；
 - VLM：Ollama 兼容的本地模型；
 - 原片音频：可选 MLX Whisper adapter（仅产生候选，不确认事件或球员）；
@@ -309,8 +309,13 @@ python -m scripts.evaluate_official_bundle \
 `BASKETBALL_OFFICIAL_STATS_ENABLED` 等官方统计配置目前用于实验能力和脚本默认值，不会自动把官方统计包接入 `/analysis/run`。在 API 正式切换前，兼容链路和官方链路必须保持明确区分。
 
 配置 `BASKETBALL_FACE_GALLERY_PATH` 后，分段长视频 `/analysis/run` 会在
-全部片段特征收集完成后执行哈希封存的人脸图库匹配。只有达到 SFace 采样数、质量、相似度和 margin 门槛的直接匹配才会得到注册
+全部片段特征收集完成后执行哈希封存的人脸图库匹配。只有达到配置的人脸模型采样数、质量、相似度和 margin 门槛的直接匹配才会得到注册
 `global_player_id`；同片段冲突、模型不一致和未匹配轨迹会保持匿名，不能通过身体 ReID 或连续性继承注册身份。
+
+`facenet_pytorch` 仅是显式 opt-in 的本地实验后端，不属于 AGU 基础依赖，AGU
+不会自动下载或再分发其 Python 包/权重；启用前必须单独审核包和权重许可，并用
+相同的 `--face-backend`、检测器和识别器路径重建 gallery 与 query。默认仍为
+YuNet + SFace，FaceNet 的质量阈值需要完成独立开发校准后才能考虑提升为默认。
 
 RF-DETR 离线候选筛查也不会自动接入 API；显式选择
 `transformers_rfdetr` backend 时，模型路径必须是本地目录。
@@ -519,7 +524,7 @@ python -m scripts.train_shot_validity_r2plus1d \
 
 - v3 动作模型、类别映射、序列长度、步长和批量大小；
 - 检测器、跟踪器、ReID、姿态和球员身份模型；
-- YuNet/SFace 模型路径、人脸库和身份阈值；
+- YuNet/SFace 或可选 FaceNet/VGGFace2 模型路径、人脸库和身份阈值；
 - Ollama 地址、VLM 模型、超时、审核和缓存；
 - 可选原片 ASR 开关、模型和语言；
 - 官方感知、候选、所有权模型、融合和质量阈值；
@@ -674,7 +679,7 @@ AGU prefers adapters, configuration, and feature flags around open-source compon
 - detection and tracking: Ultralytics YOLO, optional offline Transformers
   RF-DETR, ByteTrack, and BoT-SORT;
 - pose: configurable local pose models;
-- face recognition: OpenCV YuNet + SFace;
+- face recognition: OpenCV YuNet + SFace, with an explicit opt-in local FaceNet/VGGFace2 research adapter;
 - action recognition: PyTorch R(2+1)D;
 - VLM: local Ollama-compatible models;
 - raw audio: optional MLX Whisper adapter (candidate evidence only);
@@ -906,10 +911,17 @@ Official-statistics settings such as `BASKETBALL_OFFICIAL_STATS_ENABLED` current
 
 When `BASKETBALL_FACE_GALLERY_PATH` is configured, segmented `/analysis/run`
 applies the hash-sealed face gallery after collecting all segment features. Only
-direct SFace matches that pass sample-count, quality, similarity, and margin
+direct matches from the configured face model that pass sample-count, quality, similarity, and margin
 gates receive a registered `global_player_id`; collisions, model mismatches,
 and unmatched tracks remain anonymous and cannot inherit a registered identity
 through body ReID or continuity.
+
+`facenet_pytorch` is an explicit local research opt-in, not an AGU base
+dependency. AGU does not download or redistribute its package or weights;
+review their licenses before use, and rebuild enrollment/query artifacts with
+the same `--face-backend`, detector, and recognizer paths. YuNet + SFace remains
+the default until the FaceNet quality scale has an independent development
+calibration.
 
 The offline RF-DETR candidate screen is likewise not attached to the API.
 Selecting the `transformers_rfdetr` backend requires an explicit local model
@@ -1097,7 +1109,7 @@ Main groups include:
 
 - v3 action model, class mapping, sequence length, stride, and batch size;
 - detector, tracker, ReID, pose, and player-identity models;
-- YuNet/SFace paths, face gallery, identity sampling budget, and identity thresholds;
+- YuNet/SFace or optional FaceNet/VGGFace2 paths, face gallery, identity sampling budget, and identity thresholds;
 - Ollama URL, VLM model, timeout, audit, and cache;
 - optional raw-audio ASR enablement, model, and language;
 - official perception, candidates, ownership models, fusion, and quality gates;

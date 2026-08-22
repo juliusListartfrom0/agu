@@ -13,41 +13,13 @@ import cv2
 import numpy as np
 import torch
 
-from app.config import Settings
-from app.analysis.schemas import (
-    AnalysisRequest,
-    AnalysisResponse,
-    AnalysisRecordResponse,
-    AnalysisSummaryResponse,
-    EventCandidateResponse,
-    EventOwnerCandidateResponse,
-    ConfirmedIdentityMergeResponse,
-    LongVideoAnalysisResponse,
-    LongVideoAuditSummaryResponse,
-    IdentityGraphSummaryResponse,
-    LongVideoPlayerSummaryResponse,
-    MergedLongVideoPlayerSummaryResponse,
-    LongVideoSegmentResponse,
-    IdentityDuplicateCandidateResponse,
-    PlayerIdentityFeatureResponse,
-    PlayerBoxScoreEstimateResponse,
-    ScoreboardCheckpointResponse,
-    ScoreboardSummaryResponse,
-    Size2D,
-    VLMIdentityMergeDecisionResponse,
-    VLMVideoAuditResponse,
-)
-from app.analysis.tracking import extract_tracked_frames, crop_windows
-from app.analysis.identity_embedding import BaseIdentityEmbedder, build_identity_embedder
-from app.analysis.face_identity import OpenCvSFaceIdentityAdapter, build_face_identity_adapter
-from app.analysis.face_gallery import FaceGallery, load_face_gallery, match_face_gallery
-from app.analysis.scoreboard_ocr import RapidOCRScoreboardReader, build_scoreboard_ocr_reader
 from app.analysis.event_owner import build_event_owner_candidates
+from app.analysis.face_gallery import FaceGallery, load_face_gallery, match_face_gallery
+from app.analysis.face_identity import FaceIdentityAdapter, build_face_identity_adapter
+from app.analysis.fusion import apply_temporal_smoothing, fuse_decision, should_call_vlm, summarize_records
+from app.analysis.identity_embedding import BaseIdentityEmbedder, build_identity_embedder
 from app.analysis.inference import predict_player_clips
 from app.analysis.motion import compute_motion_features
-from app.analysis.vlm import OllamaVLMVerifier
-from app.analysis.fusion import fuse_decision, should_call_vlm, apply_temporal_smoothing, summarize_records
-from app.video.writer import write_annotated_video
 from app.analysis.pipeline import (
     CallableStage,
     PipelineContext,
@@ -55,9 +27,36 @@ from app.analysis.pipeline import (
     list_analysis_stages,
     pipeline_manifest,
 )
+from app.analysis.schemas import (
+    AnalysisRecordResponse,
+    AnalysisRequest,
+    AnalysisResponse,
+    AnalysisSummaryResponse,
+    ConfirmedIdentityMergeResponse,
+    EventCandidateResponse,
+    EventOwnerCandidateResponse,
+    IdentityDuplicateCandidateResponse,
+    IdentityGraphSummaryResponse,
+    LongVideoAnalysisResponse,
+    LongVideoAuditSummaryResponse,
+    LongVideoPlayerSummaryResponse,
+    LongVideoSegmentResponse,
+    MergedLongVideoPlayerSummaryResponse,
+    PlayerBoxScoreEstimateResponse,
+    PlayerIdentityFeatureResponse,
+    ScoreboardCheckpointResponse,
+    ScoreboardSummaryResponse,
+    Size2D,
+    VLMIdentityMergeDecisionResponse,
+    VLMVideoAuditResponse,
+)
+from app.analysis.scoreboard_ocr import RapidOCRScoreboardReader, build_scoreboard_ocr_reader
+from app.analysis.tracking import crop_windows, extract_tracked_frames
+from app.analysis.vlm import OllamaVLMVerifier
+from app.config import Settings
 from app.plugins import registry as plugin_registry
 from app.provenance import checkpoint_provenance
-
+from app.video.writer import write_annotated_video
 
 LOGGER = logging.getLogger(__name__)
 ProgressCallback = Callable[[int], None]
@@ -72,8 +71,8 @@ class AnalysisService:
         self.device = device
         self._identity_embedder_key: Optional[tuple[str, str, str, int, bool]] = None
         self._identity_embedder: Optional[BaseIdentityEmbedder] = None
-        self._face_identity_adapter_key: Optional[tuple[str, str, str, float, bool]] = None
-        self._face_identity_adapter: Optional[OpenCvSFaceIdentityAdapter] = None
+        self._face_identity_adapter_key: Optional[tuple[str, str, str, float, str, int, bool]] = None
+        self._face_identity_adapter: Optional[FaceIdentityAdapter] = None
         self._face_gallery_key: Optional[tuple[str, int, int, int]] = None
         self._face_gallery: Optional[FaceGallery] = None
         self._face_cascade: Optional[cv2.CascadeClassifier] = None
@@ -2702,19 +2701,26 @@ class AnalysisService:
             self._identity_embedder_key = key
         return self._identity_embedder
 
-    def _get_face_identity_adapter(self) -> Optional[OpenCvSFaceIdentityAdapter]:
+    def _get_face_identity_adapter(self) -> Optional[FaceIdentityAdapter]:
         backend = str(getattr(self.settings, "face_identity_backend", "opencv_sface_if_available"))
         detector_path = str(getattr(self.settings, "face_detection_model_path", ""))
         recognizer_path = str(getattr(self.settings, "face_recognition_model_path", ""))
         score_threshold = float(getattr(self.settings, "face_detection_score_threshold", 0.60))
+        device = str(getattr(self.settings, "face_identity_device", "cpu"))
+        try:
+            batch_size = int(getattr(self.settings, "face_identity_batch_size", 8))
+        except (TypeError, ValueError):
+            batch_size = 8
         allow_fallback = bool(getattr(self.settings, "face_identity_allow_fallback", True))
-        key = (backend, detector_path, recognizer_path, score_threshold, allow_fallback)
+        key = (backend, detector_path, recognizer_path, score_threshold, device, batch_size, allow_fallback)
         if self._face_identity_adapter_key != key:
             self._face_identity_adapter = build_face_identity_adapter(
                 backend=backend,
                 detector_model_path=detector_path,
                 recognizer_model_path=recognizer_path,
                 score_threshold=score_threshold,
+                device=device,
+                batch_size=batch_size,
                 allow_fallback=allow_fallback,
             )
             self._face_identity_adapter_key = key

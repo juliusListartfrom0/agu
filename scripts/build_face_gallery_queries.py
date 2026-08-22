@@ -19,7 +19,11 @@ from app.analysis.face_gallery_evaluation import (  # noqa: E402
     build_face_gallery_query_payload,
     parse_face_gallery_query_manifest_payload,
 )
-from app.analysis.face_identity import OpenCvSFaceIdentityAdapter  # noqa: E402
+from app.analysis.face_identity import (  # noqa: E402
+    FaceIdentityAdapter,
+    OpenCvSFaceIdentityAdapter,
+    build_face_identity_adapter,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -29,6 +33,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--detector-model", type=Path, required=True)
     parser.add_argument("--recognizer-model", type=Path, required=True)
     parser.add_argument("--score-threshold", type=float, default=0.60)
+    parser.add_argument("--face-backend", default="opencv_sface")
+    parser.add_argument("--face-device", default="cpu")
+    parser.add_argument("--face-batch-size", type=int, default=8)
     parser.add_argument("--output", type=Path, required=True)
     return parser.parse_args()
 
@@ -38,11 +45,7 @@ def main() -> int:
     gallery = load_face_gallery(args.gallery)
     manifest_payload = json.loads(args.manifest.read_text(encoding="utf-8"))
     manifest = parse_face_gallery_query_manifest_payload(manifest_payload, gallery)
-    adapter = OpenCvSFaceIdentityAdapter(
-        str(args.detector_model),
-        str(args.recognizer_model),
-        score_threshold=args.score_threshold,
-    )
+    adapter = _build_adapter(args)
     payload = build_face_gallery_query_payload(
         manifest,
         gallery,
@@ -69,6 +72,27 @@ def main() -> int:
 def _resolve_sample_path(manifest_parent: Path, raw_path: str) -> Path:
     path = Path(raw_path).expanduser()
     return path if path.is_absolute() else manifest_parent / path
+
+
+def _build_adapter(args: argparse.Namespace) -> FaceIdentityAdapter:
+    if args.face_backend == "opencv_sface":
+        return OpenCvSFaceIdentityAdapter(
+            str(args.detector_model),
+            str(args.recognizer_model),
+            score_threshold=args.score_threshold,
+        )
+    adapter = build_face_identity_adapter(
+        backend=args.face_backend,
+        detector_model_path=str(args.detector_model),
+        recognizer_model_path=str(args.recognizer_model),
+        score_threshold=args.score_threshold,
+        device=args.face_device,
+        batch_size=args.face_batch_size,
+        allow_fallback=False,
+    )
+    if adapter is None:
+        raise ValueError(f"face backend is disabled: {args.face_backend}")
+    return adapter
 
 
 if __name__ == "__main__":
