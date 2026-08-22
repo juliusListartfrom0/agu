@@ -115,6 +115,15 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > `review_only_synthetic/production_capability=false/p5_ready=false`. See
 > `docs/specs/TASK-0258-temporal-canary/current-verification-2026-08-22.md`.
 
+> Fresh P2 local verification (2026-08-23): `320` focused TASK-0258 tests
+> passed in `13.19s`; the capability probe remains
+> `compile_ok=true/signature_kind=adhoc/entitlement=false/approval=false/kernel_attestation=false`
+> with `blocked_external_authorization`. The local simulation remains
+> `review_only_synthetic/production_capability=false/p5_ready=false` with clean
+> finalization. This refreshes local evidence only; the real P2 platform gate,
+> P3 authorization, P4 execution, and P5 readiness remain open. See
+> `docs/specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md`.
+
 > Local FastAPI smoke (2026-08-22): `/health` and `/ready` returned HTTP 200;
 > the bounded `examples/lebron_shoots.mp4` request was accepted and its status
 > reached `completed/progress=100/error=null` in about 10.09 seconds. The
