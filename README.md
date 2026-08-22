@@ -381,7 +381,8 @@ python -m scripts.build_face_gallery_queries \
 manifest 中每个 query 至少提供两个 crop、每个 crop 的 SHA-256、已知球员 ID
 或 `null`（未知人员），并声明 `evaluation_split=development` 或 `heldout`；构建器会复用本地
 YuNet/SFace adapter，在文件内容、图库 hash、模型不一致，或查询 crop SHA 已出现在图库入库样本
-中时拒绝生成 artifact。查询标签必须来自独立审核来源；标记为
+中时拒绝生成 artifact；当 gallery 与 query 的 source manifest hash 都有效且相同，也会拒绝。
+查询标签必须来自独立审核来源；标记为
 `identity_verified=false` 的 Wikimedia 候选不能直接作为 held-out 真值。默认按 `heldout`
 处理，校准命令只接受显式 `development` artifact。对于整图中脸部较小的参考图，manifest sample
 可附带 `[x1, y1, x2, y2]` bbox；构建器会在 embedding 前裁剪并保留原图 SHA-256。

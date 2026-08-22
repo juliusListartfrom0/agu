@@ -139,6 +139,10 @@ The manifest parser also rejects any query crop whose SHA-256 already appears
 in a gallery enrollment entry. This is a fail-closed provenance guard against
 query/gallery sample leakage; a query set that reuses enrollment material is
 not eligible for development calibration or held-out accuracy evaluation.
+It also rejects a query manifest whose valid source-manifest SHA-256 is equal to
+the gallery enrollment source-manifest SHA-256. This prevents a same-source split
+from being silently described as an independent source; sample-level hash checks
+remain in force as a second boundary.
 Samples may carry an optional `[x1, y1, x2, y2]` bounding box. The builder clips
 that box before YuNet/SFace embedding while hashing the complete source image,
 so small-face reference images can be evaluated without changing their source
@@ -200,8 +204,25 @@ audited CHI–UTA `merged_face_gallery_v4` contains 249 listed sample hashes but
 can support any development or held-out accuracy claim.
 Commit `8a203dd` adds regression coverage for malformed and cross-person
 duplicate enrollment hashes; after that change the focused gallery suite has
-28 passing tests and the full repository suite has 2,213 passed, 5 skipped,
+29 passing tests and the full repository suite has 2,214 passed, 5 skipped,
 and 15 warnings.
+
+## Cross-source exploratory face evaluation
+
+The first genuinely cross-source local probe uses a regenerated four-person gallery
+from the reviewed CHI–UTA enrollment crops and six separately reviewed Wikimedia
+reference identities: four known queries and two identities deliberately absent from
+the gallery. The gallery and query source manifests have different hashes
+(`2744a8b5…a5127` versus `2e751f7b…2f07`), and the query artifact is bound to gallery
+`f774f829…7dd2` and query artifact `45c9be9e…f031e`.
+
+With the production query-quality gate (`minimum_query_quality=0.65`), the probe
+returned known recall `1/4 = 0.25`, false-accept rate `0/2 = 0.00`, and was rejected.
+With the quality gate lowered to `0.0` for diagnosis only, it returned known recall
+`4/4 = 1.00` and false-accept rate `0/2 = 0.00`; this is not a production result.
+The six reference-image queries are below the formal 20-known/20-unknown gate and
+are not video frames, so they do not establish the 80% long-video target. They do
+identify low face-quality rejection as the immediate local bottleneck.
 
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against

@@ -308,6 +308,8 @@ Use `scripts.build_face_gallery_queries` to construct that artifact from a seale
 `agu.face-gallery-query-manifest.v1` crop manifest. The builder checks every crop SHA-256, reuses the
 configured local YuNet/SFace adapter, rejects any crop SHA-256 already present in the gallery
 enrollment samples, and binds the output to both the source manifest and the exact gallery hash.
+When both source hashes are available, it also rejects a query manifest that uses the same source
+manifest as gallery enrollment; query source provenance must be independent.
 Each manifest sample may also carry an integer or finite numeric `bbox` in
 `[x1, y1, x2, y2]` coordinates; the builder clips and applies that box before face embedding while
 retaining the full source-image SHA. This supports small faces in independently reviewed reference
