@@ -207,6 +207,13 @@ def test_face_gallery_evaluation_accepts_known_queries_when_unknown_is_rejected(
             "quality": 0.90,
         },
         {
+            "query_id": "known-02",
+            "expected_person_id": "player-02",
+            "embedding": [0.0, 1.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        },
+        {
             "query_id": "unknown-01",
             "expected_person_id": None,
             "embedding": [0.70710678, 0.70710678],
@@ -220,13 +227,14 @@ def test_face_gallery_evaluation_accepts_known_queries_when_unknown_is_rejected(
         parse_face_gallery_query_payload(artifact, gallery).queries,
         minimum_known_recall=0.80,
         maximum_false_accept_rate=0.05,
-        minimum_known_queries=1,
+        minimum_known_queries=2,
         minimum_unknown_queries=1,
+        minimum_known_queries_per_person=1,
     )
 
     assert result["accepted"] is True
     assert result["metrics"]["true_reject_count"] == 1
-    assert result["queries"][1]["match_status"] == "rejected_threshold"
+    assert result["queries"][2]["match_status"] == "rejected_threshold"
 
 
 def test_face_gallery_evaluation_rejects_tampered_or_wrong_gallery_artifact() -> None:
@@ -289,6 +297,13 @@ def test_face_gallery_evaluation_default_gate_rejects_tiny_fixture() -> None:
             "quality": 0.90,
         },
         {
+            "query_id": "known-02",
+            "expected_person_id": "player-02",
+            "embedding": [0.0, 1.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        },
+        {
             "query_id": "unknown-01",
             "expected_person_id": None,
             "embedding": [0.70710678, 0.70710678],
@@ -321,6 +336,41 @@ def test_face_gallery_evaluation_default_gate_accepts_complete_synthetic_fixture
     assert result["metrics"]["unknown_query_count"] == 20
     assert result["metrics"]["known_recall"] == pytest.approx(1.0)
     assert result["metrics"]["false_accept_rate"] == pytest.approx(0.0)
+
+
+def test_face_gallery_evaluation_rejects_roster_incomplete_fixture() -> None:
+    gallery = _gallery()
+    known = [
+        {
+            "query_id": f"known-{index:02d}",
+            "expected_person_id": "player-01",
+            "embedding": [1.0, 0.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        }
+        for index in range(20)
+    ]
+    unknown = [
+        {
+            "query_id": f"unknown-{index:02d}",
+            "expected_person_id": None,
+            "embedding": [0.70710678, 0.70710678],
+            "sample_count": 3,
+            "quality": 0.90,
+        }
+        for index in range(20)
+    ]
+    artifact = _query_artifact(*(known + unknown))
+
+    result = evaluate_face_gallery_queries(
+        gallery,
+        parse_face_gallery_query_payload(artifact, gallery).queries,
+    )
+
+    assert result["accepted"] is False
+    assert result["metrics"]["known_recall"] == pytest.approx(1.0)
+    assert result["metrics"]["missing_gallery_person_ids"] == ["player-02"]
+    assert result["metrics"]["covered_person_count"] == 1
 
 
 def test_face_gallery_threshold_calibration_is_development_only() -> None:
@@ -536,6 +586,13 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
             "quality": 0.90,
         },
         {
+            "query_id": "known-02",
+            "expected_person_id": "player-02",
+            "embedding": [0.0, 1.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        },
+        {
             "query_id": "unknown-01",
             "expected_person_id": None,
             "embedding": [0.70710678, 0.70710678],
@@ -560,8 +617,10 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
             "--output",
             str(output_path),
             "--minimum-known-queries",
-            "1",
+            "2",
             "--minimum-unknown-queries",
+            "1",
+            "--minimum-known-queries-per-person",
             "1",
         ],
     )

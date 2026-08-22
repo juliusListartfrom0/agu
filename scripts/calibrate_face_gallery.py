@@ -39,6 +39,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--maximum-false-accept-rate", type=float, default=0.05)
     parser.add_argument("--minimum-known-queries", type=int, default=20)
     parser.add_argument("--minimum-unknown-queries", type=int, default=20)
+    parser.add_argument("--minimum-known-queries-per-person", type=int, default=2)
     parser.add_argument("--output", type=Path, required=True)
     return parser.parse_args()
 
@@ -61,6 +62,7 @@ def main() -> int:
         maximum_false_accept_rate=args.maximum_false_accept_rate,
         minimum_known_queries=args.minimum_known_queries,
         minimum_unknown_queries=args.minimum_unknown_queries,
+        minimum_known_queries_per_person=args.minimum_known_queries_per_person,
     )
     result.update(
         {

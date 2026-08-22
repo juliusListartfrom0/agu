@@ -315,6 +315,7 @@ def evaluate_face_gallery_queries(
     maximum_false_accept_rate: float = 0.05,
     minimum_known_queries: int = 20,
     minimum_unknown_queries: int = 20,
+    minimum_known_queries_per_person: int = 2,
 ) -> dict[str, Any]:
     """Evaluate known and unknown held-out face queries with explicit gates."""
 
@@ -324,6 +325,8 @@ def evaluate_face_gallery_queries(
         raise ValueError("maximum_false_accept_rate must be in [0,1]")
     if minimum_known_queries < 1 or minimum_unknown_queries < 1:
         raise ValueError("minimum query counts must be positive")
+    if minimum_known_queries_per_person < 1:
+        raise ValueError("minimum_known_queries_per_person must be positive")
 
     evaluated: list[dict[str, Any]] = []
     for query in queries:
@@ -377,6 +380,30 @@ def evaluate_face_gallery_queries(
     known_recall = correct_count / known_count if known_count else 0.0
     known_precision = correct_count / predicted_count if predicted_count else 0.0
     false_accept_rate = false_accept_count / unknown_count if unknown_count else 0.0
+    known_counts = {entry.person_id: 0 for entry in gallery.entries}
+    correct_counts = {entry.person_id: 0 for entry in gallery.entries}
+    for query, row in zip(queries, evaluated):
+        if query.expected_person_id is not None:
+            known_counts[query.expected_person_id] += 1
+            if row["evaluation_status"] == "correct":
+                correct_counts[query.expected_person_id] += 1
+    per_person = {
+        person_id: {
+            "query_count": known_counts[person_id],
+            "correct_count": correct_counts[person_id],
+            "recall": (
+                correct_counts[person_id] / known_counts[person_id]
+                if known_counts[person_id]
+                else 0.0
+            ),
+            "minimum_query_count": minimum_known_queries_per_person,
+            "covered": known_counts[person_id] >= minimum_known_queries_per_person,
+        }
+        for person_id in sorted(known_counts)
+    }
+    missing_gallery_person_ids = [
+        person_id for person_id, row in per_person.items() if not row["covered"]
+    ]
     metrics = {
         "total_query_count": len(queries),
         "known_query_count": known_count,
@@ -395,6 +422,12 @@ def evaluate_face_gallery_queries(
         "maximum_false_accept_rate": maximum_false_accept_rate,
         "minimum_known_queries": minimum_known_queries,
         "minimum_unknown_queries": minimum_unknown_queries,
+        "minimum_known_queries_per_person": minimum_known_queries_per_person,
+        "gallery_person_count": len(per_person),
+        "known_person_count": sum(row["query_count"] > 0 for row in per_person.values()),
+        "covered_person_count": sum(row["covered"] for row in per_person.values()),
+        "missing_gallery_person_ids": missing_gallery_person_ids,
+        "per_person": per_person,
         "similarity_threshold": similarity_threshold,
         "minimum_margin": minimum_margin,
         "minimum_entry_quality": minimum_entry_quality,
@@ -405,6 +438,7 @@ def evaluate_face_gallery_queries(
         and unknown_count >= minimum_unknown_queries
         and known_recall >= minimum_known_recall
         and false_accept_rate <= maximum_false_accept_rate
+        and not missing_gallery_person_ids
         and not any(row["match_status"] == "rejected_model_mismatch" for row in evaluated)
     )
     return {
@@ -430,6 +464,7 @@ def calibrate_face_gallery_thresholds(
     maximum_false_accept_rate: float = 0.05,
     minimum_known_queries: int = 20,
     minimum_unknown_queries: int = 20,
+    minimum_known_queries_per_person: int = 2,
 ) -> dict[str, Any]:
     """Select face thresholds on a development split without runtime promotion."""
 
@@ -453,6 +488,7 @@ def calibrate_face_gallery_thresholds(
                 maximum_false_accept_rate=maximum_false_accept_rate,
                 minimum_known_queries=minimum_known_queries,
                 minimum_unknown_queries=minimum_unknown_queries,
+                minimum_known_queries_per_person=minimum_known_queries_per_person,
             )
             candidates.append(
                 {

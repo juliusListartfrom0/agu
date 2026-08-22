@@ -97,9 +97,11 @@ development artifact. Its result is marked `calibration_only=true` and
 the separate held-out artifact is evaluated.
 
 The evaluator reports known recall, known precision, false-accept rate,
-rejection rate, and per-query decisions. Its default acceptance gate requires
+rejection rate, per-query decisions, and per-gallery-person query coverage and
+recall. Its default acceptance gate requires
 known recall >= 0.80 and false-accept rate <= 0.05, with at least 20 known and
-20 unknown queries; the count and metric thresholds are configurable. Lower
+20 unknown queries, plus at least two known queries for every gallery person;
+the count and metric thresholds are configurable. Lower
 counts are reserved for fixtures or explicitly labeled exploratory runs. Exit code `0` means the
 gate passed and exit code `2` means it did not. Query embeddings and labels are
 never loaded by the runtime API. Until a separately labeled held-out bundle is

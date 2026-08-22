@@ -296,10 +296,13 @@ For an actual accuracy gate, use the offline `scripts.evaluate_face_gallery` com
 `agu.face-gallery-query.v1` artifact. The query artifact must be benchmark-disjoint, bind the exact
 gallery hash and SFace model, and contain both labeled known-person queries and labeled unknown-person
 queries. The evaluator reports known recall, known precision, false-accept rate, rejection rate, and
-per-query correct/missed/wrong/false-accept decisions. This artifact is intentionally not consumed by
+per-query correct/missed/wrong/false-accept decisions, plus per-gallery-person query coverage and
+recall. This artifact is intentionally not consumed by
 the runtime API, so held-out labels cannot become runtime identity evidence. Its default gate requires
 at least 20 known-person and 20 unknown-person queries; lower counts are suitable only for unit
 fixtures or explicitly documented exploratory runs.
+It also requires every gallery person to have at least two known queries by default; the
+`--minimum-known-queries-per-person` option is available for explicitly documented fixtures.
 
 Use `scripts.build_face_gallery_queries` to construct that artifact from a sealed
 `agu.face-gallery-query-manifest.v1` crop manifest. The builder checks every crop SHA-256, reuses the

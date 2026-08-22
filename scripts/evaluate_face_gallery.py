@@ -42,6 +42,7 @@ def parse_args() -> argparse.Namespace:
         default=20,
         help="Minimum labeled unknown-person queries required by the gate (default: 20)",
     )
+    parser.add_argument("--minimum-known-queries-per-person", type=int, default=2)
     return parser.parse_args()
 
 
@@ -60,6 +61,7 @@ def main() -> int:
         maximum_false_accept_rate=args.maximum_false_accept_rate,
         minimum_known_queries=args.minimum_known_queries,
         minimum_unknown_queries=args.minimum_unknown_queries,
+        minimum_known_queries_per_person=args.minimum_known_queries_per_person,
     )
     result.update(
         {
