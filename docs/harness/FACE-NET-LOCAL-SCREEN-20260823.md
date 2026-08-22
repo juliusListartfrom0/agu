@@ -193,6 +193,15 @@ The review artifact remains non-disjoint, non-runtime, and
 identity-unverified; a direct enrollment approval attempt failed closed with
 `enrollment candidates must be benchmark-disjoint`.
 
+An expanded bounded review then combined the overlapping hypotheses into one
+seven-cluster subset. It sealed three anonymous groups:
+`0014/0028/0034`, `0002/0008`, and `0032/0040`. The subset SHA is
+`99889fe92f99bf26a162bfddf6339009560e05aea84efec80c940a04d507a640`, and the
+review SHA is
+`a0a8ba56d974c4631d10becdb6b693c01128e5c41ff0349019d829f25d9586bf`.
+This remains a visual same-person hypothesis only; no cluster is a named
+player or runtime gallery entry.
+
 ## License and release boundary
 
 The upstream Python repository is available at

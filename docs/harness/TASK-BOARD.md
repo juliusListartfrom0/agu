@@ -91,6 +91,15 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > direct enrollment approval attempt failed closed with
 > `enrollment candidates must be benchmark-disjoint`.
 
+> Expanded bounded anonymous review (2026-08-23): overlapping top-pair
+> hypotheses were consolidated into a seven-cluster subset (SHA
+> `99889fe92f99bf26a162bfddf6339009560e05aea84efec80c940a04d507a640`) and
+> sealed as three anonymous groups: `0014/0028/0034`, `0002/0008`, and
+> `0032/0040`. Review SHA:
+> `a0a8ba56d974c4631d10becdb6b693c01128e5c41ff0349019d829f25d9586bf`.
+> This remains a visual same-person hypothesis only; no named identity,
+> gallery entry, accuracy, P2, or P5 state changed.
+
 > Local service hook after README update (2026-08-23): AGU started on loopback
 > port `8765`; `/health` and `/ready` returned 200 with `ok`/`ready`. A
 > VLM-off `max_frames=60` analysis submission returned task
