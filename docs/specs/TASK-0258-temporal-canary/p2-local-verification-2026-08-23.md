@@ -136,3 +136,14 @@ format, compilation, Harness, the default capability probe, and the local
 simulation. The default probe still reports
 `signature_kind=adhoc`, entitlement/approval/kernel fields `false`, and
 `status=blocked_external_authorization`.
+
+The same-day host installation check returned:
+
+```text
+systemextensionsctl list
+0 extension(s)
+```
+
+This is direct host-state evidence that no System Extension is installed on
+the current Mac. It reinforces the external blocker; it is not an absence
+claim upgraded into user approval or kernel read-isolation evidence.

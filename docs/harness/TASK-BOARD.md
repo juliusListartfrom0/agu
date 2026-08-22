@@ -168,6 +168,11 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > `signature_kind=adhoc`, entitlement/approval/kernel `false`, and
 > `blocked_external_authorization`.
 
+> P2 host installation check (2026-08-23): the direct read-only command
+> `systemextensionsctl list` returned `0 extension(s)`. No System Extension is
+> installed on the current Mac; this confirms the external approval/install
+> prerequisite is absent and does not create approval or kernel evidence.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,
