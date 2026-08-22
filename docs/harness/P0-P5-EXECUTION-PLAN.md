@@ -240,7 +240,7 @@ model execution or readiness transition.
 - [x] Refresh the repository-local P2 receipt on 2026-08-23:
       `docs/specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md`.
       The latest focused TASK-0258 suite is `322 passed` and the latest full
-      suite is `2239 passed, 5 skipped, 15 warnings`; the capability probe and
+      suite is `2241 passed, 5 skipped, 15 warnings`; the capability probe and
       simulation remain fail-closed with no entitlement, approval, or kernel
       attestation. The signed-artifact probe also rejects symlinked parent
       paths, and the read-only host check reports `systemextensionsctl list`

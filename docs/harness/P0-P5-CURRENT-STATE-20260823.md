@@ -11,9 +11,9 @@ boundary between local diagnostics and externally authenticated proof.
 | --- | --- | --- | --- |
 | P0 | Complete | Repository state, Harness, focused checks, and documentation are synchronized on the current worktree | None within P0 scope |
 | P1 | Complete | Sealed independent fresh-context receipt at `46c35e6`: `Critical=0`, `Required=0`, `Optional=0` | Does not authorize P2 or production execution |
-| P2 | Local diagnostics pass; platform gate blocked | `322` focused TASK-0258 tests; `49` local FD/worker tests; `2239 passed, 5 skipped, 15 warnings`; probe compiles but is ad-hoc; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
-| P3 | Review-only replay pass | Rechecked `7 passed, 43 deselected` in `4.55s`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
-| P4 | Admission guard pass | Rechecked `1 passed` in `4.55s`; unauthorized production invocation fails before writes | One externally authorized Module-A run and terminal/publication receipts |
+| P2 | Local diagnostics pass; platform gate blocked | `322` focused TASK-0258 tests; `49` local FD/worker tests; `2241 passed, 5 skipped, 15 warnings`; probe compiles but is ad-hoc; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
+| P3 | Review-only replay pass | Rechecked `7 passed, 43 deselected` in `7.89s`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
+| P4 | Admission guard pass | Rechecked `1 passed` in `7.89s`; unauthorized production invocation fails before writes | One externally authorized Module-A run and terminal/publication receipts |
 | P5 | Not ready | Dated readiness audit; source and causal/VLM gates remain open | Rights-cleared production-distinct source, independent label-hidden causal evidence, per-source held-production P/R ≥ `0.85`, independent-VLM evidence |
 
 ## Current P2 platform projection
@@ -47,7 +47,7 @@ therefore not an accuracy or roster proof.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `1.72
+The current read-only memory check reports aggregate Codex RSS of about `1.93
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
@@ -56,12 +56,14 @@ memory check before continuing.
 ## Local API smoke — 2026-08-23
 
 The canonical local FastAPI hook was rerun with the documented `vlm_mode=off`
-field and a two-frame `examples/adam.mp4` request:
+field and a two-frame `examples/adam.mp4` request. An invalid
+`vlm_mode=disabled` request returned HTTP 422 before task creation:
 
 ```text
 /health -> 200 {"status":"ok"}
 /ready  -> 200 {"status":"ready"}
-task_id=c1825bdef79f4442afb80ba6a5b5d367
+invalid_vlm_mode -> 422
+task_id=1feacc3fdc0c406ba35471f922c8492e
 final status=completed progress=100 error=null
 ```
 

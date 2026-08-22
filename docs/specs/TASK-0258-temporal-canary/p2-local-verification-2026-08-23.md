@@ -15,8 +15,8 @@ execution, or P5 readiness.
 | Capability status | `blocked_external_authorization` |
 | Local simulation | `evidence_class=review_only_synthetic`, `production_capability=false`, `p5_ready=false`, `finalization_verified=true` |
 | Local FD/worker isolation | `49 passed` in `2.71s`; local bootstrap/cleanup only |
-| Full repository suite | `2239 passed, 5 skipped, 15 warnings` in `55.97s` |
-| Memory guard | `status=ok`, aggregate Codex RSS about `2.20 GiB`, below the `8 GiB` threshold |
+| Full repository suite | `2241 passed, 5 skipped, 15 warnings` |
+| Memory guard | `status=ok`, aggregate Codex RSS about `1.93 GiB`, below the `8 GiB` threshold |
 
 The capability probe also confirmed the SDK header and source are present. The
 temporary client is intentionally rejected as an entitled client because it is
@@ -109,6 +109,21 @@ The P3 result proves only static-input replay and review-only graph binding;
 the P4 result proves unauthorized production invocation fails before writes.
 Neither issues an exact-SHA production authorization or executes Module A.
 P2 remains `blocked_external_authorization`, and P5 remains not ready.
+
+## Latest local acceptance recheck — 2026-08-23
+
+After the API contract hardening, the local acceptance commands were rerun with
+the canonical `.venv`:
+
+```text
+TASK-0258 regression suite: 322 passed in 11.35s
+P3 review-only graph: 7 passed, 43 deselected in 7.89s
+P4 admission guard: 1 passed in 7.89s
+```
+
+The capability probe and simulation immediately before this recheck remained
+`blocked_external_authorization`, `production_capability=false`, and
+`p5_ready=false`. These are local regression receipts only.
 
 ## Full repository recheck — 2026-08-23
 
