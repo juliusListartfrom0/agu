@@ -73,6 +73,15 @@ gallery was not used for the held-out result. The reusable manifest rebinder is
 `scripts/rebind_face_gallery_query_manifest.py`; it preserves crop hashes and
 revalidates gallery/query disjointness before model inference.
 
+The source audit explains why the held-out result cannot currently be improved
+by simply adding the existing CHI–UTA crops: after excluding the 161 formal
+query hashes, the merged same-identity enrollment sources retain `0/22` for
+player `23`, `0/7` for `70`, `2/27` for `893`, `0/19` for `937`, `3/31` for
+`204`, and `2/22` for `304`. The non-overlapping Wikimedia gallery therefore
+has only 2–3 samples per person. A real improvement requires newly reviewed,
+hash-disjoint enrollment images or target-video frames, followed by another
+held-out run; reusing the overlapping crop pool would invalidate the gate.
+
 ## License and release boundary
 
 The upstream Python repository is available at
