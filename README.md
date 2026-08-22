@@ -308,6 +308,10 @@ python -m scripts.evaluate_official_bundle \
 
 `BASKETBALL_OFFICIAL_STATS_ENABLED` 等官方统计配置目前用于实验能力和脚本默认值，不会自动把官方统计包接入 `/analysis/run`。在 API 正式切换前，兼容链路和官方链路必须保持明确区分。
 
+配置 `BASKETBALL_FACE_GALLERY_PATH` 后，分段长视频 `/analysis/run` 会在
+全部片段特征收集完成后执行哈希封存的人脸图库匹配。只有达到 SFace 采样数、质量、相似度和 margin 门槛的直接匹配才会得到注册
+`global_player_id`；同片段冲突、模型不一致和未匹配轨迹会保持匿名，不能通过身体 ReID 或连续性继承注册身份。
+
 RF-DETR 离线候选筛查也不会自动接入 API；显式选择
 `transformers_rfdetr` backend 时，模型路径必须是本地目录。
 
@@ -845,6 +849,13 @@ python -m scripts.evaluate_official_bundle \
 ```
 
 Official-statistics settings such as `BASKETBALL_OFFICIAL_STATS_ENABLED` currently support experimental capabilities and script defaults. They do not automatically attach the official bundle to `/analysis/run`; keep compatibility and official outputs distinct until the API is deliberately integrated.
+
+When `BASKETBALL_FACE_GALLERY_PATH` is configured, segmented `/analysis/run`
+applies the hash-sealed face gallery after collecting all segment features. Only
+direct SFace matches that pass sample-count, quality, similarity, and margin
+gates receive a registered `global_player_id`; collisions, model mismatches,
+and unmatched tracks remain anonymous and cannot inherit a registered identity
+through body ReID or continuity.
 
 The offline RF-DETR candidate screen is likewise not attached to the API.
 Selecting the `transformers_rfdetr` backend requires an explicit local model

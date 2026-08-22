@@ -204,6 +204,13 @@ the optional local `torchreid` package and weights are available, with
 | `face_embedding` | array | Optional embedding of OpenCV-detected frontal-face crops; empty when no usable face is visible |
 | `face_embedding_model` | string or null | Face detector plus configured embedding backend identifier |
 | `face_sample_count` | integer | Number of sampled player crops with a usable frontal face |
+| `face_embedding_quality` | number | Quality score for the retained face cluster; low-quality tracks remain anonymous |
+| `gallery_person_id` | string or null | Registered person ID from a direct hash-sealed face-gallery match; never inferred from body appearance |
+| `gallery_team_id` / `gallery_jersey_number` | string or null | Optional roster metadata carried from the matched gallery entry |
+| `gallery_confidence` / `gallery_runner_up_confidence` | number | Best and runner-up gallery cosine scores |
+| `gallery_sha256` | string or null | Hash of the gallery artifact used for a direct match |
+| `gallery_match_status` | string | `matched`, `rejected_quality`, `rejected_threshold`, `rejected_model_mismatch`, `rejected_collision`, or `not_evaluated` |
+| `gallery_match_reason` | string | Fail-closed explanation for the gallery decision |
 | `track_coverage` | number | Fraction of sampled frames with usable boxes |
 | `method` | string | Feature extraction method |
 | `sampled_boxes` | array | Sampled frame-level boxes used for duplicate-ID conflict and overlap checks |
@@ -252,8 +259,9 @@ Important request fields:
 
 Face identity is configured at service level with `BASKETBALL_FACE_IDENTITY_BACKEND`, `BASKETBALL_FACE_DETECTION_MODEL_PATH`, `BASKETBALL_FACE_RECOGNITION_MODEL_PATH`, and `BASKETBALL_FACE_DETECTION_SCORE_THRESHOLD`. The default `opencv_sface_if_available` backend uses local OpenCV YuNet and SFace ONNX models and falls back to Haar sampling when either model is unavailable.
 
-Official identity deduplication can additionally load a sealed
-`agu.face-gallery.v1` asset configured by `BASKETBALL_FACE_GALLERY_PATH`.
+The segmented long-video `/analysis/run` route and the offline official
+identity path can load a sealed `agu.face-gallery.v1` asset configured by
+`BASKETBALL_FACE_GALLERY_PATH`.
 Matching uses `BASKETBALL_FACE_GALLERY_SIMILARITY_THRESHOLD` (default `0.45`)
 and `BASKETBALL_FACE_GALLERY_MINIMUM_MARGIN` (default `0.08`). Registered identity
 assignment also requires `BASKETBALL_FACE_ENROLLED_MINIMUM_QUALITY` (default
@@ -265,6 +273,15 @@ gallery person anchors a canonical ID, different gallery people form a hard
 no-merge constraint, and unmatched tracks retain traditional ReID plus an
 anonymous ID. Gallery enrollment must be benchmark-disjoint and cannot come
 from the same acceptance game's reference highlights or statistics.
+
+When enabled for long-video analysis, direct gallery matches are applied after
+all segment features are collected and before cross-segment stitching. A direct
+match receives the registered `global_player_id` and
+`identity_method=face_gallery_direct_v1`. Same-segment duplicate claims,
+low-quality faces, model mismatches, and threshold/margin failures remain
+anonymous. Unmatched segment tracks cannot inherit a registered ID through body
+appearance, action similarity, or tracker continuity; they retain the existing
+anonymous stitching behavior.
 
 The offline official-event VLM also applies a live-broadcast gate. Automatic
 confirmation requires the current continuous live possession. A semantic result
@@ -346,8 +363,8 @@ unchanged.
 
 `result.long_video.identity_graph_summary` provides an overview of the review
 graph: node count, duplicate candidate count, confirmed merge count, VLM merge
-decision count, method, and notes. It is informational and does not mutate
-player summaries.
+decision count, plus face-gallery enabled/model/hash/direct-match/rejection
+counts. It is informational and does not mutate player summaries.
 
 When `vlm_identity_merge_enabled=true`, AGU sends the top
 `identity_duplicate_candidates[]` to the configured VLM using labeled LEFT/RIGHT

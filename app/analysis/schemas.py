@@ -400,6 +400,14 @@ class PlayerIdentityFeatureResponse(BaseModel):
     method: str = "sidecar_hsv_hist_embedding_v1"
     sampled_boxes: List[Dict[str, float]] = Field(default_factory=list)
     jersey_number_candidates: List[JerseyNumberCandidateResponse] = Field(default_factory=list)
+    gallery_person_id: Optional[str] = None
+    gallery_team_id: Optional[str] = None
+    gallery_jersey_number: Optional[str] = None
+    gallery_confidence: float = 0.0
+    gallery_runner_up_confidence: float = -1.0
+    gallery_sha256: Optional[str] = None
+    gallery_match_status: str = "not_evaluated"
+    gallery_match_reason: str = ""
 
 
 class EventCandidateResponse(BaseModel):
@@ -475,6 +483,11 @@ class IdentityGraphSummaryResponse(BaseModel):
     duplicate_candidate_count: int = 0
     confirmed_merge_count: int = 0
     vlm_decision_count: int = 0
+    face_gallery_enabled: bool = False
+    face_gallery_sha256: Optional[str] = None
+    face_gallery_model_id: Optional[str] = None
+    direct_face_gallery_match_count: int = 0
+    face_gallery_rejected_match_count: int = 0
     method: str = "identity_graph_review_v1"
     notes: List[str] = Field(default_factory=list)
 

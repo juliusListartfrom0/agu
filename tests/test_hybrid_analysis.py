@@ -1,4 +1,5 @@
 import unittest
+import json
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -9,6 +10,7 @@ import numpy as np
 import torch
 
 from app.analysis.identity_embedding import SidecarHsvHistogramEmbedder, build_identity_embedder
+from app.analysis.face_gallery import seal_face_gallery_payload
 from app.analysis.schemas import (
     AnalysisRecordResponse,
     AnalysisRequest,
@@ -77,6 +79,10 @@ class HybridAnalysisTest(unittest.TestCase):
         settings.face_recognition_model_path = ""
         settings.face_detection_score_threshold = 0.60
         settings.face_identity_allow_fallback = True
+        settings.face_gallery_path = ""
+        settings.face_gallery_similarity_threshold = 0.45
+        settings.face_gallery_minimum_margin = 0.08
+        settings.face_enrolled_minimum_quality = 0.65
         settings.jersey_number_vlm_enabled = False
         settings.jersey_number_vlm_frames = 2
         settings.vlm_identity_merge_enabled = False
@@ -639,6 +645,164 @@ class HybridAnalysisTest(unittest.TestCase):
         self.assertEqual(features[0].face_sample_count, 3)
         self.assertEqual(len(features[0].face_embedding), 128)
         self.assertIn("opencv_haar_face", features[0].face_embedding_model)
+
+    def test_face_gallery_direct_match_is_quality_gated_and_provenanced(self):
+        service = self.make_service()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            gallery_path = Path(temp_dir) / "gallery.json"
+            gallery_path.write_text(
+                json.dumps(
+                    seal_face_gallery_payload(
+                        {
+                            "model_id": "sface-test",
+                            "source_manifest_sha256": "manifest",
+                            "benchmark_disjoint": True,
+                            "entries": [
+                                {
+                                    "person_id": "roster-01",
+                                    "team_id": "dark",
+                                    "jersey_number": "7",
+                                    "embedding": [1.0, 0.0],
+                                    "sample_count": 3,
+                                    "quality": 0.90,
+                                }
+                            ],
+                        }
+                    )
+                ),
+                encoding="utf-8",
+            )
+            service.settings.face_gallery_path = str(gallery_path)
+            features = {
+                "segment_0:player_1": PlayerIdentityFeatureResponse(
+                    player=1,
+                    segment_id=0,
+                    local_player_id="segment_0:player_1",
+                    start_frame=0,
+                    end_frame=20,
+                    face_embedding=[1.0, 0.0],
+                    face_embedding_model="sface-test",
+                    face_sample_count=3,
+                    face_embedding_quality=0.80,
+                ),
+                "segment_0:player_2": PlayerIdentityFeatureResponse(
+                    player=2,
+                    segment_id=0,
+                    local_player_id="segment_0:player_2",
+                    start_frame=0,
+                    end_frame=20,
+                    face_embedding=[1.0, 0.0],
+                    face_embedding_model="sface-test",
+                    face_sample_count=1,
+                    face_embedding_quality=0.80,
+                ),
+            }
+
+            matched = service._apply_face_gallery_matches(features, service._get_face_gallery())
+
+        self.assertEqual(matched["segment_0:player_1"].gallery_person_id, "roster-01")
+        self.assertEqual(matched["segment_0:player_1"].gallery_jersey_number, "7")
+        self.assertEqual(matched["segment_0:player_1"].gallery_match_status, "matched")
+        self.assertTrue(matched["segment_0:player_1"].gallery_sha256)
+        self.assertEqual(matched["segment_0:player_2"].gallery_match_status, "rejected_quality")
+        self.assertIsNone(matched["segment_0:player_2"].gallery_person_id)
+
+    def test_face_gallery_collision_is_rejected_for_same_segment(self):
+        service = self.make_service()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            gallery_path = Path(temp_dir) / "gallery.json"
+            gallery_path.write_text(
+                json.dumps(
+                    seal_face_gallery_payload(
+                        {
+                            "model_id": "sface-test",
+                            "source_manifest_sha256": "manifest",
+                            "benchmark_disjoint": True,
+                            "entries": [
+                                {
+                                    "person_id": "roster-01",
+                                    "embedding": [1.0, 0.0],
+                                    "sample_count": 3,
+                                    "quality": 0.90,
+                                }
+                            ],
+                        }
+                    )
+                ),
+                encoding="utf-8",
+            )
+            service.settings.face_gallery_path = str(gallery_path)
+            features = {
+                f"segment_0:player_{player}": PlayerIdentityFeatureResponse(
+                    player=player,
+                    segment_id=0,
+                    local_player_id=f"segment_0:player_{player}",
+                    start_frame=0,
+                    end_frame=20,
+                    face_embedding=[1.0, 0.0],
+                    face_embedding_model="sface-test",
+                    face_sample_count=3,
+                    face_embedding_quality=0.80,
+                )
+                for player in (1, 2)
+            }
+
+            matched = service._apply_face_gallery_matches(features, service._get_face_gallery())
+
+        self.assertEqual(matched["segment_0:player_1"].gallery_person_id, "roster-01")
+        self.assertIsNone(matched["segment_0:player_2"].gallery_person_id)
+        self.assertEqual(matched["segment_0:player_2"].gallery_match_status, "rejected_collision")
+
+    def test_configured_face_gallery_fails_closed_when_artifact_is_invalid(self):
+        service = self.make_service()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            gallery_path = Path(temp_dir) / "invalid-gallery.json"
+            gallery_path.write_text("{}", encoding="utf-8")
+            service.settings.face_gallery_path = str(gallery_path)
+
+            with self.assertRaisesRegex(ValueError, "configured face gallery is invalid"):
+                service._get_face_gallery()
+
+    def test_gallery_identity_is_not_propagated_to_body_only_track(self):
+        service = self.make_service()
+        summaries = [
+            LongVideoPlayerSummaryResponse(
+                player_id=f"segment_{segment}:player_1",
+                segments_seen=1,
+                clip_count=2,
+                action_counts={"run": 2},
+                needs_review_count=0,
+                average_confidence=0.8,
+            )
+            for segment in (0, 1)
+        ]
+        features = {
+            "segment_0:player_1": PlayerIdentityFeatureResponse(
+                player=1,
+                segment_id=0,
+                local_player_id="segment_0:player_1",
+                start_frame=0,
+                end_frame=100,
+                appearance_embedding=[1.0, 0.0],
+                gallery_person_id="roster-01",
+                gallery_confidence=0.92,
+                gallery_match_status="matched",
+            ),
+            "segment_1:player_1": PlayerIdentityFeatureResponse(
+                player=1,
+                segment_id=1,
+                local_player_id="segment_1:player_1",
+                start_frame=101,
+                end_frame=200,
+                appearance_embedding=[1.0, 0.0],
+            ),
+        }
+
+        identity_map, _, evidence = service._merge_segment_local_identities(summaries, features)
+
+        self.assertEqual(identity_map["segment_0:player_1"], "roster-01")
+        self.assertNotEqual(identity_map["segment_1:player_1"], "roster-01")
+        self.assertIn("no registered gallery propagation", " ".join(evidence["segment_1:player_1"]))
 
     def test_identity_similarity_rejects_conflicting_jersey_tones(self):
         service = self.make_service()

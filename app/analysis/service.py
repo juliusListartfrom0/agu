@@ -40,6 +40,7 @@ from app.analysis.schemas import (
 from app.analysis.tracking import extract_tracked_frames, crop_windows
 from app.analysis.identity_embedding import BaseIdentityEmbedder, build_identity_embedder
 from app.analysis.face_identity import OpenCvSFaceIdentityAdapter, build_face_identity_adapter
+from app.analysis.face_gallery import FaceGallery, load_face_gallery, match_face_gallery
 from app.analysis.scoreboard_ocr import RapidOCRScoreboardReader, build_scoreboard_ocr_reader
 from app.analysis.event_owner import build_event_owner_candidates
 from app.analysis.inference import predict_player_clips
@@ -73,6 +74,8 @@ class AnalysisService:
         self._identity_embedder: Optional[BaseIdentityEmbedder] = None
         self._face_identity_adapter_key: Optional[tuple[str, str, str, float, bool]] = None
         self._face_identity_adapter: Optional[OpenCvSFaceIdentityAdapter] = None
+        self._face_gallery_key: Optional[tuple[str, int, int, int]] = None
+        self._face_gallery: Optional[FaceGallery] = None
         self._face_cascade: Optional[cv2.CascadeClassifier] = None
         self._scoreboard_ocr_reader: Optional[RapidOCRScoreboardReader] = None
         self._scoreboard_ocr_key: Optional[tuple[str, float]] = None
@@ -689,6 +692,11 @@ class AnalysisService:
             )
             for player_id, actions in sorted(player_actions.items())
         ]
+        face_gallery = self._get_face_gallery()
+        player_identity_features = self._apply_face_gallery_matches(
+            player_identity_features,
+            face_gallery,
+        )
         identity_map, identity_confidences, identity_evidence = self._merge_segment_local_identities(
             player_summaries,
             player_identity_features,
@@ -698,7 +706,14 @@ class AnalysisService:
                 update={
                     "global_player_id": identity_map.get(summary.player_id),
                     "identity_confidence": identity_confidences.get(summary.player_id, 0.0),
-                    "identity_method": "appearance_continuity_stitch_v2",
+                    "identity_method": (
+                        "face_gallery_direct_v1"
+                        if (
+                            player_identity_features.get(summary.player_id) is not None
+                            and player_identity_features[summary.player_id].gallery_person_id
+                        )
+                        else "appearance_continuity_stitch_v2"
+                    ),
                     "identity_evidence": identity_evidence.get(summary.player_id, []),
                 }
             )
@@ -796,6 +811,8 @@ class AnalysisService:
                     duplicate_candidates=identity_duplicate_candidates,
                     confirmed_merges=confirmed_identity_merges,
                     merge_decisions=identity_merge_decisions,
+                    face_gallery=face_gallery,
+                    player_identity_features=player_identity_features,
                 ),
                 scoreboard_summary=scoreboard_summary,
                 audit_summary=audit_summary,
@@ -2692,6 +2709,130 @@ class AnalysisService:
             self._face_identity_adapter_key = key
         return self._face_identity_adapter
 
+    def _get_face_gallery(self) -> Optional[FaceGallery]:
+        """Load and cache the optional hash-sealed face gallery.
+
+        A configured gallery is fail-closed: missing or malformed artifacts stop
+        the run instead of silently downgrading named identity to an unverified
+        result.  The cache key includes file metadata so enrollment updates are
+        picked up without restarting the service.
+        """
+        configured_path = str(getattr(self.settings, "face_gallery_path", "") or "").strip()
+        if not configured_path:
+            self._face_gallery_key = None
+            self._face_gallery = None
+            return None
+
+        gallery_path = Path(configured_path).expanduser()
+        try:
+            stat = gallery_path.stat()
+        except OSError as exc:
+            raise ValueError(f"configured face gallery is unavailable: {gallery_path}") from exc
+        key = (
+            str(gallery_path.resolve()),
+            int(stat.st_mtime_ns),
+            int(stat.st_size),
+            int(stat.st_ino),
+        )
+        if self._face_gallery_key != key:
+            try:
+                self._face_gallery = load_face_gallery(gallery_path)
+            except (OSError, ValueError, TypeError) as exc:
+                raise ValueError(f"configured face gallery is invalid: {gallery_path}") from exc
+            self._face_gallery_key = key
+        return self._face_gallery
+
+    def _apply_face_gallery_matches(
+        self,
+        player_identity_features: Dict[str, PlayerIdentityFeatureResponse],
+        face_gallery: Optional[FaceGallery],
+    ) -> Dict[str, PlayerIdentityFeatureResponse]:
+        """Attach only high-quality, direct face-gallery matches to features.
+
+        Body appearance and anonymous ReID are deliberately excluded from this
+        operation.  Two local tracks in one segment may not claim the same
+        registered person; the second claim is rejected rather than merged.
+        """
+        if face_gallery is None:
+            return player_identity_features
+
+        minimum_quality = float(getattr(self.settings, "face_enrolled_minimum_quality", 0.65))
+        similarity_threshold = float(getattr(self.settings, "face_gallery_similarity_threshold", 0.45))
+        minimum_margin = float(getattr(self.settings, "face_gallery_minimum_margin", 0.08))
+        claimed_by_segment: Dict[tuple[Optional[int], str], str] = {}
+        matched_features: Dict[str, PlayerIdentityFeatureResponse] = {}
+
+        for local_player_id in sorted(player_identity_features):
+            feature = player_identity_features[local_player_id]
+            if not feature.face_embedding or not feature.face_embedding_model:
+                matched_features[local_player_id] = feature
+                continue
+            if feature.face_sample_count < 2 or feature.face_embedding_quality < minimum_quality:
+                matched_features[local_player_id] = feature.model_copy(
+                    update={
+                        "gallery_match_status": "rejected_quality",
+                        "gallery_match_reason": (
+                            f"requires face_sample_count>=2 and quality>={minimum_quality:.2f}"
+                        ),
+                    }
+                )
+                continue
+            if feature.face_embedding_model != face_gallery.model_id:
+                matched_features[local_player_id] = feature.model_copy(
+                    update={
+                        "gallery_match_status": "rejected_model_mismatch",
+                        "gallery_match_reason": (
+                            f"query={feature.face_embedding_model}; gallery={face_gallery.model_id}"
+                        ),
+                    }
+                )
+                continue
+
+            match = match_face_gallery(
+                face_gallery,
+                feature.face_embedding,
+                model_id=feature.face_embedding_model,
+                similarity_threshold=similarity_threshold,
+                minimum_margin=minimum_margin,
+                minimum_entry_quality=minimum_quality,
+            )
+            if match is None:
+                matched_features[local_player_id] = feature.model_copy(
+                    update={
+                        "gallery_match_status": "rejected_threshold",
+                        "gallery_match_reason": (
+                            f"threshold={similarity_threshold:.2f}; margin={minimum_margin:.2f}"
+                        ),
+                    }
+                )
+                continue
+
+            claim_key = (feature.segment_id, match.person_id)
+            previous_claim = claimed_by_segment.get(claim_key)
+            if previous_claim is not None:
+                matched_features[local_player_id] = feature.model_copy(
+                    update={
+                        "gallery_match_status": "rejected_collision",
+                        "gallery_match_reason": f"already claimed by {previous_claim}",
+                    }
+                )
+                continue
+
+            claimed_by_segment[claim_key] = local_player_id
+            matched_features[local_player_id] = feature.model_copy(
+                update={
+                    "gallery_person_id": match.person_id,
+                    "gallery_team_id": match.team_id,
+                    "gallery_jersey_number": match.jersey_number,
+                    "gallery_confidence": match.confidence,
+                    "gallery_runner_up_confidence": match.runner_up_confidence,
+                    "gallery_sha256": match.gallery_sha256,
+                    "gallery_match_status": "matched",
+                    "gallery_match_reason": "direct high-quality SFace gallery match",
+                }
+            )
+        return matched_features
+
     def _crop_identity_embedding(self, crop_bgr: np.ndarray) -> np.ndarray:
         """Generate a sidecar appearance embedding from a player crop.
 
@@ -2736,7 +2877,8 @@ class AnalysisService:
         identity_map: Dict[str, str] = {}
         identity_confidences: Dict[str, float] = {}
         identity_evidence: Dict[str, List[str]] = {}
-        last_by_global_id: Dict[str, tuple[int, str, Dict[str, int]]] = {}
+        last_by_global_id: Dict[str, tuple[int, str, Dict[str, int], bool]] = {}
+        direct_gallery_claims: Dict[tuple[int, str], str] = {}
         next_global_index = 0
 
         sorted_summaries = sorted(
@@ -2745,11 +2887,73 @@ class AnalysisService:
         )
         for summary in sorted_summaries:
             segment_id, local_index = self._parse_segment_player_id(summary.player_id)
+            current_feature = player_identity_features.get(summary.player_id)
+            direct_gallery_id = current_feature.gallery_person_id if current_feature else None
+            if direct_gallery_id:
+                claim_key = (segment_id, direct_gallery_id)
+                if claim_key in direct_gallery_claims:
+                    global_player_id = f"player_{next_global_index:03d}"
+                    next_global_index += 1
+                    identity_map[summary.player_id] = global_player_id
+                    identity_confidences[summary.player_id] = 0.20
+                    identity_evidence[summary.player_id] = [
+                        "duplicate direct face-gallery claim in one segment was rejected",
+                        f"conflicted with {direct_gallery_claims[claim_key]}",
+                    ]
+                    last_by_global_id[global_player_id] = (
+                        segment_id,
+                        summary.player_id,
+                        summary.action_counts,
+                        False,
+                    )
+                    continue
+                direct_gallery_claims[claim_key] = summary.player_id
+                identity_map[summary.player_id] = direct_gallery_id
+                identity_confidences[summary.player_id] = min(
+                    0.99,
+                    max(0.45, float(current_feature.gallery_confidence)),
+                )
+                identity_evidence[summary.player_id] = [
+                    f"face_gallery={direct_gallery_id}",
+                    f"gallery_similarity={current_feature.gallery_confidence:.2f}",
+                    (
+                        f"gallery_runner_up={current_feature.gallery_runner_up_confidence:.2f}"
+                        if current_feature.gallery_runner_up_confidence >= 0.0
+                        else "gallery_runner_up=none"
+                    ),
+                    f"gallery_sha256={current_feature.gallery_sha256 or 'unknown'}",
+                    "direct high-quality face evidence; no body-only identity propagation",
+                ]
+                if current_feature.gallery_team_id:
+                    identity_evidence[summary.player_id].append(
+                        f"gallery_team={current_feature.gallery_team_id}"
+                    )
+                if current_feature.gallery_jersey_number:
+                    identity_evidence[summary.player_id].append(
+                        f"gallery_jersey={current_feature.gallery_jersey_number}"
+                    )
+                last_by_global_id[direct_gallery_id] = (
+                    segment_id,
+                    summary.player_id,
+                    summary.action_counts,
+                    True,
+                )
+                continue
+
             best_candidate: Optional[
                 tuple[float, str, str, float, float, float, float, Optional[float], float]
             ] = None
-            for global_player_id, (previous_segment, previous_player_id, previous_actions) in last_by_global_id.items():
+            blocked_by_gallery_anchor = False
+            for global_player_id, (
+                previous_segment,
+                previous_player_id,
+                previous_actions,
+                previous_is_gallery_anchor,
+            ) in last_by_global_id.items():
                 if segment_id <= previous_segment or segment_id - previous_segment > 1:
+                    continue
+                if previous_is_gallery_anchor:
+                    blocked_by_gallery_anchor = True
                     continue
                 previous_local_index = self._parse_segment_player_id(previous_player_id)[1]
                 action_similarity = self._action_similarity(previous_actions, summary.action_counts)
@@ -2863,7 +3067,12 @@ class AnalysisService:
                     f"action similarity {action_similarity:.2f}",
                     f"same local index bonus {local_index_bonus:.0f}",
                 ]
-                last_by_global_id[global_player_id] = (segment_id, summary.player_id, summary.action_counts)
+                last_by_global_id[global_player_id] = (
+                    segment_id,
+                    summary.player_id,
+                    summary.action_counts,
+                    False,
+                )
                 continue
 
             global_player_id = f"player_{next_global_index:03d}"
@@ -2871,9 +3080,18 @@ class AnalysisService:
             identity_map[summary.player_id] = global_player_id
             identity_confidences[summary.player_id] = 0.25
             identity_evidence[summary.player_id] = [
-                "new segment-local track; no reliable appearance/continuity stitch evidence",
+                (
+                    "no registered gallery propagation; direct face evidence is required"
+                    if blocked_by_gallery_anchor
+                    else "new segment-local track; no reliable appearance/continuity stitch evidence"
+                ),
             ]
-            last_by_global_id[global_player_id] = (segment_id, summary.player_id, summary.action_counts)
+            last_by_global_id[global_player_id] = (
+                segment_id,
+                summary.player_id,
+                summary.action_counts,
+                False,
+            )
 
         return identity_map, identity_confidences, identity_evidence
 
@@ -3514,6 +3732,8 @@ class AnalysisService:
         duplicate_candidates: List[IdentityDuplicateCandidateResponse],
         confirmed_merges: List[ConfirmedIdentityMergeResponse],
         merge_decisions: List[VLMIdentityMergeDecisionResponse],
+        face_gallery: Optional[FaceGallery] = None,
+        player_identity_features: Optional[Dict[str, PlayerIdentityFeatureResponse]] = None,
     ) -> IdentityGraphSummaryResponse:
         notes = [
             "identity graph is review-oriented and does not mutate original segment-local players",
@@ -3521,11 +3741,33 @@ class AnalysisService:
         ]
         if duplicate_candidates:
             notes.append("duplicate candidates are ranked by appearance, team color, action, temporal compatibility, and bbox conflict checks")
+        direct_match_count = sum(
+            1
+            for feature in (player_identity_features or {}).values()
+            if feature.gallery_person_id
+        )
+        rejected_match_count = sum(
+            1
+            for feature in (player_identity_features or {}).values()
+            if feature.gallery_match_status.startswith("rejected_")
+        )
+        if face_gallery is not None:
+            notes.append(
+                "face gallery is hash-sealed; only direct high-quality SFace matches create registered IDs"
+            )
+            notes.append(
+                "unmatched, low-quality, model-mismatched, and same-segment collision tracks remain anonymous"
+            )
         return IdentityGraphSummaryResponse(
             node_count=len([summary for summary in player_summaries if summary.global_player_id]),
             duplicate_candidate_count=len(duplicate_candidates),
             confirmed_merge_count=len(confirmed_merges),
             vlm_decision_count=len(merge_decisions),
+            face_gallery_enabled=face_gallery is not None,
+            face_gallery_sha256=face_gallery.gallery_sha256 if face_gallery else None,
+            face_gallery_model_id=face_gallery.model_id if face_gallery else None,
+            direct_face_gallery_match_count=direct_match_count,
+            face_gallery_rejected_match_count=rejected_match_count,
             notes=notes,
         )
 
