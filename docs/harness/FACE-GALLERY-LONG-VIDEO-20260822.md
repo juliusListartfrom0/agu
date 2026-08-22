@@ -67,6 +67,16 @@ existing local gallery is not promoted to a production roster by this change.
   `/ready=ready`, and a bounded VLM-off analysis task reached
   `status=completed`, `progress=100`, `error=null`.
 
+- After the per-gallery-person coverage gate, the evaluator regression suite
+  has 13 passed and the full repository suite has 2,210 passed, 5 skipped, and
+  15 warnings. Harness verification passed. A fresh 30-second, single-segment
+  smoke on the user-provided video used local Ollama `qwen3-vl:2b` for the
+  segment audit and completed in 23.8 seconds: AGU emitted 12 anonymous tracks,
+  35 action windows, and 6 event candidates; the VLM audit was available at
+  confidence 0.80. No gallery identity matched and every player statistic
+  remained `estimate_requires_event_confirmation`. This validates the local
+  AGU/VLM wiring only; it is not a full-video or accuracy result.
+
 ## Held-out evaluation contract
 
 `app/analysis/face_gallery_evaluation.py` and
