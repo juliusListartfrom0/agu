@@ -81,6 +81,16 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > identity-unverified; no cluster merge, player name, gallery, accuracy, P2,
 > or P5 state changed.
 
+> Highest-pair anonymous review (2026-08-23): the pair
+> `face-cluster-0014` ↔ `face-cluster-0028` was isolated into a two-cluster
+> subset (SHA
+> `16c746988fd946717b0e964942cac5ec3d57314c92f5ba8ff7fda252bf1f0c00`) and
+> visually sealed as one `candidate_same_person` anonymous group. Review SHA:
+> `6252cd56ccfca87519bd24831528e8e47209a60a477398bb23ba7cede806ef02`.
+> The output remains non-disjoint, non-runtime, and identity-unverified; a
+> direct enrollment approval attempt failed closed with
+> `enrollment candidates must be benchmark-disjoint`.
+
 > Local service hook after README update (2026-08-23): AGU started on loopback
 > port `8765`; `/health` and `/ready` returned 200 with `ok`/`ready`. A
 > VLM-off `max_frames=60` analysis submission returned task

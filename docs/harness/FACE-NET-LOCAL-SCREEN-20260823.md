@@ -183,6 +183,16 @@ sealed output SHA is
 These counts are review-candidate evidence only, not a player count,
 identity-accuracy result, or roster input.
 
+The highest-similarity pair was isolated into a two-cluster subset for manual
+review. The subset SHA is
+`16c746988fd946717b0e964942cac5ec3d57314c92f5ba8ff7fda252bf1f0c00`; the
+sealed anonymous review grouped `face-cluster-0014` and
+`face-cluster-0028` as `candidate_same_person` with output SHA
+`6252cd56ccfca87519bd24831528e8e47209a60a477398bb23ba7cede806ef02`.
+The review artifact remains non-disjoint, non-runtime, and
+identity-unverified; a direct enrollment approval attempt failed closed with
+`enrollment candidates must be benchmark-disjoint`.
+
 ## License and release boundary
 
 The upstream Python repository is available at
