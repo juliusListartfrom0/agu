@@ -135,6 +135,14 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > no exact-SHA production authorization was issued, no Module-A run executed,
 > and P2/P5 state is unchanged.
 
+> FaceNet quality-threshold sensitivity (2026-08-23): replaying the current
+> 48-entry formal held-out diagnostic with fixed similarity/margin `0.70/0.24`
+> gave `11/28` known recall at query-quality `0.00–0.50`, `11/28` at `0.60`,
+> and `10/28` at `0.65`; false accepts stayed `0/20` throughout. Lowering the
+> shared quality gate therefore recovers only one query and does not close the
+> domain/enrollment gap. No threshold or default backend was changed; this is
+> diagnostic evidence only and does not create face accuracy, P2, or P5 proof.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,

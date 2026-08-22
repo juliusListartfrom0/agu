@@ -52,6 +52,25 @@ shows that the shared quality scale is not calibrated for FaceNet. Lowering the
 shared threshold based on this screen would be overfitting, so no threshold was
 changed.
 
+## Quality-threshold sensitivity recheck — 2026-08-23
+
+The current 48-entry formal held-out diagnostic artifact was replayed in
+memory with the already selected similarity/margin values (`0.70`/`0.24`)
+while varying only `minimum_query_quality`. This does not rewrite or reseal
+the artifact and is not a new promotion evaluation:
+
+| Minimum query quality | Known recall | False-accept rate | Rejected for quality |
+| ---: | ---: | ---: | ---: |
+| `0.00`–`0.50` | `11/28 = 0.3929` | `0/20 = 0.0000` | `0` |
+| `0.60` | `11/28 = 0.3929` | `0/20 = 0.0000` | `1` |
+| `0.65` | `10/28 = 0.3571` | `0/20 = 0.0000` | `4` |
+
+Removing the shared quality gate therefore recovers only one known query. The
+dominant gap is cross-domain appearance/enrollment coverage, not the quality
+threshold alone. The default SFace path and FaceNet calibration values remain
+unchanged; new rights-cleared, hash-disjoint enrollment media and independently
+sealed held-out labels are still required.
+
 ## Backend-specific development calibration and held-out rerun
 
 The new `scripts/build_face_gallery_development_split.py` utility creates a
