@@ -17,7 +17,7 @@ execution, or P5 readiness.
 | System Extension handoff preflight | `11 passed`; valid synthetic layout and host-app nesting remain `layout_only`/`production_capability=false` |
 | Local FD/worker isolation | `49 passed` in `2.71s`; local bootstrap/cleanup only |
 | Full repository suite | `2254 passed, 5 skipped, 15 warnings` |
-| Memory guard | `status=ok`, aggregate Codex RSS about `1.26 GiB`, below the `8 GiB` threshold |
+| Memory guard | `status=ok`, aggregate Codex RSS about `1.91 GiB`, below the `8 GiB` threshold |
 
 The capability probe also confirmed the SDK header and source are present. The
 temporary client is intentionally rejected as an entitled client because it is
@@ -72,7 +72,7 @@ capability probe: compile_ok=true, signature_kind=adhoc,
   status=blocked_external_authorization
 local simulation: evidence_class=review_only_synthetic,
   production_capability=false, p5_ready=false
-memory guard: status=ok, aggregate Codex RSS about 1.26 GiB
+memory guard: status=ok, aggregate Codex RSS about 1.91 GiB
 ```
 
 The layout-only command is covered by eleven tests, including valid and invalid
