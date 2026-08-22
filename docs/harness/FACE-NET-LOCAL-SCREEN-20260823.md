@@ -139,7 +139,12 @@ Both remain `target_video_review_only`, `benchmark_disjoint=false`,
 `runtime_consumable=false`, and `identity_verified=false`. The first three
 review sheets are visually consistent within each cluster, but no person
 identity is inferred. This screen increases candidate recall only; it does
-not create a gallery, roster, or 80% accuracy evidence.
+not create a gallery, roster, or 80% accuracy evidence. Cross-cluster visual
+comparison also shows that some high-support clusters may be the same person
+under different views, so the cluster count is not a player count and no
+automatic cross-cluster merge is promoted. An actual approval call against the
+top-12 artifact failed closed with `enrollment candidates must be
+benchmark-disjoint`.
 
 ## License and release boundary
 

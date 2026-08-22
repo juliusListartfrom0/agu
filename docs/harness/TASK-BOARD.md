@@ -55,7 +55,9 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > source SHA `9a97b0b6...2597415`, subset SHA `86927f98...da178e`. The subset
 > remains `target_video_review_only`, non-disjoint, non-runtime, and
 > identity-unverified. This is candidate recall evidence, not a player count or
-> accuracy result. Selector tests: `8 passed`; P2/P5 unchanged.
+> accuracy result; cross-cluster review indicates some likely same-person
+> fragmentation, and an actual enrollment approval call rejected the subset.
+> Selector tests: `8 passed`; P2/P5 unchanged.
 
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
