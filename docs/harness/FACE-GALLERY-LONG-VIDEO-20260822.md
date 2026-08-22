@@ -238,6 +238,13 @@ quality filtering is not the only problem; the cross-source similarity/domain ga
 is also large. This is a reference-crop benchmark, not video evidence or an 80%
 result.
 
+The diagnostic `match_status_counts` for the unscaled run is `matched=3`,
+`rejected_quality=15`, and `rejected_threshold=30`. Five of the six Wikimedia
+gallery entries are themselves below the runtime `minimum_entry_quality=0.65`
+gate. In-memory query upscaling at `1.1x`, `1.25x`, `1.5x`, `2x`, and `3x` could
+not build a complete artifact because different query groups lost consistent
+face evidence; no scaling change was promoted to the default adapter.
+
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against
 held-out labels. The existing local gallery is not promoted to a production
