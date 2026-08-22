@@ -164,7 +164,9 @@ the separate held-out artifact is evaluated.
 
 The evaluator reports known recall, known precision, false-accept rate,
 rejection rate, per-query decisions, and per-gallery-person query coverage and
-recall. Its default acceptance gate requires
+recall. It also emits aggregate `match_status_counts` for matched, quality,
+threshold, and model-mismatch outcomes, which makes a failed probe diagnosable.
+Its default acceptance gate requires
 known recall >= 0.80 and false-accept rate <= 0.05, with at least 20 known and
 20 unknown queries, plus at least two known queries for every gallery person;
 the count and metric thresholds are configurable. Lower

@@ -297,7 +297,9 @@ For an actual accuracy gate, use the offline `scripts.evaluate_face_gallery` com
 gallery hash and SFace model, and contain both labeled known-person queries and labeled unknown-person
 queries. The evaluator reports known recall, known precision, false-accept rate, rejection rate, and
 per-query correct/missed/wrong/false-accept decisions, plus per-gallery-person query coverage and
-recall. This artifact is intentionally not consumed by
+recall. It also reports aggregate `match_status_counts` so quality, threshold, model-mismatch, and
+successful-match rejection causes can be separated without re-parsing every query row. This artifact
+is intentionally not consumed by
 the runtime API, so held-out labels cannot become runtime identity evidence. Its default gate requires
 at least 20 known-person and 20 unknown-person queries; lower counts are suitable only for unit
 fixtures or explicitly documented exploratory runs.
