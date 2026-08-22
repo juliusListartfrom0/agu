@@ -311,7 +311,8 @@ artifact whose `evaluation_split` is explicitly `development`; held-out or legac
 rejected. Its output is explicitly `calibration_only=true` and
 `runtime_promotion_allowed=false`; it must not be run on the final held-out artifact or applied to
 runtime defaults automatically. The final held-out evaluation must freeze the selected development
-parameters before labels are opened.
+parameters before labels are opened. The underlying calibration function also requires an explicit
+`evaluation_split="development"` argument, so direct library callers cannot omit the split boundary.
 
 `result.long_video.segments[]` contains segment-level summary and VLM audit status:
 

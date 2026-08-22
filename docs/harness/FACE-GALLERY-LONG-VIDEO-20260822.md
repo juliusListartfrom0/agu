@@ -88,6 +88,8 @@ The manifest declares `evaluation_split=development` or `heldout`; missing
 values retain the backward-compatible `heldout` default. The calibration CLI
 rejects anything other than an explicit `development` artifact, so a legacy or
 held-out artifact cannot silently enter threshold selection.
+The underlying library calibration function also requires the explicit
+`evaluation_split="development"` argument.
 
 `scripts/calibrate_face_gallery.py` searches similarity/margin grids only on a
 development artifact. Its result is marked `calibration_only=true` and

@@ -421,6 +421,7 @@ def calibrate_face_gallery_thresholds(
     gallery: FaceGallery,
     queries: Sequence[FaceGalleryQuery],
     *,
+    evaluation_split: str,
     similarity_thresholds: Sequence[float],
     minimum_margins: Sequence[float],
     minimum_entry_quality: float = 0.65,
@@ -432,6 +433,8 @@ def calibrate_face_gallery_thresholds(
 ) -> dict[str, Any]:
     """Select face thresholds on a development split without runtime promotion."""
 
+    if _normalize_evaluation_split(evaluation_split) != "development":
+        raise ValueError("face gallery calibration requires evaluation_split=development")
     if not queries:
         raise ValueError("face gallery calibration queries are empty")
     threshold_grid = _normalized_threshold_grid(similarity_thresholds, "similarity_thresholds")

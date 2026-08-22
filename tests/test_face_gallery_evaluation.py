@@ -329,6 +329,7 @@ def test_face_gallery_threshold_calibration_is_development_only() -> None:
     result = calibrate_face_gallery_thresholds(
         gallery,
         parse_face_gallery_query_payload(artifact, gallery).queries,
+        evaluation_split="development",
         similarity_thresholds=[0.40, 0.80],
         minimum_margins=[0.00, 0.10],
     )
@@ -341,6 +342,14 @@ def test_face_gallery_threshold_calibration_is_development_only() -> None:
     assert result["selected"]["accepted"] is True
     assert result["selected"]["similarity_threshold"] == pytest.approx(0.80)
     assert result["selected"]["minimum_margin"] == pytest.approx(0.10)
+    with pytest.raises(ValueError, match="requires evaluation_split=development"):
+        calibrate_face_gallery_thresholds(
+            gallery,
+            parse_face_gallery_query_payload(artifact, gallery).queries,
+            evaluation_split="heldout",
+            similarity_thresholds=[0.40],
+            minimum_margins=[0.10],
+        )
 
 
 def test_face_gallery_threshold_calibration_reports_no_passing_candidate() -> None:
@@ -369,6 +378,7 @@ def test_face_gallery_threshold_calibration_reports_no_passing_candidate() -> No
     result = calibrate_face_gallery_thresholds(
         gallery,
         parse_face_gallery_query_payload(artifact, gallery).queries,
+        evaluation_split="development",
         similarity_thresholds=[0.40, 0.80],
         minimum_margins=[0.00, 0.10],
     )

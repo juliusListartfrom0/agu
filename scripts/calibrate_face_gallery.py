@@ -52,6 +52,7 @@ def main() -> int:
     result = calibrate_face_gallery_thresholds(
         gallery,
         artifact.queries,
+        evaluation_split=artifact.evaluation_split,
         similarity_thresholds=_parse_grid(args.similarity_threshold_grid, "similarity threshold"),
         minimum_margins=_parse_grid(args.minimum_margin_grid, "minimum margin"),
         minimum_entry_quality=args.minimum_entry_quality,
