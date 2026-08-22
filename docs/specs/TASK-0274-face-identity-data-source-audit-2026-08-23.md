@@ -16,7 +16,7 @@ No payload was downloaded or added to runtime/training data in this audit.
 
 | Candidate | What it provides | License / identity boundary | AGU decision |
 | --- | --- | --- | --- |
-| [MuPNIT / GIF](https://openaccess.thecvf.com/content/WACV2026/papers/Wojtulewicz_Advancing_Player_Identification_and_Tracking_with_Global_ID_Fusion_GIF_WACV_2026_paper.pdf) | Broadcast multi-perspective tracking and a 211-player ReID companion described in the WACV 2026 paper | Technically the closest fit, but the paper's mixed sources (in-game footage and public-web gallery images) do not by themselves provide a file-level identity/biometric rights ledger or a redistributable license receipt | Metadata-only candidate; request an upstream data card, exact file inventory, identity-use terms, and independent label provenance before any acquisition |
+| [MuPNIT / GIF paper](https://openaccess.thecvf.com/content/WACV2026/papers/Wojtulewicz_Advancing_Player_Identification_and_Tracking_with_Global_ID_Fusion_GIF_WACV_2026_paper.pdf) and [official repository](https://github.com/Wojak27/GIF) | Broadcast multi-perspective tracking and a 211-player ReID companion described in the WACV 2026 paper | The repository exposes a Baidu data link/password and author contacts, but has no data-license section or file-level rights receipt. The paper describes mixed in-game footage and public-web gallery images, which do not by themselves establish identity/biometric permission | Metadata-only candidate; request an upstream data card, exact file inventory, identity-use terms, and independent label provenance before any acquisition |
 | [TrackID3x3](https://github.com/open-starlab/TrackID3x3) | 3x3 fixed-camera video, player boxes, tracks, pose, jersey/attribute-based identification | Upstream states CC BY 4.0 for the dataset; the bundled jersey-number pipeline is CC BY-NC 3.0. It is not a face-identity roster and is not a 5x5 broadcast benchmark | Auxiliary tracking/pose/jersey research only; never formal face enrollment or held-out truth |
 | [E-BARD JNR](https://huggingface.co/datasets/GabrieleGiudici/E-BARD-JerseyNumberRecognition) | 3,633 16-frame player stubs and 57 visible jersey-number classes | Dataset card states CC BY 4.0, but the labels are jersey-number classes, not independently verified person identities or face-use permissions | Auxiliary jersey/OCR training or diagnostics only |
 | [DeepSport](https://ispgroup.gitlab.io/code/deepsport/) | Basketball images with ball/player keypoints and masks | Official page states CC BY-NC-SA and describes non-commercial research use; no player identity labels or face-use ledger | Auxiliary detection/pose only; not formal identity data |
@@ -24,9 +24,11 @@ No payload was downloaded or added to runtime/training data in this audit.
 | [FACET](https://ai.meta.com/datasets/facet/) | Privacy-protecting person-attribute benchmark containing a basketball-player class | It labels a person class/attributes, not named basketball-player identities; its data license does not turn it into a player face roster | Generic fairness/attribute evaluation only; not enrollment or held-out identity truth |
 
 The MuPNIT classification above is deliberately conservative: it is an
-inference from the published benchmark description, not a legal conclusion.
-The source must be rechecked against an upstream data card or signed
-permission record before use.
+inference from the published benchmark description and repository access
+instructions, not a legal conclusion. The source must be rechecked against an
+upstream data card or signed permission record before use. Merely possessing
+the public access password or downloading the archive would not satisfy AGU's
+rights-ledger gate.
 
 ## Required external handoff
 

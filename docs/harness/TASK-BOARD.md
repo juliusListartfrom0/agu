@@ -155,7 +155,9 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > Face-identity source candidate audit (2026-08-23): the official metadata
 > review records MuPNIT/GIF as the closest technical candidate, but its mixed
 > in-game/public-web sources still lack a file-level identity/biometric rights
-> ledger; TrackID3x3, E-BARD JNR, and DeepSport are auxiliary tracking,
+> ledger. Its official repository exposes a Baidu access link/password and
+> author contacts, but no data-license section or rights receipt. TrackID3x3,
+> E-BARD JNR, and DeepSport are auxiliary tracking,
 > jersey, or pose sources rather than face identity truth; NBA-Identity lacks
 > declared release terms in the existing audit; and FACET has class/attribute
 > labels rather than named player identities. No candidate was downloaded or
