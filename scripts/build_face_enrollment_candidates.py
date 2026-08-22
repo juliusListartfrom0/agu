@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract YuNet+SFace face clusters from benchmark-disjoint raw videos."""
+"""Extract anonymous YuNet+SFace face clusters from enrollment or target videos."""
 
 from __future__ import annotations
 

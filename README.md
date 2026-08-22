@@ -343,6 +343,13 @@ python -m scripts.build_face_enrollment_candidates \
   --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
   --target-video-review-only
 
+# 可从目标清单选择少量高支持簇供人工复核；输出仍不能进入 enrollment
+python -m scripts.select_face_enrollment_candidates \
+  --candidates analysis_outputs/target_face_review/candidates.json \
+  --cluster-id face-cluster-0001 \
+  --cluster-id face-cluster-0002 \
+  --output analysis_outputs/target_face_review/review_subset.json
+
 # 可选：从大清单生成哈希绑定的审核子集，避免把未查看的聚类声明为已审核
 python -m scripts.select_face_enrollment_candidates \
   --candidates analysis_outputs/faces/candidates.json \
@@ -958,6 +965,13 @@ python -m scripts.build_face_enrollment_candidates \
   --detector-model /absolute/path/to/face_detection_yunet.onnx \
   --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
   --target-video-review-only
+
+# A target manifest may be reduced to an explicit human-review subset; it still cannot enter enrollment.
+python -m scripts.select_face_enrollment_candidates \
+  --candidates analysis_outputs/target_face_review/candidates.json \
+  --cluster-id face-cluster-0001 \
+  --cluster-id face-cluster-0002 \
+  --output analysis_outputs/target_face_review/review_subset.json
 
 # Optional: create a hash-bound review subset without claiming unseen clusters were reviewed
 python -m scripts.select_face_enrollment_candidates \

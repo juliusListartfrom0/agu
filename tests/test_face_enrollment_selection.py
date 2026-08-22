@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from app.analysis.face_gallery import parse_face_gallery, seal_face_gallery_payload
+from scripts.build_face_enrollment_candidates import build_candidate_manifest_payload
 from scripts.rank_face_enrollment_candidates import (
     _load_cluster_images,
     rank_face_enrollment_candidates,
@@ -63,6 +64,27 @@ def test_select_face_candidates_rejects_unknown_duplicate_or_tampered_input() ->
     source["producer"] = "tampered"
     with pytest.raises(ValueError, match="hash mismatch"):
         select_face_enrollment_candidates(source, ["face-1"])
+
+
+def test_select_target_video_review_subset_remains_non_enrollment() -> None:
+    source = build_candidate_manifest_payload(
+        benchmark_disjoint=False,
+        producer="agu_yunet_sface_target_video_review",
+        model_id="sface-test",
+        sources=[{"source_video_id": "target_video_001"}],
+        config={"sample_interval_sec": 1.0},
+        clusters=[
+            {"cluster_id": "face-1", "samples": [{"path": "a.jpg"}, {"path": "b.jpg"}]}
+        ],
+    )
+
+    subset = select_face_enrollment_candidates(source, ["face-1"])
+
+    assert subset["source_role"] == "target_video_review_only"
+    assert subset["benchmark_disjoint"] is False
+    assert subset["runtime_consumable"] is False
+    assert subset["identity_verified"] is False
+    assert subset["identity_assignment"] == "none"
 
 
 def _gallery():

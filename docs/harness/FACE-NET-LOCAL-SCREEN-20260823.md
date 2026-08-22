@@ -25,6 +25,9 @@ does not promote a backend, change the default SFace path, or establish the
   `identity_verified=false`; the enrollment approval path rejects this mode.
   This prevents target-video self-enrollment from being presented as an
   independent accuracy or roster artifact.
+- `scripts.select_face_enrollment_candidates` preserves this boundary when
+  selecting an explicit target-video review subset; it does not convert the
+  subset into a benchmark-disjoint enrollment manifest.
 - The optional package was installed into the canonical `.venv` only for the
   local screen and was not added to AGU base requirements. The current local
   torch/package metadata combination is not a release dependency contract.
@@ -117,6 +120,26 @@ Across these windows, 38/48 (`79.2%`) identity features had a non-empty FaceNet
 embedding. The windows are intentionally sparse and leave gaps; this is
 feature-coverage evidence only. There is no gallery/name assignment, no
 identity ground truth, and no 80% accuracy claim.
+
+## Dense anonymous candidate recall screen (2026-08-23)
+
+The same MOV was scanned with the target-video review mode at a 1-second
+interval, 24px minimum face size, YuNet threshold `0.60`, complete-link SFace
+cosine threshold `0.55`, and minimum two observations per cluster. The run
+detected `1277` raw face observations; `1032` observations survived the
+minimum-two-frame cluster retention, producing `322` anonymous clusters. The
+cluster observation median was `2` (maximum `23`), so the large cluster count
+is a recall-oriented candidate pool, not a player count or accuracy result.
+
+The top 12 clusters by observation count were packaged into a separate
+hash-bound review subset. Its source manifest SHA is
+`9a97b0b6f3a0d08629c700b73b4160de476427ddcf8582a12e3e5e8962597415`, and the
+subset SHA is `86927f98efce5f6a097e66a02e3b03710e6b88b5fbc1e769a055994a11da178e`.
+Both remain `target_video_review_only`, `benchmark_disjoint=false`,
+`runtime_consumable=false`, and `identity_verified=false`. The first three
+review sheets are visually consistent within each cluster, but no person
+identity is inferred. This screen increases candidate recall only; it does
+not create a gallery, roster, or 80% accuracy evidence.
 
 ## License and release boundary
 

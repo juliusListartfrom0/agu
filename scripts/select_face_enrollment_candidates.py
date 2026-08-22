@@ -26,8 +26,16 @@ def select_face_enrollment_candidates(
 
     if payload.get("schema_version") != "agu.face-enrollment-candidates.v1":
         raise ValueError("unsupported face enrollment candidate schema")
-    if payload.get("benchmark_disjoint") is not True:
-        raise ValueError("enrollment candidates must be benchmark-disjoint")
+    benchmark_disjoint = payload.get("benchmark_disjoint") is True
+    source_role = str(payload.get("source_role") or "")
+    if not benchmark_disjoint and source_role != "target_video_review_only":
+        raise ValueError("non-disjoint candidates must be target-video review-only")
+    if not benchmark_disjoint and (
+        payload.get("runtime_consumable") is not False
+        or payload.get("identity_verified") is not False
+        or payload.get("identity_assignment") != "none"
+    ):
+        raise ValueError("target-video candidates must remain anonymous and review-only")
     source_sha256 = str(payload.get("manifest_sha256") or "")
     expected_sha256 = _canonical_sha256({**dict(payload), "manifest_sha256": ""})
     if not source_sha256 or source_sha256 != expected_sha256:
@@ -45,7 +53,11 @@ def select_face_enrollment_candidates(
 
     subset = {
         "schema_version": "agu.face-enrollment-candidates.v1",
-        "benchmark_disjoint": True,
+        "source_role": source_role or "benchmark_disjoint_enrollment",
+        "benchmark_disjoint": benchmark_disjoint,
+        "runtime_consumable": False,
+        "identity_verified": False,
+        "identity_assignment": "none",
         "producer": "agu_candidate_review_subset",
         "model_id": payload.get("model_id"),
         "sources": list(payload.get("sources") or []),

@@ -48,6 +48,15 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > enrollment/gallery tests: 44 passed; P2 remains
 > `blocked_external_authorization` and P5 remains `not_ready`.
 
+> Dense target-video candidate recall screen (2026-08-23): a 1-second,
+> recall-oriented YuNet/SFace run detected `1277` raw observations and retained
+> `1032` observations in `322` anonymous clusters (median cluster size `2`,
+> maximum `23`). The top 12 clusters were sealed as an explicit review subset;
+> source SHA `9a97b0b6...2597415`, subset SHA `86927f98...da178e`. The subset
+> remains `target_video_review_only`, non-disjoint, non-runtime, and
+> identity-unverified. This is candidate recall evidence, not a player count or
+> accuracy result. Selector tests: `8 passed`; P2/P5 unchanged.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample
