@@ -101,6 +101,23 @@ existing local gallery is not promoted to a production roster by this change.
   exact SHA-256 of the supplied July04 video, so this run is functional wiring
   evidence only and is excluded from independent accuracy or held-out claims.
 
+- A complete 805.29-second run with the same local gallery enabled completed in
+  593.4 seconds. It covered 29 overlapped segments and returned all 29 VLM
+  audits (27 pass, one low-confidence warning, one action-mismatch failure).
+  The identity graph contained 348 segment-player summaries, 100 duplicate
+  candidates, 110 rejected gallery matches, and two direct matches. Both direct
+  matches resolved to the same registered gallery person
+  `july04-full-person-001` (segment 1 confidence `0.9264`; segment 15
+  confidence `0.8072`); no VLM merge or confirmed cross-segment merge was
+  produced. All 348 player statistics retained
+  `estimate_requires_event_confirmation`; the aggregate action proxy contained
+  one shot-attempt candidate and 26 estimated assists, while points, rebounds,
+  blocks, and steals remained zero. A sanitized summary is retained at
+  `analysis_outputs/local_vlm_full_video_gallery_summary_667862a3.json`.
+  Because the gallery enrollment manifest contains the exact source-video hash,
+  this is end-to-end wiring evidence only, not a player-identity accuracy or
+  official box-score result.
+
 ## Held-out evaluation contract
 
 `app/analysis/face_gallery_evaluation.py` and
