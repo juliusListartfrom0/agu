@@ -379,8 +379,9 @@ python -m scripts.build_face_gallery_queries \
 ```
 
 manifest 中每个 query 至少提供两个 crop、每个 crop 的 SHA-256、已知球员 ID
-或 `null`（未知人员）；构建器会复用本地 YuNet/SFace adapter，并在文件内容、图库 hash
-或模型不一致时拒绝生成 artifact。
+或 `null`（未知人员），并声明 `evaluation_split=development` 或 `heldout`；构建器会复用本地
+YuNet/SFace adapter，并在文件内容、图库 hash 或模型不一致时拒绝生成 artifact。默认按
+`heldout` 处理，校准命令只接受显式 `development` artifact。
 
 如果需要调整相似度和 margin，只能在独立 development split 上校准：
 

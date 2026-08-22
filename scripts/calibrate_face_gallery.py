@@ -47,6 +47,8 @@ def main() -> int:
     args = parse_args()
     gallery = load_face_gallery(args.gallery)
     artifact = load_face_gallery_query_artifact(args.queries, gallery)
+    if artifact.evaluation_split != "development":
+        raise ValueError("face gallery calibration requires evaluation_split=development")
     result = calibrate_face_gallery_thresholds(
         gallery,
         artifact.queries,
@@ -61,6 +63,7 @@ def main() -> int:
     )
     result.update(
         {
+            "evaluation_split": artifact.evaluation_split,
             "input_role": "development_only",
             "query_artifact_sha256": artifact.artifact_sha256,
             "query_manifest_sha256": artifact.query_manifest_sha256,

@@ -51,19 +51,20 @@ def _gallery():
     )
 
 
-def _query_artifact(*queries):
+def _query_artifact(*queries, evaluation_split: str = "heldout"):
     return seal_face_gallery_query_payload(
         {
             "model_id": "sface-test",
             "gallery_sha256": _gallery().gallery_sha256,
             "query_manifest_sha256": "query-manifest",
+            "evaluation_split": evaluation_split,
             "benchmark_disjoint": True,
             "queries": list(queries),
         }
     )
 
 
-def _complete_query_artifact():
+def _complete_query_artifact(*, evaluation_split: str = "heldout"):
     queries = []
     for index in range(20):
         person_id = "player-01" if index % 2 == 0 else "player-02"
@@ -87,7 +88,7 @@ def _complete_query_artifact():
         }
         for index in range(20)
     )
-    return _query_artifact(*queries)
+    return _query_artifact(*queries, evaluation_split=evaluation_split)
 
 
 class _FakeFaceAdapter:
@@ -102,7 +103,13 @@ class _FakeFaceAdapter:
         )
 
 
-def _query_manifest(tmp_path: Path, gallery, *, model_id: str = "sface-test"):
+def _query_manifest(
+    tmp_path: Path,
+    gallery,
+    *,
+    model_id: str = "sface-test",
+    evaluation_split: str = "heldout",
+):
     samples = []
     for index in range(2):
         path = tmp_path / f"known-{index}.png"
@@ -118,6 +125,7 @@ def _query_manifest(tmp_path: Path, gallery, *, model_id: str = "sface-test"):
         {
             "gallery_sha256": gallery.gallery_sha256,
             "source_manifest_sha256": "a" * 64,
+            "evaluation_split": evaluation_split,
             "benchmark_disjoint": True,
             "model_id": model_id,
             "entries": [
@@ -256,6 +264,19 @@ def test_face_gallery_evaluation_rejects_tampered_or_wrong_gallery_artifact() ->
     with pytest.raises(ValueError, match="gallery hash does not match"):
         parse_face_gallery_query_payload(artifact, wrong_gallery)
 
+    invalid_split = _query_artifact(
+        {
+            "query_id": "known-01",
+            "expected_person_id": "player-01",
+            "embedding": [1.0, 0.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        },
+        evaluation_split="test",
+    )
+    with pytest.raises(ValueError, match="evaluation_split"):
+        parse_face_gallery_query_payload(invalid_split, gallery)
+
 
 def test_face_gallery_evaluation_default_gate_rejects_tiny_fixture() -> None:
     gallery = _gallery()
@@ -304,7 +325,7 @@ def test_face_gallery_evaluation_default_gate_accepts_complete_synthetic_fixture
 
 def test_face_gallery_threshold_calibration_is_development_only() -> None:
     gallery = _gallery()
-    artifact = _complete_query_artifact()
+    artifact = _complete_query_artifact(evaluation_split="development")
     result = calibrate_face_gallery_thresholds(
         gallery,
         parse_face_gallery_query_payload(artifact, gallery).queries,
@@ -344,7 +365,7 @@ def test_face_gallery_threshold_calibration_reports_no_passing_candidate() -> No
         }
         for index in range(20)
     ]
-    artifact = _query_artifact(*(known + unknown))
+    artifact = _query_artifact(*(known + unknown), evaluation_split="development")
     result = calibrate_face_gallery_thresholds(
         gallery,
         parse_face_gallery_query_payload(artifact, gallery).queries,
@@ -372,6 +393,7 @@ def test_face_gallery_query_builder_seals_manifest_and_model_output(tmp_path: Pa
     parsed = parse_face_gallery_query_payload(artifact, gallery)
 
     assert parsed.query_manifest_sha256 == manifest.manifest_sha256
+    assert parsed.evaluation_split == "heldout"
     assert parsed.queries[0].expected_person_id == "player-01"
     assert parsed.queries[0].sample_count == 2
     assert parsed.queries[0].quality == pytest.approx(0.90)
@@ -569,7 +591,9 @@ def test_face_gallery_calibration_cli_writes_development_only_result(
     query_path = tmp_path / "development_queries.json"
     output_path = tmp_path / "calibration.json"
     gallery_path.write_text(json.dumps(gallery_payload), encoding="utf-8")
-    query_path.write_text(json.dumps(_complete_query_artifact()), encoding="utf-8")
+    query_path.write_text(
+        json.dumps(_complete_query_artifact(evaluation_split="development")), encoding="utf-8"
+    )
     monkeypatch.setattr(
         sys,
         "argv",
@@ -591,6 +615,11 @@ def test_face_gallery_calibration_cli_writes_development_only_result(
     assert calibrate_face_gallery_main() == 0
     result = json.loads(output_path.read_text(encoding="utf-8"))
     assert result["input_role"] == "development_only"
+    assert result["evaluation_split"] == "development"
     assert result["calibration_only"] is True
     assert result["runtime_promotion_allowed"] is False
     assert result["selected"]["accepted"] is True
+
+    query_path.write_text(json.dumps(_complete_query_artifact()), encoding="utf-8")
+    with pytest.raises(ValueError, match="requires evaluation_split=development"):
+        calibrate_face_gallery_main()

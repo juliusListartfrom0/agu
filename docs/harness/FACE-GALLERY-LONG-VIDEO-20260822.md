@@ -84,6 +84,11 @@ source manifest, and YuNet/SFace model mismatch fails closed. This provides a
 repeatable preparation path once independently labeled held-out crops exist;
 it does not create labels or make the current user video a benchmark.
 
+The manifest declares `evaluation_split=development` or `heldout`; missing
+values retain the backward-compatible `heldout` default. The calibration CLI
+rejects anything other than an explicit `development` artifact, so a legacy or
+held-out artifact cannot silently enter threshold selection.
+
 `scripts/calibrate_face_gallery.py` searches similarity/margin grids only on a
 development artifact. Its result is marked `calibration_only=true` and
 `runtime_promotion_allowed=false`; the selected values must be frozen before

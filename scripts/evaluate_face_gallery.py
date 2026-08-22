@@ -63,6 +63,7 @@ def main() -> int:
     )
     result.update(
         {
+            "evaluation_split": artifact.evaluation_split,
             "query_artifact_sha256": artifact.artifact_sha256,
             "query_manifest_sha256": artifact.query_manifest_sha256,
         }

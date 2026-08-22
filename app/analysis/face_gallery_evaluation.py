@@ -16,6 +16,7 @@ SCHEMA_VERSION = "agu.face-gallery-query.v1"
 QUERY_MANIFEST_SCHEMA_VERSION = "agu.face-gallery-query-manifest.v1"
 EVALUATION_SCHEMA_VERSION = "agu.face-gallery-evaluation.v1"
 CALIBRATION_SCHEMA_VERSION = "agu.face-gallery-calibration.v1"
+_EVALUATION_SPLITS = frozenset({"development", "heldout"})
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class FaceGalleryQueryArtifact:
     model_id: str
     gallery_sha256: str
     query_manifest_sha256: str
+    evaluation_split: str
     queries: tuple[FaceGalleryQuery, ...]
     artifact_sha256: str
 
@@ -56,6 +58,7 @@ class FaceGalleryQueryManifestEntry:
 class FaceGalleryQueryManifest:
     gallery_sha256: str
     source_manifest_sha256: str
+    evaluation_split: str
     entries: tuple[FaceGalleryQueryManifestEntry, ...]
     manifest_sha256: str
 
@@ -95,6 +98,7 @@ def parse_face_gallery_query_manifest_payload(
     source_manifest_sha256 = str(payload.get("source_manifest_sha256") or "").strip()
     if not _is_sha256(source_manifest_sha256):
         raise ValueError("query source manifest hash is required")
+    evaluation_split = _normalize_evaluation_split(payload.get("evaluation_split"))
 
     gallery_person_ids = {entry.person_id for entry in gallery.entries}
     query_ids: set[str] = set()
@@ -142,6 +146,7 @@ def parse_face_gallery_query_manifest_payload(
     return FaceGalleryQueryManifest(
         gallery_sha256=gallery_sha256,
         source_manifest_sha256=source_manifest_sha256,
+        evaluation_split=evaluation_split,
         entries=tuple(entries),
         manifest_sha256=claimed_sha256,
     )
@@ -205,6 +210,7 @@ def build_face_gallery_query_payload(
             "gallery_sha256": gallery.gallery_sha256,
             "query_manifest_sha256": manifest.manifest_sha256,
             "source_manifest_sha256": manifest.source_manifest_sha256,
+            "evaluation_split": manifest.evaluation_split,
             "benchmark_disjoint": True,
             "queries": queries,
         }
@@ -247,6 +253,7 @@ def parse_face_gallery_query_payload(
     query_manifest_sha256 = str(payload.get("query_manifest_sha256") or "").strip()
     if not query_manifest_sha256:
         raise ValueError("face gallery query manifest hash is required")
+    evaluation_split = _normalize_evaluation_split(payload.get("evaluation_split"))
 
     gallery_person_ids = {entry.person_id for entry in gallery.entries}
     query_ids: set[str] = set()
@@ -290,6 +297,7 @@ def parse_face_gallery_query_payload(
         model_id=model_id,
         gallery_sha256=gallery_sha256,
         query_manifest_sha256=query_manifest_sha256,
+        evaluation_split=evaluation_split,
         queries=tuple(queries),
         artifact_sha256=claimed_sha256,
     )
@@ -511,6 +519,13 @@ def _is_sha256(value: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _normalize_evaluation_split(value: object) -> str:
+    normalized = str(value or "heldout").strip().lower()
+    if normalized not in _EVALUATION_SPLITS:
+        raise ValueError("evaluation_split must be development or heldout")
+    return normalized
 
 
 def _normalized_threshold_grid(values: Sequence[float], name: str) -> tuple[float, ...]:
