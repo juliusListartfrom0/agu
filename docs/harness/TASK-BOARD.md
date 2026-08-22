@@ -183,6 +183,13 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > installed on the current Mac; this confirms the external approval/install
 > prerequisite is absent and does not create approval or kernel evidence.
 
+> P2 local FD/worker isolation recheck (2026-08-23): the fixed `202/203`
+> descriptor map, real `-P -S /dev/fd/203` bootstrap launcher, descriptor
+> no-follow boundary, process-group timeout cleanup, and diagnostic
+> read-isolation binding passed in `49` focused tests. This is local bootstrap
+> and cleanup evidence only; it does not satisfy OS-enforced sandbox,
+> Endpoint Security entitlement, or kernel read-isolation evidence.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,

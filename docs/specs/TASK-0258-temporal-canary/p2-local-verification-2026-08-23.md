@@ -147,3 +147,19 @@ systemextensionsctl list
 This is direct host-state evidence that no System Extension is installed on
 the current Mac. It reinforces the external blocker; it is not an absence
 claim upgraded into user approval or kernel read-isolation evidence.
+
+## Local FD/worker isolation recheck — 2026-08-23
+
+The repository-local FD and worker boundary was rerun independently of the
+platform probe:
+
+```text
+49 passed in 2.71s
+```
+
+The focused files cover the fixed request/source descriptor map (`202/203`),
+the real `-P -S /dev/fd/203` bootstrap launcher, descriptor-relative
+no-follow opening, process-group timeout cleanup, and diagnostic read-isolation
+binding. This is local bootstrap and cleanup evidence only; it does not create
+OS-enforced sandbox evidence, an Endpoint Security entitlement, or a kernel
+read-isolation attestation.
