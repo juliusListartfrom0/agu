@@ -172,6 +172,11 @@ artifact, and the reserved source videos are not present locally. The passing
 variants are therefore candidate enrollment material, not an
 accuracy-ready held-out evaluation set.
 
+The apparent CHI–UTA `external_reference_annotated_faces_v2` material was also
+checked by content hash: its crop hashes are already present in
+`merged_face_gallery_v4` enrollment entries. It is therefore not an independent
+query set and must not be reused for held-out evaluation.
+
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against
 held-out labels. The existing local gallery is not promoted to a production
