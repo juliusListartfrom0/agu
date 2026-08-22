@@ -224,6 +224,18 @@ The six reference-image queries are below the formal 20-known/20-unknown gate an
 are not video frames, so they do not establish the 80% long-video target. They do
 identify low face-quality rejection as the immediate local bottleneck.
 
+A larger cross-source probe then met the sample cardinality requirement with 28
+known queries, 20 unknown queries, and at least two known queries for every one of
+the six gallery people. The gallery source is the separately reviewed Wikimedia
+manifest (`2e751f7b…2f07`), while the query source is the reviewed crop manifest
+(`7ae6dfe8…faf0`); query artifact `172d7df5…f1dc` is bound to gallery
+`39642b89…4751`. The default gate still failed badly: 3/28 known recall
+(`0.1071`), 0/20 false accepts, and 93.75% rejection. Lowering only the query
+quality threshold to `0.0` for diagnosis raised recall to 4/28 (`0.1429`), so
+quality filtering is not the only problem; the cross-source similarity/domain gap
+is also large. This is a reference-crop benchmark, not video evidence or an 80%
+result.
+
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against
 held-out labels. The existing local gallery is not promoted to a production
