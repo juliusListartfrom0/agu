@@ -184,6 +184,10 @@ def test_face_gallery_evaluation_reports_correct_reject_and_false_accept() -> No
     assert result["metrics"]["correct_match_count"] == 2
     assert result["metrics"]["rejected_known_count"] == 1
     assert result["metrics"]["false_accept_count"] == 1
+    assert result["metrics"]["match_status_counts"] == {
+        "matched": 3,
+        "rejected_quality": 1,
+    }
     assert result["metrics"]["known_recall"] == pytest.approx(2 / 3)
     assert result["metrics"]["false_accept_rate"] == pytest.approx(1.0)
     assert result["accepted"] is False

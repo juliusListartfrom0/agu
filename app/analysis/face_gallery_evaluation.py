@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -405,6 +406,7 @@ def evaluate_face_gallery_queries(
     false_accept_count = sum(row["evaluation_status"] == "false_accept" for row in evaluated)
     true_reject_count = sum(row["evaluation_status"] == "true_reject" for row in evaluated)
     predicted_count = correct_count + wrong_identity_count + false_accept_count
+    match_status_counts = dict(sorted(Counter(row["match_status"] for row in evaluated).items()))
     known_recall = correct_count / known_count if known_count else 0.0
     known_precision = correct_count / predicted_count if predicted_count else 0.0
     false_accept_rate = false_accept_count / unknown_count if unknown_count else 0.0
@@ -442,6 +444,7 @@ def evaluate_face_gallery_queries(
         "rejected_known_count": rejected_known_count,
         "false_accept_count": false_accept_count,
         "true_reject_count": true_reject_count,
+        "match_status_counts": match_status_counts,
         "known_recall": known_recall,
         "known_precision": known_precision,
         "false_accept_rate": false_accept_rate,
