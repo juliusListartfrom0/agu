@@ -104,6 +104,53 @@ def test_face_gallery_rejects_invalid_enrollment_jersey_number() -> None:
         parse_face_gallery(payload)
 
 
+def test_face_gallery_rejects_invalid_or_duplicate_enrollment_sample_hashes() -> None:
+    duplicate_payload = seal_face_gallery_payload(
+        {
+            "model_id": "test-model",
+            "source_manifest_sha256": "source-hash",
+            "benchmark_disjoint": True,
+            "entries": [
+                {
+                    "person_id": "player-1",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 2,
+                    "quality": 0.9,
+                    "sample_sha256": ["a" * 64],
+                },
+                {
+                    "person_id": "player-2",
+                    "embedding": [0.0, 1.0],
+                    "sample_count": 2,
+                    "quality": 0.9,
+                    "sample_sha256": ["a" * 64],
+                },
+            ],
+        }
+    )
+    with pytest.raises(ValueError, match="sample hashes must be unique"):
+        parse_face_gallery(duplicate_payload)
+
+    invalid_payload = seal_face_gallery_payload(
+        {
+            "model_id": "test-model",
+            "source_manifest_sha256": "source-hash",
+            "benchmark_disjoint": True,
+            "entries": [
+                {
+                    "person_id": "player-1",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 2,
+                    "quality": 0.9,
+                    "sample_sha256": ["not-a-sha256"],
+                }
+            ],
+        }
+    )
+    with pytest.raises(ValueError, match="invalid sample SHA-256"):
+        parse_face_gallery(invalid_payload)
+
+
 def test_hash_sealed_jersey_annotations_attach_only_to_matching_face_entries() -> None:
     gallery_payload = seal_face_gallery_payload(
         {

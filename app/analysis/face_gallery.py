@@ -85,6 +85,7 @@ def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
     entries: list[FaceGalleryEntry] = []
     dimensions: set[int] = set()
     person_ids: set[str] = set()
+    gallery_sample_hashes: set[str] = set()
     for raw in payload.get("entries") or []:
         person_id = str(raw.get("person_id") or "").strip()
         if not person_id or person_id in person_ids:
@@ -100,6 +101,16 @@ def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
         jersey_number = _normalize_jersey_number(raw.get("jersey_number"), person_id=person_id)
         if sample_count < 2 or not 0.0 <= quality <= 1.0:
             raise ValueError(f"invalid face gallery evidence for {person_id}")
+        sample_hashes = tuple(
+            str(value).strip().lower() for value in (raw.get("sample_sha256") or [])
+        )
+        if any(not _is_sha256(value) for value in sample_hashes):
+            raise ValueError(f"invalid sample SHA-256 for {person_id}")
+        if len(set(sample_hashes)) != len(sample_hashes) or gallery_sample_hashes.intersection(
+            sample_hashes
+        ):
+            raise ValueError("face gallery sample hashes must be unique")
+        gallery_sample_hashes.update(sample_hashes)
         raw_prototypes = raw.get("prototypes") or [vector.tolist()]
         prototypes = [np.asarray(item, dtype=np.float32) for item in raw_prototypes]
         prototype_qualities = tuple(
@@ -134,7 +145,7 @@ def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
                 embedding=tuple(float(value) for value in vector),
                 sample_count=sample_count,
                 quality=quality,
-                sample_sha256=tuple(str(value) for value in raw.get("sample_sha256") or []),
+                sample_sha256=sample_hashes,
                 prototypes=tuple(tuple(float(value) for value in item) for item in prototypes),
                 prototype_qualities=prototype_qualities,
                 prototype_sample_counts=prototype_sample_counts,
@@ -332,3 +343,13 @@ def _normalize_jersey_number(value: object, *, person_id: str) -> str | None:
 def _canonical_sha256(payload: object) -> str:
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _is_sha256(value: str) -> bool:
+    if len(value) != 64:
+        return False
+    try:
+        int(value, 16)
+    except ValueError:
+        return False
+    return True
