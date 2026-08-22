@@ -546,7 +546,7 @@ class AnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     video_path: str = Field(..., description="Path to the video file to analyze.")
-    vlm_mode: str = Field(
+    vlm_mode: Literal["off", "low-confidence", "always"] = Field(
         default="low-confidence", 
         description="VLM verification mode: off | low-confidence | always"
     )

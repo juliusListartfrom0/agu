@@ -70,11 +70,12 @@ contract only; it does not create player identity, VLM, P2, or P5 evidence.
 
 ## API contract boundary — 2026-08-23
 
-`AnalysisRequest` now rejects unknown fields before task creation. This closes
-the silent-ignore path where a stale `vlm_enabled` field could be discarded and
-the default `vlm_mode=low-confidence` could unexpectedly run. The documented
-contract uses `vlm_mode`; the new schema/API regression tests require HTTP 422
-for unknown request fields. This is a local API safety improvement and does not
+`AnalysisRequest` now rejects unknown fields and unsupported `vlm_mode` values
+before task creation. This closes the silent-ignore path where a stale
+`vlm_enabled` field could be discarded and the default
+`vlm_mode=low-confidence` could unexpectedly run. The documented contract uses
+`vlm_mode`; the schema/API regression tests require HTTP 422 for unknown fields
+and invalid enum values. This is a local API safety improvement and does not
 change the P2 external-authorization or P5 readiness gates.
 
 ## Next actions
