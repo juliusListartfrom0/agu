@@ -10,14 +10,14 @@ execution, or P5 readiness.
 
 | Check | Result |
 | --- | --- |
-| Focused TASK-0258 suite | `328 passed` in `10.25s` |
+| Focused TASK-0258 suite | `333 passed` in `10.58s` |
 | Endpoint Security capability probe | `compile_ok=true`, `signature_kind=adhoc`, entitlement/approval/kernel attestation all `false` |
 | Capability status | `blocked_external_authorization` |
 | Local simulation | `evidence_class=review_only_synthetic`, `production_capability=false`, `p5_ready=false`, `finalization_verified=true` |
-| System Extension handoff preflight | `6 passed`; valid synthetic layout is `layout_only`/`production_capability=false` |
+| System Extension handoff preflight | `11 passed`; valid synthetic layout and host-app nesting remain `layout_only`/`production_capability=false` |
 | Local FD/worker isolation | `49 passed` in `2.71s`; local bootstrap/cleanup only |
-| Full repository suite | `2249 passed, 5 skipped, 15 warnings` |
-| Memory guard | `status=ok`, aggregate Codex RSS about `1.73 GiB`, below the `8 GiB` threshold |
+| Full repository suite | `2254 passed, 5 skipped, 15 warnings` |
+| Memory guard | `status=ok`, aggregate Codex RSS about `1.26 GiB`, below the `8 GiB` threshold |
 
 The capability probe also confirmed the SDK header and source are present. The
 temporary client is intentionally rejected as an entitled client because it is
@@ -45,7 +45,8 @@ The new `scripts/validate_task0258_system_extension_layout.py` command and its
 six tests provide a fail-closed packaging check for a future real
 `.systemextension`. It validates the bundle suffix, `Contents/Info.plist`,
 `SYSX` package type, safe executable basename, regular executable file, and
-executable bit; symlinked bundle boundaries are rejected. The report is
+executable bit; with a host app it also validates `APPL` metadata and direct
+`Contents/Library/SystemExtensions/` nesting; symlinked bundle boundaries are rejected. The report is
 permanently marked `evidence_class=layout_only`,
 `signature_checked=false`, `user_approval_observed=false`,
 `kernel_read_isolation_attestation_observed=false`, and
@@ -55,27 +56,27 @@ This is a local handoff aid only. It does not verify signing, provisioning,
 Endpoint Security entitlement, user approval, installation, or kernel
 read-isolation, so it does not change the P2 gate.
 
-The focused TASK-0258 suite passed `328` tests and the canonical full suite
-passed `2249 passed, 5 skipped, 15 warnings`; Harness verification also passed.
+The focused TASK-0258 suite passed `333` tests and the canonical full suite
+passed `2254 passed, 5 skipped, 15 warnings`; Harness verification also passed.
 
 ## Final local recheck after layout preflight — 2026-08-23
 
 The canonical local checks were rerun after the handoff validator was added:
 
 ```text
-TASK-0258 regression suite: 328 passed in 10.25s
-full repository suite: 2249 passed, 5 skipped, 15 warnings
+TASK-0258 regression suite: 333 passed in 10.58s
+full repository suite: 2254 passed, 5 skipped, 15 warnings
 Harness: passed
 capability probe: compile_ok=true, signature_kind=adhoc,
   entitlement/approval/kernel attestation=false,
   status=blocked_external_authorization
 local simulation: evidence_class=review_only_synthetic,
   production_capability=false, p5_ready=false
-memory guard: status=ok, aggregate Codex RSS about 1.73 GiB
+memory guard: status=ok, aggregate Codex RSS about 1.26 GiB
 ```
 
-The layout-only command is covered by six tests, including valid and invalid
-CLI paths. None of these local results provide the missing authorized team,
+The layout-only command is covered by eleven tests, including valid and invalid
+CLI paths and host-app nesting. None of these local results provide the missing authorized team,
 managed entitlement, user approval, or authenticated kernel evidence.
 
 ## Same-day fail-closed re-probe refresh — 2026-08-23

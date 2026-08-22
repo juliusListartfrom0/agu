@@ -92,6 +92,59 @@ def inspect_system_extension_layout(bundle_path: Path) -> dict[str, str]:
     }
 
 
+def inspect_host_application_layout(host_path: Path, extension_path: Path) -> dict[str, object]:
+    """Validate the host app topology around a nested System Extension."""
+    host = _checked_artifact_path(host_path)
+    _require_directory(host, "host application bundle")
+    if host.suffix != ".app":
+        raise ValueError("host application bundle must end with .app")
+
+    contents = host / "Contents"
+    _require_directory(contents, "host Contents directory")
+    info_path = contents / "Info.plist"
+    _require_regular_file(info_path, "host Info.plist")
+    try:
+        info = plistlib.loads(info_path.read_bytes())
+    except (OSError, plistlib.InvalidFileException, ValueError, TypeError) as exc:
+        raise ValueError("host Info.plist is not a valid property list") from exc
+    if not isinstance(info, dict):
+        raise ValueError("host Info.plist must contain a dictionary")
+    if info.get("CFBundlePackageType") != "APPL":
+        raise ValueError("host CFBundlePackageType must be APPL")
+    bundle_identifier = info.get("CFBundleIdentifier")
+    if not isinstance(bundle_identifier, str) or not bundle_identifier.strip():
+        raise ValueError("host CFBundleIdentifier must be a non-empty string")
+    executable_name = info.get("CFBundleExecutable")
+    if (
+        not isinstance(executable_name, str)
+        or not executable_name
+        or "\x00" in executable_name
+        or Path(executable_name).name != executable_name
+        or executable_name in {".", ".."}
+    ):
+        raise ValueError("host CFBundleExecutable must be a safe basename")
+    macos_directory = contents / "MacOS"
+    _require_directory(macos_directory, "host Contents/MacOS directory")
+    host_executable = macos_directory / executable_name
+    metadata = _require_regular_file(host_executable, "host bundle executable")
+    if not metadata.st_mode & 0o111:
+        raise ValueError("host bundle executable is not executable")
+
+    library = contents / "Library"
+    _require_directory(library, "Contents/Library directory")
+    system_extensions = library / "SystemExtensions"
+    _require_directory(system_extensions, "Contents/Library/SystemExtensions directory")
+    extension = _checked_artifact_path(extension_path)
+    if extension.parent != system_extensions:
+        raise ValueError("System Extension bundle must be directly under Contents/Library/SystemExtensions")
+    return {
+        "host_bundle_identifier": bundle_identifier,
+        "host_executable_relative_path": f"Contents/MacOS/{executable_name}",
+        "host_system_extension_relative_path": str(extension.relative_to(host)),
+        "host_application_layout_valid": True,
+    }
+
+
 def _base_report(bundle_path: Path) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
@@ -103,14 +156,19 @@ def _base_report(bundle_path: Path) -> dict[str, Any]:
         "user_approval_observed": False,
         "kernel_read_isolation_attestation_observed": False,
         "production_capability": False,
+        "host_application_checked": False,
+        "host_application_layout_valid": None,
     }
 
 
-def build_layout_report(bundle_path: Path) -> dict[str, Any]:
+def build_layout_report(bundle_path: Path, *, host_application: Path | None = None) -> dict[str, Any]:
     """Build a bounded, non-authorizing layout report."""
     report = _base_report(bundle_path)
+    report["host_application_checked"] = host_application is not None
     try:
         report.update(inspect_system_extension_layout(bundle_path))
+        if host_application is not None:
+            report.update(inspect_host_application_layout(host_application, bundle_path))
     except (FileNotFoundError, OSError, ValueError) as exc:
         report["error"] = str(exc)
         return report
@@ -122,9 +180,10 @@ def build_layout_report(bundle_path: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--system-extension", required=True, type=Path)
+    parser.add_argument("--host-application", type=Path)
     parser.add_argument("--json", action="store_true", help="emit JSON instead of a concise status line")
     args = parser.parse_args()
-    report = build_layout_report(args.system_extension)
+    report = build_layout_report(args.system_extension, host_application=args.host_application)
     if args.json:
         print(json.dumps(report, sort_keys=True, separators=(",", ":")))
     else:

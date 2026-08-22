@@ -98,18 +98,22 @@ minimum bundle topology without claiming any platform authority:
 
 ```bash
 .venv/bin/python scripts/validate_task0258_system_extension_layout.py \
-  --system-extension /absolute/path/to/AGUEndpointSecurity.systemextension --json
+  --system-extension /absolute/path/to/AGUEndpointSecurity.systemextension \
+  --host-application /absolute/path/to/AGUHost.app --json
 ```
 
 The expected successful result is `status=valid_layout` with
 `evidence_class=layout_only` and `production_capability=false`. The validator
 checks the `.systemextension` suffix, `Contents/Info.plist`, `SYSX` package
 type, safe `CFBundleExecutable`, regular `Contents/MacOS/<executable>`, and
-the executable bit. It rejects symlinked bundle boundaries and executable
-paths. It deliberately does **not** check the code signature, provisioning
-profile, Endpoint Security entitlement, user approval, or kernel
-read-isolation. After this preflight, the signed-artifact capability probe and
-the external installation/evidence steps below are still mandatory.
+the executable bit. When `--host-application` is supplied, it additionally
+checks the `.app` host's `APPL` package metadata, executable, and direct
+nesting under `Contents/Library/SystemExtensions/`. It rejects symlinked
+bundle boundaries and executable paths. It deliberately does **not** check
+the code signature, provisioning profile, Endpoint Security entitlement, user
+approval, or kernel read-isolation. After this preflight, the signed-artifact
+capability probe and the external installation/evidence steps below are still
+mandatory.
 
 ## Verify before installation
 
