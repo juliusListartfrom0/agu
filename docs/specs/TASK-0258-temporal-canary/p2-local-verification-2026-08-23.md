@@ -10,11 +10,13 @@ execution, or P5 readiness.
 
 | Check | Result |
 | --- | --- |
-| Focused TASK-0258 suite | `320 passed` in `13.19s` |
+| Focused TASK-0258 suite | `322 passed` in `10.10s` |
 | Endpoint Security capability probe | `compile_ok=true`, `signature_kind=adhoc`, entitlement/approval/kernel attestation all `false` |
 | Capability status | `blocked_external_authorization` |
 | Local simulation | `evidence_class=review_only_synthetic`, `production_capability=false`, `p5_ready=false`, `finalization_verified=true` |
-| Memory guard | `status=ok`, aggregate Codex RSS about `1.90 GiB`, below the `8 GiB` threshold |
+| Local FD/worker isolation | `49 passed` in `2.71s`; local bootstrap/cleanup only |
+| Full repository suite | `2239 passed, 5 skipped, 15 warnings` in `55.97s` |
+| Memory guard | `status=ok`, aggregate Codex RSS about `2.20 GiB`, below the `8 GiB` threshold |
 
 The capability probe also confirmed the SDK header and source are present. The
 temporary client is intentionally rejected as an entitled client because it is
@@ -98,7 +100,7 @@ OS/kernel read-isolation receipt was observed or inferred from this run.
 The current worktree was rechecked after the exact probe/simulation run:
 
 ```text
-TASK-0258 regression suite: 320 passed in 13.26s
+TASK-0258 regression suite: 322 passed in 10.10s
 P3 review-only graph: 7 passed, 43 deselected in 3.78s
 P4 admission guard: 1 passed in 3.78s
 ```
