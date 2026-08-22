@@ -107,3 +107,17 @@ The P3 result proves only static-input replay and review-only graph binding;
 the P4 result proves unauthorized production invocation fails before writes.
 Neither issues an exact-SHA production authorization or executes Module A.
 P2 remains `blocked_external_authorization`, and P5 remains not ready.
+
+## Full repository recheck — 2026-08-23
+
+After the local acceptance and FaceNet diagnostic updates, the canonical full
+suite was rerun:
+
+```text
+./.venv/bin/python -m pytest -q --disable-warnings
+2237 passed, 5 skipped, 15 warnings in 56.34s
+```
+
+`scripts/verify_harness.py` passed afterward. This confirms repository-wide
+regression health; it does not change the external P2 authorization boundary,
+issue P3 production authorization, execute P4, or make P5 ready.

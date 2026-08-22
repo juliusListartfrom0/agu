@@ -153,6 +153,12 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > `blocked_external_authorization`; no exact-SHA production authorization,
 > Module-A run, or P5 readiness exists.
 
+> Full repository recheck (2026-08-23): after the current local acceptance
+> updates, `./.venv/bin/python -m pytest -q --disable-warnings` returned
+> `2237 passed, 5 skipped, 15 warnings in 56.34s`; Harness passed afterward.
+> This is current regression evidence only and does not issue P2/P3 authority,
+> execute P4, or change P5 readiness.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,
