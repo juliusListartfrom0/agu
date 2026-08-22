@@ -195,6 +195,11 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > and cleanup evidence only; it does not satisfy OS-enforced sandbox,
 > Endpoint Security entitlement, or kernel read-isolation evidence.
 
+> P3/P4 current guard recheck (2026-08-23): the exact local review-only graph
+> selection returned `7 passed, 43 deselected` and the P4 admission guard
+> returned `1 passed` in the same bounded run. No exact-SHA production
+> authorization, Module-A execution, or production artifact was created.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,

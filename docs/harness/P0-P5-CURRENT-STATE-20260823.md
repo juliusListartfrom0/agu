@@ -12,8 +12,8 @@ boundary between local diagnostics and externally authenticated proof.
 | P0 | Complete | Repository state, Harness, focused checks, and documentation are synchronized on the current worktree | None within P0 scope |
 | P1 | Complete | Sealed independent fresh-context receipt at `46c35e6`: `Critical=0`, `Required=0`, `Optional=0` | Does not authorize P2 or production execution |
 | P2 | Local diagnostics pass; platform gate blocked | `322` focused TASK-0258 tests; `49` local FD/worker tests; `2239 passed, 5 skipped, 15 warnings`; probe compiles but is ad-hoc; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
-| P3 | Review-only replay pass | `7 passed, 43 deselected`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
-| P4 | Admission guard pass | `1 passed`; unauthorized production invocation fails before writes | One externally authorized Module-A run and terminal/publication receipts |
+| P3 | Review-only replay pass | Rechecked `7 passed, 43 deselected` in `4.55s`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
+| P4 | Admission guard pass | Rechecked `1 passed` in `4.55s`; unauthorized production invocation fails before writes | One externally authorized Module-A run and terminal/publication receipts |
 | P5 | Not ready | Dated readiness audit; source and causal/VLM gates remain open | Rights-cleared production-distinct source, independent label-hidden causal evidence, per-source held-production P/R ≥ `0.85`, independent-VLM evidence |
 
 ## Current P2 platform projection
