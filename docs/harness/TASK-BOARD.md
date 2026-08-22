@@ -61,6 +61,14 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > handoff preflight is covered by eleven tests, including host-app nesting, and remains explicitly
 > non-authorizing. No P2/P3/P4/P5 authority changed.
 
+> Face identity gate recheck (2026-08-23): the sealed development evaluator
+> returned `accepted=true`, `20/20` known recall, `0/20` false accepts, and
+> `8/8` gallery-person coverage at similarity/margin `0.70/0.24`. The current
+> formal path returned `ready=false` because no rights ledger exists, and a
+> held-out evaluator call without `--readiness-report` failed closed before
+> scoring. The development result is not a real-video or production accuracy
+> claim; P5 remains `not_ready`.
+
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports
 > `--target-video-review-only`. It emits a hash-sealed anonymous manifest with

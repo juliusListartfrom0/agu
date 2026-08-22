@@ -48,6 +48,13 @@ were not promoted. The supplied target video has anonymous review clusters,
 not independently labeled player identities; target-video self-enrollment is
 therefore not an accuracy or roster proof.
 
+The latest reproducible development evaluator run accepted the sealed
+development artifact at `20/20` known recall, `0/20` false accepts, and `8/8`
+gallery-person coverage with similarity/margin `0.70/0.24`. This remains
+development-only. The formal held-out path fails closed without the required
+rights-ledger readiness report, so no formal 80% or production identity claim
+is made.
+
 ## Memory guard
 
 The current read-only memory check reports aggregate Codex RSS of about `1.26

@@ -270,6 +270,23 @@ SHA to the gallery, rechecks the query-count/per-person coverage thresholds,
 and rejects a missing or tampered report before identity scoring. Development
 calibration remains separate and does not require this report.
 
+## Reproducible evaluator and readiness-gate recheck — 2026-08-23
+
+The canonical evaluator was rerun against the sealed development artifacts
+with similarity/margin `0.70/0.24`. It returned `accepted=true`, `20/20`
+known recall, `0/20` false accepts, `8/8` covered gallery people, and
+`runtime_promotion_allowed` was not created because this is a development
+split. This reproduces calibration evidence only.
+
+The same local gate was exercised against the existing CHI–UTA/formal inputs:
+the readiness CLI returned `ready=false`,
+`evidence_class=data_readiness_only`, and
+`runtime_promotion_allowed=false` because no rights ledger exists. A held-out
+evaluator invocation without `--readiness-report` failed closed with
+`held-out face evaluation requires a readiness report`, before scoring. This
+confirms that the local path cannot turn the existing artifacts into a formal
+80% or production claim.
+
 ## License and release boundary
 
 The upstream Python repository is available at
