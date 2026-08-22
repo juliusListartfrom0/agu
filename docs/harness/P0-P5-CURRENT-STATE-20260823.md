@@ -1,0 +1,75 @@
+# AGU P0–P5 current-state audit — 2026-08-23
+
+This is a bounded current-state audit for the TASK-0258 and AGU readiness
+plan. It is not a P2/P3/P4/P5 completion receipt. Historical run counts remain
+in their dated receipts; this file records the latest checked evidence and the
+boundary between local diagnostics and externally authenticated proof.
+
+## Gate matrix
+
+| Phase | Current result | Evidence | What remains open |
+| --- | --- | --- | --- |
+| P0 | Complete | Repository state, Harness, focused checks, and documentation are synchronized on the current worktree | None within P0 scope |
+| P1 | Complete | Sealed independent fresh-context receipt at `46c35e6`: `Critical=0`, `Required=0`, `Optional=0` | Does not authorize P2 or production execution |
+| P2 | Local diagnostics pass; platform gate blocked | `322` focused TASK-0258 tests; `49` local FD/worker tests; `2239 passed, 5 skipped, 15 warnings`; probe compiles but is ad-hoc; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
+| P3 | Review-only replay pass | `7 passed, 43 deselected`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
+| P4 | Admission guard pass | `1 passed`; unauthorized production invocation fails before writes | One externally authorized Module-A run and terminal/publication receipts |
+| P5 | Not ready | Dated readiness audit; source and causal/VLM gates remain open | Rights-cleared production-distinct source, independent label-hidden causal evidence, per-source held-production P/R ≥ `0.85`, independent-VLM evidence |
+
+## Current P2 platform projection
+
+The latest local capability probe returns:
+
+```text
+compile_ok=true
+signature_kind=adhoc
+endpoint_security_entitlement_present=false
+external_user_approval_observed=false
+kernel_read_isolation_attestation_observed=false
+status=blocked_external_authorization
+```
+
+The local simulation returns `evidence_class=review_only_synthetic`,
+`production_capability=false`, and `p5_ready=false`. Its diagnostic events and
+manifest hashes are synthetic identifiers only. The local FD/worker recheck
+proves descriptor/bootstrap/cleanup behavior but cannot mint OS-enforced
+sandbox or kernel evidence.
+
+## Face identity readiness boundary
+
+The optional FaceNet/VGGFace2 screen remains diagnostic. Development data
+reached `20/20` known recall and `0/20` false accepts, while the separately
+re-embedded formal held-out artifact reached at most `18/28` (`64.3%`) after
+relaxing the gallery-entry quality gate. The runtime backend and thresholds
+were not promoted. The supplied target video has anonymous review clusters,
+not independently labeled player identities; target-video self-enrollment is
+therefore not an accuracy or roster proof.
+
+## Memory guard
+
+The current read-only memory check reports aggregate Codex RSS of about `2.20
+GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
+outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
+development, reduce/archive oversized sessions or restart Codex, then rerun the
+memory check before continuing.
+
+## Next actions
+
+1. Continue local tests, review-only simulation, and fail-closed boundary work.
+2. Do not issue P3/P4 authority or promote P5 evidence from local artifacts.
+3. If the external gate is later pursued, obtain the authorized Team,
+   Endpoint Security entitlement, signed System Extension, user approval, and
+   authenticated read-isolation evidence listed in
+   `TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
+4. For face identity, obtain rights-cleared, hash-disjoint enrollment media
+   and independently labeled held-out queries before making an accuracy claim.
+
+## Source receipts
+
+- [`P0-P5-EXECUTION-PLAN.md`](P0-P5-EXECUTION-PLAN.md)
+- [`p2-local-verification-2026-08-23.md`](../specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md)
+- [`p3-review-only-validation-2026-08-22.md`](../specs/TASK-0258-temporal-canary/p3-review-only-validation-2026-08-22.md)
+- [`p4-admission-guard-validation-2026-08-22.md`](../specs/TASK-0258-temporal-canary/p4-admission-guard-validation-2026-08-22.md)
+- [`p5-readiness-audit-2026-08-22.md`](../specs/TASK-0258-temporal-canary/p5-readiness-audit-2026-08-22.md)
+- [`TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`](TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md)
+- [`FACE-NET-LOCAL-SCREEN-20260823.md`](FACE-NET-LOCAL-SCREEN-20260823.md)

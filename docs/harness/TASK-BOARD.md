@@ -34,6 +34,11 @@ kernel read-isolation evidence, rerun authorization, or P5 readiness. P2 and
 P3–P5 therefore remain open; P1 is sealed. The post-team handoff is
 documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 
+The current single-entry P0–P5 audit is
+[`docs/harness/P0-P5-CURRENT-STATE-20260823.md`](P0-P5-CURRENT-STATE-20260823.md).
+It records the latest local evidence, external blockers, face-identity data
+boundary, and memory guard without promoting diagnostics to platform proof.
+
 ## In Progress
 
 > Target-video face candidate boundary (2026-08-23): the existing
