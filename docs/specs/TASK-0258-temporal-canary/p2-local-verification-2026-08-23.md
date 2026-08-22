@@ -121,3 +121,18 @@ suite was rerun:
 `scripts/verify_harness.py` passed afterward. This confirms repository-wide
 regression health; it does not change the external P2 authorization boundary,
 issue P3 production authorization, execute P4, or make P5 ready.
+
+## Probe path-boundary hardening — 2026-08-23
+
+The signed-artifact probe now checks every lexical path component with
+`lstat()` before canonicalization, rejecting both symlinked leaves and
+symlinked parent directories. Its trusted temporary compilation root is
+canonicalized first so macOS's `/var` → `/private/var` alias does not cause a
+false local failure.
+
+Verification for this increment is `13` capability-probe tests, `322` focused
+TASK-0258 tests, `2239 passed, 5 skipped, 15 warnings` full suite, Ruff,
+format, compilation, Harness, the default capability probe, and the local
+simulation. The default probe still reports
+`signature_kind=adhoc`, entitlement/approval/kernel fields `false`, and
+`status=blocked_external_authorization`.

@@ -148,6 +148,27 @@ def test_inspect_signed_artifact_rejects_symlinked_leaf(tmp_path: Path):
         capability.inspect_signed_artifact(symlink_artifact)
 
 
+def test_inspect_signed_artifact_rejects_symlinked_parent(tmp_path: Path):
+    real_parent = tmp_path / "real-parent"
+    real_parent.mkdir()
+    (real_parent / "audit.systemextension").mkdir()
+    symlink_parent = tmp_path / "linked-parent"
+    symlink_parent.symlink_to(real_parent, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="symlink"):
+        capability.inspect_signed_artifact(symlink_parent / "audit.systemextension")
+
+
+def test_canonical_temporary_root_resolves_macos_temp_alias(monkeypatch, tmp_path: Path):
+    real_root = tmp_path / "real-temp"
+    real_root.mkdir()
+    temp_alias = tmp_path / "temp-alias"
+    temp_alias.symlink_to(real_root, target_is_directory=True)
+    monkeypatch.setattr(capability.tempfile, "gettempdir", lambda: str(temp_alias))
+
+    assert capability._canonical_temporary_root() == real_root
+
+
 def test_main_passes_signed_artifact_to_report_builder(monkeypatch, capsys, tmp_path: Path):
     signed_artifact = tmp_path / "audit.systemextension"
     signed_artifact.mkdir()

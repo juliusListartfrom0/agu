@@ -159,6 +159,15 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > This is current regression evidence only and does not issue P2/P3 authority,
 > execute P4, or change P5 readiness.
 
+> P2 probe path-boundary hardening (2026-08-23): the signed-artifact probe now
+> rejects symlinked leaves and parent directories with pre-resolution
+> `lstat()` checks; its temporary compile root is canonicalized to handle the
+> macOS `/var` alias. The increment passes `13` capability tests, `322`
+> focused TASK-0258 tests, and `2239 passed, 5 skipped, 15 warnings` full
+> suite, plus Ruff/format/compile/Harness. The live probe remains
+> `signature_kind=adhoc`, entitlement/approval/kernel `false`, and
+> `blocked_external_authorization`.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,

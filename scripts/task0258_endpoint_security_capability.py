@@ -46,8 +46,19 @@ def _checked_artifact_path(path: Path) -> Path:
     candidate = Path(path)
     if not candidate.is_absolute():
         candidate = Path.cwd() / candidate
-    if candidate.is_symlink():
-        raise ValueError(f"signed artifact path is a symlink: {candidate}")
+
+    # Check the caller's lexical path before resolving it.  Resolving first
+    # would silently turn a symlinked parent into a different path and defeat
+    # this probe's no-follow boundary.
+    current = Path(candidate.anchor)
+    for component in candidate.parts[1:]:
+        current /= component
+        try:
+            metadata = current.lstat()
+        except FileNotFoundError:
+            raise FileNotFoundError(candidate) from None
+        if stat.S_ISLNK(metadata.st_mode):
+            raise ValueError(f"signed artifact path contains a symlink: {current}")
     try:
         candidate = candidate.resolve(strict=True)
     except FileNotFoundError:
@@ -63,6 +74,12 @@ def _checked_artifact_path(path: Path) -> Path:
             break
         current = current.parent
     return candidate
+
+
+def _canonical_temporary_root() -> Path:
+    """Return the trusted temporary root without macOS symlink aliases."""
+
+    return Path(tempfile.gettempdir()).resolve(strict=True)
 
 
 def inspect_signed_artifact(path: Path) -> tuple[str, bool]:
@@ -131,7 +148,15 @@ def build_capability_report(*, signed_artifact: Path | None = None) -> dict[str,
     if not sdk_available:
         report["status"] = derive_status(sdk_available=False, compile_ok=False, entitlement_present=False)
         return report
-    with tempfile.TemporaryDirectory(prefix="agu-task0258-es-") as temporary_directory:
+    # macOS commonly exposes the temporary directory through `/var`, which is
+    # a symlink to `/private/var`.  Canonicalize the trusted temporary root
+    # before creating the artifact so the no-follow input check can remain
+    # strict for caller-supplied signed-artifact paths.
+    temporary_root = _canonical_temporary_root()
+    with tempfile.TemporaryDirectory(
+        prefix="agu-task0258-es-",
+        dir=str(temporary_root),
+    ) as temporary_directory:
         executable = Path(temporary_directory) / "es_read_isolation_audit"
         compile_result = _run(
             clang_path,
