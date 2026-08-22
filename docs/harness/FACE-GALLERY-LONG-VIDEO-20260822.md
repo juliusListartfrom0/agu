@@ -77,6 +77,18 @@ existing local gallery is not promoted to a production roster by this change.
   remained `estimate_requires_event_confirmation`. This validates the local
   AGU/VLM wiring only; it is not a full-video or accuracy result.
 
+- A complete diagnostic run covered the 805.29-second source in 29 overlapped
+  30-second segments and completed in 584.9 seconds with local Ollama
+  `qwen3-vl:2b`. All 29 VLM audits returned; 27 segment audits passed, one
+  warned on low confidence, and one reported an action mismatch. AGU produced
+  1,019 action windows, 202 review-required windows, and 44 event candidates
+  (43 steal candidates and one rebound candidate), all still confirmation
+  candidates. The run contained 348 segment-player summaries but only 324
+  anonymous global IDs; the face gallery was disabled, so direct named matches
+  were zero and no official player box score was emitted. A sanitized,
+  VLM-raw-response-free report is retained at
+  `analysis_outputs/local_vlm_full_video_report_bed2aa0a.json`.
+
 ## Held-out evaluation contract
 
 `app/analysis/face_gallery_evaluation.py` and
