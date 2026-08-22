@@ -356,6 +356,15 @@ python -m scripts.record_target_face_review \
   --decisions /absolute/path/to/target_face_review_decisions.json \
   --output analysis_outputs/target_face_review/review.json
 
+# 可选：对目标视频匿名簇生成跨簇相似度审查线索；不会自动合并或命名
+python -m scripts.build_target_face_cross_cluster_review \
+  --candidates analysis_outputs/target_face_review/candidates.json \
+  --output analysis_outputs/target_face_review/cross_cluster_review.json \
+  --detector-model /absolute/path/to/face_detection_yunet.onnx \
+  --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
+  --minimum-similarity 0.55 \
+  --top-k-per-cluster 10
+
 # 可选：从大清单生成哈希绑定的审核子集，避免把未查看的聚类声明为已审核
 python -m scripts.select_face_enrollment_candidates \
   --candidates analysis_outputs/faces/candidates.json \

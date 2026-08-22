@@ -159,6 +159,30 @@ clusters, no identity fields, and manifest SHA
 an auditable review hypothesis, not a verified player identity or an input to
 the runtime gallery.
 
+## Anonymous cross-cluster pair review (2026-08-23)
+
+To make the observed same-person fragmentation reproducible, the new offline
+`scripts/build_target_face_cross_cluster_review.py` command re-embeds only the
+hash-checked crops already present in a target-video candidate manifest. It
+emits `agu.target-face-cross-cluster-pairs.v1`, ranks high-similarity pairs
+with deterministic per-cluster top-k truncation, and retains each pair's two
+anonymous review-sheet paths. The validator requires
+`source_role=target_video_review_only`, rejects identity fields, verifies the
+candidate manifest hash, and always emits
+`benchmark_disjoint=false`, `runtime_consumable=false`, and
+`identity_verified=false`. It cannot merge clusters, create a gallery, or
+assign a player name.
+
+Against the dense 322-cluster manifest, the command embedded 206 clusters and
+reported 116 unembedded clusters; with minimum similarity `0.55` and
+`top_k_per_cluster=10`, it emitted 996 review pairs. The highest pair had
+SFace cosine `0.917167` (`face-cluster-0014` ↔ `face-cluster-0028`); visual
+inspection shows consistent appearance across the two anonymous sheets. The
+sealed output SHA is
+`3f70b56cc4e7aa571ae0bbcecb6970455a0659748f0853c8091695f962e97078`.
+These counts are review-candidate evidence only, not a player count,
+identity-accuracy result, or roster input.
+
 ## License and release boundary
 
 The upstream Python repository is available at

@@ -68,6 +68,26 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > not alter gallery, API, accuracy, P2, or P5 state. Focused new tests: `3
 > passed`.
 
+> Anonymous cross-cluster review (2026-08-23):
+> `build_target_face_cross_cluster_review.py` re-embeds only hash-checked
+> target-video crops and emits deterministic, anonymous pair-review hints.
+> Against the dense 322-cluster manifest it embedded 206 clusters, left 116
+> unembedded, and emitted 996 pairs at minimum cosine `0.55` / top-10 per
+> cluster. The highest pair was `face-cluster-0014` ↔ `face-cluster-0028` at
+> `0.917167`; output SHA is
+> `3f70b56cc4e7aa571ae0bbcecb6970455a0659748f0853c8091695f962e97078`.
+> The artifact is `agu.target-face-cross-cluster-pairs.v1`, always
+> `target_video_review_only`, non-disjoint, non-runtime, and
+> identity-unverified; no cluster merge, player name, gallery, accuracy, P2,
+> or P5 state changed.
+
+> Local service hook after README update (2026-08-23): AGU started on loopback
+> port `8765`; `/health` and `/ready` returned 200 with `ok`/`ready`. A
+> VLM-off `max_frames=60` analysis submission returned task
+> `652e40a2fcce4be9ae634c9ac94dedc9`; polling reached
+> `completed`, `progress=100`, and `error=null`. This validates the existing
+> service contract; the new offline review CLI is not part of API runtime.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample
