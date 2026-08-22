@@ -52,6 +52,57 @@ def seal_rights_ledger_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     return sealed
 
 
+def seal_readiness_report_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Seal a passing readiness report for the downstream held-out gate."""
+
+    sealed = {
+        **dict(payload),
+        "schema_version": READINESS_SCHEMA,
+        "ready": True,
+        "evidence_class": "data_readiness_only",
+        "runtime_promotion_allowed": False,
+        "readiness_sha256": "",
+    }
+    sealed["readiness_sha256"] = _canonical_sha256(sealed)
+    return sealed
+
+
+def load_face_identity_data_readiness_report(path: str | Path) -> dict[str, Any]:
+    """Load and validate a hash-sealed passing readiness report."""
+
+    payload = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("face identity readiness report must be a JSON object")
+    if payload.get("schema_version") != READINESS_SCHEMA or payload.get("ready") is not True:
+        raise ValueError("readiness report is not a passing face identity audit")
+    if payload.get("evidence_class") != "data_readiness_only":
+        raise ValueError("readiness report evidence class is invalid")
+    if payload.get("runtime_promotion_allowed") is not False:
+        raise ValueError("readiness report must forbid runtime promotion")
+    claimed = _require_sha256(payload.get("readiness_sha256"), "readiness report hash")
+    expected = _canonical_sha256({**payload, "readiness_sha256": ""})
+    if claimed != expected:
+        raise ValueError("readiness report hash mismatch")
+    _require_sha256(
+        payload.get("enrollment_source_manifest_sha256"),
+        "readiness enrollment source manifest hash",
+    )
+    _require_sha256(
+        payload.get("heldout_source_manifest_sha256"),
+        "readiness held-out source manifest hash",
+    )
+    _require_sha256(payload.get("rights_ledger_sha256"), "readiness rights ledger hash")
+    if payload.get("sample_hash_overlap_count") != 0:
+        raise ValueError("readiness report contains sample hash overlap")
+    checks = payload.get("checks")
+    if not isinstance(checks, Mapping) or not checks or not all(value is True for value in checks.values()):
+        raise ValueError("readiness report checks are not all passing")
+    known_counts = payload.get("known_query_counts_by_person")
+    if not isinstance(known_counts, Mapping):
+        raise ValueError("readiness report per-person query counts are required")
+    return payload
+
+
 def audit_face_identity_data_readiness(
     enrollment_payload: Mapping[str, Any],
     heldout_query_payload: Mapping[str, Any],
@@ -177,33 +228,35 @@ def audit_face_identity_data_readiness(
             + ", ".join(missing_people)
         )
 
-    return {
-        "schema_version": READINESS_SCHEMA,
-        "ready": True,
-        "evidence_class": "data_readiness_only",
-        "runtime_promotion_allowed": False,
-        "enrollment_source_manifest_sha256": enrollment_source_manifest_sha256,
-        "heldout_source_manifest_sha256": query_source_manifest_sha256,
-        "enrollment_person_count": len(enrollment_person_ids),
-        "enrollment_sample_count": len(enrollment_hashes),
-        "heldout_query_sample_count": len(query_hashes),
-        "known_query_count": known_query_count,
-        "unknown_query_count": unknown_query_count,
-        "known_query_counts_by_person": known_counts,
-        "sample_hash_overlap_count": 0,
-        "rights_ledger_sha256": str(rights_payload["ledger_sha256"]),
-        "checks": {
-            "enrollment_identity_manifest": True,
-            "rights_cleared": True,
-            "independent_source_manifests": True,
-            "sample_hash_disjoint": True,
-            "heldout_split": True,
-            "heldout_labels_sealed_before_inference": True,
-            "known_query_count": True,
-            "unknown_query_count": True,
-            "per_person_known_query_coverage": True,
-        },
-    }
+    return seal_readiness_report_payload(
+        {
+            "schema_version": READINESS_SCHEMA,
+            "ready": True,
+            "evidence_class": "data_readiness_only",
+            "runtime_promotion_allowed": False,
+            "enrollment_source_manifest_sha256": enrollment_source_manifest_sha256,
+            "heldout_source_manifest_sha256": query_source_manifest_sha256,
+            "enrollment_person_count": len(enrollment_person_ids),
+            "enrollment_sample_count": len(enrollment_hashes),
+            "heldout_query_sample_count": len(query_hashes),
+            "known_query_count": known_query_count,
+            "unknown_query_count": unknown_query_count,
+            "known_query_counts_by_person": known_counts,
+            "sample_hash_overlap_count": 0,
+            "rights_ledger_sha256": str(rights_payload["ledger_sha256"]),
+            "checks": {
+                "enrollment_identity_manifest": True,
+                "rights_cleared": True,
+                "independent_source_manifests": True,
+                "sample_hash_disjoint": True,
+                "heldout_split": True,
+                "heldout_labels_sealed_before_inference": True,
+                "known_query_count": True,
+                "unknown_query_count": True,
+                "per_person_known_query_coverage": True,
+            },
+        }
+    )
 
 
 def main() -> int:

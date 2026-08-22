@@ -70,6 +70,7 @@ def main() -> int:
             "input_role": "development_only",
             "query_artifact_sha256": artifact.artifact_sha256,
             "query_manifest_sha256": artifact.query_manifest_sha256,
+            "query_source_manifest_sha256": artifact.source_manifest_sha256,
         }
     )
     encoded = json.dumps(result, ensure_ascii=False, indent=2) + "\n"

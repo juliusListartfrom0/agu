@@ -223,6 +223,13 @@ The result is always `evidence_class=data_readiness_only` and
 `runtime_promotion_allowed=false`; a passing result authorizes only the next
 formal gallery/query build and held-out evaluation step.
 
+The held-out evaluator now requires this report via `--readiness-report`. The
+query artifact preserves and validates its held-out source-manifest SHA; the
+evaluator binds that SHA to the readiness report, binds the enrollment source
+SHA to the gallery, rechecks the query-count/per-person coverage thresholds,
+and rejects a missing or tampered report before identity scoring. Development
+calibration remains separate and does not require this report.
+
 ## License and release boundary
 
 The upstream Python repository is available at
@@ -235,8 +242,9 @@ calibration, and a fresh held-out cross-source benchmark.
 
 ## Verification
 
-- Focused face/gallery/hybrid tests: `127 passed`.
-- Full AGU suite: `2215 passed, 5 skipped, 15 warnings`.
+- Focused face/gallery/readiness tests: `39 passed` for the latest binding
+  increment.
+- Full AGU suite: `2237 passed, 5 skipped, 15 warnings`.
 - Harness focused gate: passed.
 - FastAPI hook: `/health` and `/ready` returned 200; lightweight analysis task
   reached `completed`, `progress=100`, `error=null`.
@@ -255,8 +263,10 @@ calibration, and a fresh held-out cross-source benchmark.
   policy; the API path-access boundary was not bypassed.
 - Development split and rebinding utility tests: `3 passed`; Ruff and Python
   compilation passed for both new scripts.
-- Enrollment/held-out data-readiness audit tests: `7 passed`; the CLI test
+- Enrollment/held-out data-readiness audit tests: `8 passed`; the CLI test
   verified that declared sample SHA-256 values are checked against the actual
   temporary files. No real rights-cleared data was created by this audit.
+- Held-out evaluator binding tests verify required readiness reports and source
+  hash matching; the development calibration path remains independent.
 - P2 remains `blocked_external_authorization`; this work supplies no Apple
   entitlement, user approval, or kernel read-isolation attestation.

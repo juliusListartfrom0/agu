@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -20,6 +20,7 @@ from app.analysis.face_gallery_evaluation import (
     seal_face_gallery_query_payload,
 )
 from app.analysis.face_identity import FaceIdentityResult
+from scripts.audit_face_identity_data_readiness import seal_readiness_report_payload
 from scripts.build_face_gallery_queries import main as build_face_gallery_queries_main
 from scripts.calibrate_face_gallery import main as calibrate_face_gallery_main
 from scripts.evaluate_face_gallery import main as evaluate_face_gallery_main
@@ -30,7 +31,7 @@ def _gallery():
         seal_face_gallery_payload(
             {
                 "model_id": "sface-test",
-                "source_manifest_sha256": "manifest",
+                "source_manifest_sha256": "a" * 64,
                 "benchmark_disjoint": True,
                 "entries": [
                     {
@@ -57,6 +58,7 @@ def _query_artifact(*queries, evaluation_split: str = "heldout"):
             "model_id": "sface-test",
             "gallery_sha256": _gallery().gallery_sha256,
             "query_manifest_sha256": "query-manifest",
+            "source_manifest_sha256": "b" * 64,
             "evaluation_split": evaluation_split,
             "benchmark_disjoint": True,
             "queries": list(queries),
@@ -124,7 +126,7 @@ def _query_manifest(
     return seal_face_gallery_query_manifest_payload(
         {
             "gallery_sha256": gallery.gallery_sha256,
-            "source_manifest_sha256": "a" * 64,
+            "source_manifest_sha256": "b" * 64,
             "evaluation_split": evaluation_split,
             "benchmark_disjoint": True,
             "model_id": model_id,
@@ -275,6 +277,12 @@ def test_face_gallery_evaluation_rejects_tampered_or_wrong_gallery_artifact() ->
     )
     with pytest.raises(ValueError, match="gallery hash does not match"):
         parse_face_gallery_query_payload(artifact, wrong_gallery)
+
+    invalid_source = dict(artifact)
+    invalid_source.pop("source_manifest_sha256")
+    invalid_source = seal_face_gallery_query_payload(invalid_source)
+    with pytest.raises(ValueError, match="query source manifest hash is required"):
+        parse_face_gallery_query_payload(invalid_source, gallery)
 
     invalid_split = _query_artifact(
         {
@@ -630,7 +638,7 @@ def test_face_gallery_query_builder_cli_writes_artifact(
     gallery_payload = seal_face_gallery_payload(
         {
             "model_id": "sface-test",
-            "source_manifest_sha256": "manifest",
+            "source_manifest_sha256": "a" * 64,
             "benchmark_disjoint": True,
             "entries": [
                 {
@@ -688,7 +696,7 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
     gallery_payload = seal_face_gallery_payload(
         {
             "model_id": "sface-test",
-            "source_manifest_sha256": "manifest",
+            "source_manifest_sha256": "a" * 64,
             "benchmark_disjoint": True,
             "entries": [
                 {
@@ -731,9 +739,26 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
     )
     gallery_path = tmp_path / "gallery.json"
     query_path = tmp_path / "queries.json"
+    readiness_path = tmp_path / "readiness.json"
     output_path = tmp_path / "evaluation.json"
+    readiness_payload = seal_readiness_report_payload(
+        {
+            "enrollment_source_manifest_sha256": "a" * 64,
+            "heldout_source_manifest_sha256": "b" * 64,
+            "enrollment_person_count": 2,
+            "enrollment_sample_count": 6,
+            "heldout_query_sample_count": 6,
+            "known_query_count": 2,
+            "unknown_query_count": 1,
+            "known_query_counts_by_person": {"player-01": 1, "player-02": 1},
+            "sample_hash_overlap_count": 0,
+            "rights_ledger_sha256": "d" * 64,
+            "checks": {"all_required_checks": True},
+        }
+    )
     gallery_path.write_text(json.dumps(gallery_payload), encoding="utf-8")
     query_path.write_text(json.dumps(query_payload), encoding="utf-8")
+    readiness_path.write_text(json.dumps(readiness_payload), encoding="utf-8")
     monkeypatch.setattr(
         sys,
         "argv",
@@ -743,6 +768,8 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
             str(gallery_path),
             "--queries",
             str(query_path),
+            "--readiness-report",
+            str(readiness_path),
             "--output",
             str(output_path),
             "--minimum-known-queries",
@@ -761,13 +788,137 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
     assert result["metrics"]["false_accept_rate"] == pytest.approx(0.0)
 
 
+def test_face_gallery_evaluation_cli_requires_and_binds_readiness_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    enrollment_source_sha = "a" * 64
+    heldout_source_sha = "b" * 64
+    gallery_payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": enrollment_source_sha,
+            "benchmark_disjoint": True,
+            "entries": [
+                {
+                    "person_id": "player-01",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+                {
+                    "person_id": "player-02",
+                    "embedding": [0.0, 1.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+            ],
+        }
+    )
+    gallery = parse_face_gallery(gallery_payload)
+    query_payload = seal_face_gallery_query_payload(
+        {
+            "model_id": gallery.model_id,
+            "gallery_sha256": gallery.gallery_sha256,
+            "query_manifest_sha256": "c" * 64,
+            "source_manifest_sha256": heldout_source_sha,
+            "evaluation_split": "heldout",
+            "benchmark_disjoint": True,
+            "queries": [
+                {
+                    "query_id": "known-01",
+                    "expected_person_id": "player-01",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+                {
+                    "query_id": "known-02",
+                    "expected_person_id": "player-02",
+                    "embedding": [0.0, 1.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+                {
+                    "query_id": "unknown-01",
+                    "expected_person_id": None,
+                    "embedding": [0.70710678, 0.70710678],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+            ],
+        }
+    )
+    readiness_payload = seal_readiness_report_payload(
+        {
+            "enrollment_source_manifest_sha256": enrollment_source_sha,
+            "heldout_source_manifest_sha256": heldout_source_sha,
+            "enrollment_person_count": 2,
+            "enrollment_sample_count": 6,
+            "heldout_query_sample_count": 6,
+            "known_query_count": 2,
+            "unknown_query_count": 1,
+            "known_query_counts_by_person": {"player-01": 1, "player-02": 1},
+            "sample_hash_overlap_count": 0,
+            "rights_ledger_sha256": "d" * 64,
+            "checks": {
+                "enrollment_identity_manifest": True,
+                "rights_cleared": True,
+                "independent_source_manifests": True,
+                "sample_hash_disjoint": True,
+                "heldout_split": True,
+                "heldout_labels_sealed_before_inference": True,
+                "known_query_count": True,
+                "unknown_query_count": True,
+                "per_person_known_query_coverage": True,
+            },
+        }
+    )
+    gallery_path = tmp_path / "gallery.json"
+    query_path = tmp_path / "queries.json"
+    readiness_path = tmp_path / "readiness.json"
+    output_path = tmp_path / "evaluation.json"
+    gallery_path.write_text(json.dumps(gallery_payload), encoding="utf-8")
+    query_path.write_text(json.dumps(query_payload), encoding="utf-8")
+    readiness_path.write_text(json.dumps(readiness_payload), encoding="utf-8")
+    base_argv = [
+        "evaluate_face_gallery",
+        "--gallery",
+        str(gallery_path),
+        "--queries",
+        str(query_path),
+        "--output",
+        str(output_path),
+        "--minimum-known-queries",
+        "2",
+        "--minimum-unknown-queries",
+        "1",
+        "--minimum-known-queries-per-person",
+        "1",
+    ]
+    monkeypatch.setattr(sys, "argv", base_argv)
+    with pytest.raises(ValueError, match="readiness report"):
+        evaluate_face_gallery_main()
+
+    monkeypatch.setattr(sys, "argv", base_argv + ["--readiness-report", str(readiness_path)])
+    assert evaluate_face_gallery_main() == 0
+    result = json.loads(output_path.read_text(encoding="utf-8"))
+    assert result["readiness_report_sha256"] == readiness_payload["readiness_sha256"]
+
+    mismatched_readiness = seal_readiness_report_payload(
+        {**readiness_payload, "heldout_source_manifest_sha256": "e" * 64}
+    )
+    readiness_path.write_text(json.dumps(mismatched_readiness), encoding="utf-8")
+    with pytest.raises(ValueError, match="readiness held-out source"):
+        evaluate_face_gallery_main()
+
+
 def test_face_gallery_calibration_cli_writes_development_only_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     gallery_payload = seal_face_gallery_payload(
         {
             "model_id": "sface-test",
-            "source_manifest_sha256": "manifest",
+            "source_manifest_sha256": "a" * 64,
             "benchmark_disjoint": True,
             "entries": [
                 {

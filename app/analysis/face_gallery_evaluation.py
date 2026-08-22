@@ -36,6 +36,7 @@ class FaceGalleryQueryArtifact:
     model_id: str
     gallery_sha256: str
     query_manifest_sha256: str
+    source_manifest_sha256: str
     evaluation_split: str
     queries: tuple[FaceGalleryQuery, ...]
     artifact_sha256: str
@@ -282,6 +283,11 @@ def parse_face_gallery_query_payload(
     query_manifest_sha256 = str(payload.get("query_manifest_sha256") or "").strip()
     if not query_manifest_sha256:
         raise ValueError("face gallery query manifest hash is required")
+    source_manifest_sha256 = str(payload.get("source_manifest_sha256") or "").strip().lower()
+    if not _is_sha256(source_manifest_sha256):
+        raise ValueError("face gallery query source manifest hash is required")
+    if _is_sha256(gallery.source_manifest_sha256) and source_manifest_sha256 == gallery.source_manifest_sha256.lower():
+        raise ValueError("face gallery query source manifest must differ from enrollment source")
     evaluation_split = _normalize_evaluation_split(payload.get("evaluation_split"))
 
     gallery_person_ids = {entry.person_id for entry in gallery.entries}
@@ -326,6 +332,7 @@ def parse_face_gallery_query_payload(
         model_id=model_id,
         gallery_sha256=gallery_sha256,
         query_manifest_sha256=query_manifest_sha256,
+        source_manifest_sha256=source_manifest_sha256,
         evaluation_split=evaluation_split,
         queries=tuple(queries),
         artifact_sha256=claimed_sha256,

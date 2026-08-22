@@ -441,6 +441,7 @@ AGU 运行时配置；最终 held-out split 必须使用固定参数重新评估
 python -m scripts.evaluate_face_gallery \
   --gallery analysis_outputs/game/face_gallery.json \
   --queries analysis_outputs/game/heldout_face_queries.json \
+  --readiness-report analysis_outputs/game/face_identity_data_readiness.json \
   --minimum-known-recall 0.80 \
   --maximum-false-accept-rate 0.05 \
   --minimum-known-queries 20 \
@@ -453,6 +454,8 @@ python -m scripts.evaluate_face_gallery \
 `benchmark_disjoint=true`，同时包含已知球员和未知人员样本，并绑定图库 hash、查询清单 hash
 和自身 artifact hash。默认至少需要 20 个已知查询和 20 个未知查询；评估器只有在已知召回率和未知误接受率都达标、且不存在模型不一致时返回退出码 `0`；退出码 `2`
 表示门禁未通过；同时要求图库中的每位球员默认至少有 2 个 known 查询，避免少数球员样本掩盖名单覆盖缺口。当前本地视频/现有图库不是 held-out 基准，不能用来产生准确率结论。
+
+正式 `heldout` 评估还必须提供上面的 readiness report。评估器会验证报告自身的 SHA-256、`data_readiness_only`/禁止 runtime 晋级标记、enrollment 源哈希与图库一致、held-out 源哈希与 query artifact 一致，以及查询数量和逐球员覆盖门禁；缺少报告或任一绑定不一致会在推理评估前失败。`development` 校准不要求该报告。
 
 在正式构建图库或运行 held-out 推理前，可用 readiness audit 检查权利声明、独立源清单、样本 SHA-256 不重叠、盲态标签和每位球员查询覆盖。它要求一个外部维护并哈希封存的
 `agu.face-identity-rights-ledger.v1`：`enrollment` 与 `heldout` 两条记录都必须声明

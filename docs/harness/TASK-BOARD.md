@@ -127,6 +127,22 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > missing rights-cleared enrollment and held-out labels; it does not create
 > those data or change the current face accuracy, P2, or P5 state.
 
+> Held-out evaluation binding (2026-08-23): the query artifact now retains its
+> `source_manifest_sha256`, and `scripts.evaluate_face_gallery` requires a
+> hash-sealed readiness report whenever `evaluation_split=heldout`. It binds
+> enrollment source to the gallery, held-out source to the query artifact, and
+> rechecks known/unknown/per-person counts before scoring. Missing or mismatched
+> reports fail closed; development calibration remains unaffected. This is a
+> provenance gate only and does not create the missing real data or accuracy
+> evidence.
+
+> Local service hook after held-out binding update (2026-08-23): AGU started
+> on loopback `8765`; `/health` and `/ready` returned `{"status":"ok"}` and
+> `{"status":"ready"}`. A VLM-off `max_frames=60` submission returned task
+> `c963245085964a91b385ac9349daff4f`; the status endpoint reached
+> `completed`, `progress=100`, and `error=null`. The hook validates the
+> existing API runtime only; no identity gallery or P2/P5 authority changed.
+
 > Face-data inventory follow-up (2026-08-23): local read-only inventory found
 > HCTV source manifests with `continuous_causal_gate.rights_cleared=true`, but
 > those records explicitly keep `training_media_eligible=false` and describe
