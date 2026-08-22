@@ -257,7 +257,7 @@ Important request fields:
 | `vlm_identity_merge_confidence` | number or null | Minimum VLM same-player confidence required to emit a confirmed merge |
 | `r2plus1d_device` | string or null | Optional R(2+1)D device override: `auto`, `cpu`, `cuda`, `mps`, or `mps_if_available` |
 
-Face identity is configured at service level with `BASKETBALL_FACE_IDENTITY_BACKEND`, `BASKETBALL_FACE_DETECTION_MODEL_PATH`, `BASKETBALL_FACE_RECOGNITION_MODEL_PATH`, and `BASKETBALL_FACE_DETECTION_SCORE_THRESHOLD`. The default `opencv_sface_if_available` backend uses local OpenCV YuNet and SFace ONNX models and falls back to Haar sampling when either model is unavailable.
+Face identity is configured at service level with `BASKETBALL_FACE_IDENTITY_BACKEND`, `BASKETBALL_FACE_DETECTION_MODEL_PATH`, `BASKETBALL_FACE_RECOGNITION_MODEL_PATH`, and `BASKETBALL_FACE_DETECTION_SCORE_THRESHOLD`. The default `opencv_sface_if_available` backend uses local OpenCV YuNet and SFace ONNX models and falls back to Haar sampling when either model is unavailable. `BASKETBALL_FACE_IDENTITY_MAX_SAMPLES` controls the per-track identity sampling budget (default `24`, bounded to `1..64`); increasing it can improve face evidence coverage at additional local compute cost without relaxing SFace quality gates.
 
 The segmented long-video `/analysis/run` route and the offline official
 identity path can load a sealed `agu.face-gallery.v1` asset configured by

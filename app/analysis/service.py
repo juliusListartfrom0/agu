@@ -2472,7 +2472,18 @@ class AnalysisService:
             return []
 
         features: List[PlayerIdentityFeatureResponse] = []
-        sample_stride = max(1, len(video_frames) // 12)
+        try:
+            face_identity_max_samples = int(getattr(self.settings, "face_identity_max_samples", 24) or 24)
+        except (TypeError, ValueError):
+            face_identity_max_samples = 24
+        face_identity_max_samples = max(1, min(64, face_identity_max_samples))
+        sample_count = min(len(video_frames), face_identity_max_samples)
+        sample_indices = np.linspace(
+            0,
+            len(video_frames) - 1,
+            num=sample_count,
+            dtype=np.int64,
+        ).tolist()
         for player in range(player_count):
             means: List[np.ndarray] = []
             crops: List[np.ndarray] = []
@@ -2482,7 +2493,7 @@ class AnalysisService:
             valid_frames = 0
             first_frame = frame_offset
             last_frame = frame_offset + len(video_frames) - 1
-            for frame_index in range(0, len(video_frames), sample_stride):
+            for frame_index in sample_indices:
                 if player >= len(player_boxes[frame_index]):
                     continue
                 box = player_boxes[frame_index][player]
@@ -2613,7 +2624,7 @@ class AnalysisService:
                         if face_identity_result is not None
                         else 0.0
                     ),
-                    track_coverage=valid_frames / max(1, (len(video_frames) + sample_stride - 1) // sample_stride),
+                    track_coverage=valid_frames / max(1, sample_count),
                     method=embedding_result.method,
                     sampled_boxes=sampled_boxes,
                     jersey_number_candidates=jersey_number_candidates,

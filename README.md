@@ -1043,7 +1043,7 @@ Main groups include:
 
 - v3 action model, class mapping, sequence length, stride, and batch size;
 - detector, tracker, ReID, pose, and player-identity models;
-- YuNet/SFace paths, face gallery, and identity thresholds;
+- YuNet/SFace paths, face gallery, identity sampling budget, and identity thresholds;
 - Ollama URL, VLM model, timeout, audit, and cache;
 - optional raw-audio ASR enablement, model, and language;
 - official perception, candidates, ownership models, fusion, and quality gates;

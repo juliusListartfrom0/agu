@@ -10,6 +10,9 @@ Program membership, Endpoint Security, or a system extension.
 ## Decisions
 
 - YuNet/SFace remains the local face detector/embedding baseline.
+- Per-track face identity sampling is configurable through
+  `BASKETBALL_FACE_IDENTITY_MAX_SAMPLES` (default `24`, bounded to `1..64`),
+  using deterministic evenly spaced frames.
 - A registered identity is created only from a direct, high-quality SFace
   gallery match with the configured threshold and runner-up margin.
 - The gallery is loaded fail-closed and cached by path plus file metadata.
@@ -46,8 +49,15 @@ existing local gallery is not promoted to a production roster by this change.
   completed with the expected async result shape.
 - Controlled user-video smoke with the local gallery: the 0–60 second window
   completed with no usable face features; the 240–300 second window completed
-  with one quality-rejected face feature and zero direct matches. This confirms
-  the fail-closed path, not an accuracy result.
+  with the 12-sample baseline at one face feature/zero quality-passing SFace
+  features, while the 24-sample configuration produced three face features and
+  one quality-passing SFace feature. Both produced zero direct gallery matches.
+  This confirms improved evidence coverage and the fail-closed path, not an
+  accuracy result.
+
+- Focused identity suite after the sampling change: 147 passed. Full repository
+  suite: 2,197 passed, 5 skipped, 15 warnings. Harness and local FastAPI
+  health/ready/task smoke passed.
 
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against

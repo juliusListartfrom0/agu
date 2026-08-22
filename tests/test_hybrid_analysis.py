@@ -79,6 +79,7 @@ class HybridAnalysisTest(unittest.TestCase):
         settings.face_recognition_model_path = ""
         settings.face_detection_score_threshold = 0.60
         settings.face_identity_allow_fallback = True
+        settings.face_identity_max_samples = 24
         settings.face_gallery_path = ""
         settings.face_gallery_similarity_threshold = 0.45
         settings.face_gallery_minimum_margin = 0.08
@@ -633,6 +634,17 @@ class HybridAnalysisTest(unittest.TestCase):
         self.assertEqual(len(features[0].appearance_embedding), 128)
         self.assertIn("torso_luma_mean", features[0].appearance_signature)
         self.assertIn("jersey_dark_ratio", features[0].appearance_signature)
+
+    def test_identity_feature_extraction_respects_face_identity_sample_budget(self):
+        service = self.make_service()
+        service.settings.face_identity_max_samples = 6
+        frames = [np.full((32, 32, 3), fill_value=80 + index, dtype=np.uint8) for index in range(24)]
+        boxes = [[(4.0, 4.0, 16.0, 20.0)]] * len(frames)
+
+        features = service._extract_player_identity_features(frames, boxes)
+
+        self.assertEqual(len(features), 1)
+        self.assertEqual(len(features[0].sampled_boxes), 6)
 
     def test_identity_feature_extraction_adds_face_sidecar_when_visible(self):
         service = self.make_service()
