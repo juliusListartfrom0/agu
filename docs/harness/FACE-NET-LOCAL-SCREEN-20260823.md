@@ -38,6 +38,41 @@ shows that the shared quality scale is not calibrated for FaceNet. Lowering the
 shared threshold based on this screen would be overfitting, so no threshold was
 changed.
 
+## Backend-specific development calibration and held-out rerun
+
+The new `scripts/build_face_gallery_development_split.py` utility creates a
+deterministic, sample-hash-disjoint development role. It used the ATL–CHI
+annotated source for enrollment and known queries, and ATL–CHI supplemental plus
+LAL–BOS annotated sources for unknown queries. The split contains 8 gallery
+people, 20 known queries, and 20 unknown queries. Two known IDs and five
+unknown candidates were excluded after the FaceNet preflight could not produce
+stable two-crop evidence; those exclusions are recorded in the generated source
+metadata rather than silently treated as recognition successes.
+
+Development calibration accepted `similarity_threshold=0.70` and
+`minimum_margin=0.24` at the existing `.65` entry/query quality gates:
+
+| Development metric | Result |
+| --- | --- |
+| Known recall | `20/20 = 1.00` |
+| False-accept rate | `0/20 = 0.00` |
+| Gallery-person coverage | `8/8` |
+| Runtime promotion | `false` (`calibration_only`) |
+
+The selected values were then applied unchanged to a separately re-embedded
+48-entry formal held-out artifact. The gallery came from six Wikimedia-verified
+identities and had zero crop-hash overlap with the formal query set. FaceNet
+achieved only `10/28 = 0.3571` known recall and `0/20` false accepts; removing
+the query-quality gate for diagnosis improved this only to `11/28 = 0.3929`.
+The held-out gate is therefore rejected. This is strong evidence of a
+FaceNet/VGGFace2 domain or enrollment gap, not a threshold-tuning opportunity.
+
+An attempted rebind using the older enrollment gallery was rejected because it
+shared 121 query crop hashes; the collision guard worked as designed and that
+gallery was not used for the held-out result. The reusable manifest rebinder is
+`scripts/rebind_face_gallery_query_manifest.py`; it preserves crop hashes and
+revalidates gallery/query disjointness before model inference.
+
 ## License and release boundary
 
 The upstream Python repository is available at
@@ -68,5 +103,7 @@ calibration, and a fresh held-out cross-source benchmark.
   window, with no gallery/name assignment and no accuracy claim.
 - The user-video path was allowed only through the explicit configured-root
   policy; the API path-access boundary was not bypassed.
+- Development split and rebinding utility tests: `3 passed`; Ruff and Python
+  compilation passed for both new scripts.
 - P2 remains `blocked_external_authorization`; this work supplies no Apple
   entitlement, user approval, or kernel read-isolation attestation.
