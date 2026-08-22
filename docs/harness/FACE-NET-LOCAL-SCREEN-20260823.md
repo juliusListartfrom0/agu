@@ -91,6 +91,26 @@ of the six formal CHI–UTA identity IDs. ATL–CHI, LAL–BOS, HOU–ORL, and t
 other local candidate families therefore cannot supply a hidden independent
 gallery for this held-out benchmark.
 
+## Distributed target-video feature coverage (2026-08-23)
+
+Using the supplied 805-second MOV, AGU was run with the explicit
+`BASKETBALL_ALLOWED_VIDEO_ROOTS=/Users/ppt/Movies` policy,
+`facenet_pytorch`, CPU, VLM off, `tracking_fps=6`, `vid_stride=4`, and at most
+180 processed frames per request. Four separated windows completed without
+errors:
+
+| Window | Task | Records | Features | Non-empty FaceNet | Samples | Quality |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 0–180s | `91c31cf8e9fb4acf9ce0767fe1f3ea3f` | 122 | 12 | 9 | 2–9 | 0.531–0.820 |
+| 240–420s | `d12c69ab2134426788707a09af483694` | 139 | 12 | 12 | 2–17 | 0.540–0.806 |
+| 480–600s | `612f73e1da3348e4a0cba715ab01ee85` | 105 | 12 | 8 | 2–6 | 0.549–0.903 |
+| 685–805s | `d0e1cf39c02d40708ccfdaa6abd4fd45` | 159 | 12 | 9 | 3–15 | 0.633–0.852 |
+
+Across these windows, 38/48 (`79.2%`) identity features had a non-empty FaceNet
+embedding. The windows are intentionally sparse and leave gaps; this is
+feature-coverage evidence only. There is no gallery/name assignment, no
+identity ground truth, and no 80% accuracy claim.
+
 ## License and release boundary
 
 The upstream Python repository is available at
