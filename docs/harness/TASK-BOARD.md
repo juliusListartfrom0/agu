@@ -107,6 +107,14 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > `completed`, `progress=100`, and `error=null`. This validates the existing
 > service contract; the new offline review CLI is not part of API runtime.
 
+> P2 same-day local re-probe refresh (2026-08-23): capability probe exited
+> successfully with `compile_ok=true`, `signature_kind=adhoc`, entitlement /
+> approval / kernel attestation all `false`, and
+> `status=blocked_external_authorization`. Review-only simulation reported
+> `evidence_class=review_only_synthetic`,
+> `production_capability=false`, `p5_ready=false`, and clean diagnostic
+> finalization. This refresh changes no P2/P3/P4/P5 authority.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample
