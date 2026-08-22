@@ -312,6 +312,8 @@ Each manifest sample may also carry an integer or finite numeric `bbox` in
 `[x1, y1, x2, y2]` coordinates; the builder clips and applies that box before face embedding while
 retaining the full source-image SHA. This supports small faces in independently reviewed reference
 images without rewriting the source files.
+The gallery loader validates supplied enrollment sample SHA-256 values and rejects duplicate sample
+hashes across people, so stale galleries with cross-identity enrollment reuse fail closed.
 It is an offline preparation command and is not part of the runtime API. The input labels must still
 come from an independently reviewed source; Wikimedia candidate manifests marked
 `identity_verified=false` are not held-out ground truth.

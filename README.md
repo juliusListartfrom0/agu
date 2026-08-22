@@ -385,6 +385,8 @@ YuNet/SFace adapter，在文件内容、图库 hash、模型不一致，或查�
 `identity_verified=false` 的 Wikimedia 候选不能直接作为 held-out 真值。默认按 `heldout`
 处理，校准命令只接受显式 `development` artifact。对于整图中脸部较小的参考图，manifest sample
 可附带 `[x1, y1, x2, y2]` bbox；构建器会在 embedding 前裁剪并保留原图 SHA-256。
+图库加载器还会校验入库样本 SHA-256 格式，并拒绝不同球员之间重复的样本 hash，防止旧图库
+复用同一张脸图却伪装成独立身份证据。
 
 如果需要调整相似度和 margin，只能在独立 development split 上校准：
 

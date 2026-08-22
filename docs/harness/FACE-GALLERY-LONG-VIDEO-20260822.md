@@ -193,6 +193,16 @@ second source: one annotated person had a duplicate path, and several Wikimedia
 samples overlapped the target gallery by SHA-256. The new parser rejected these
 records; no query artifact or accuracy claim was created from them.
 
+The gallery parser now applies the same fail-closed rule to enrollment data: supplied
+sample SHA-256 values must be valid and globally unique across gallery people. The
+audited CHI–UTA `merged_face_gallery_v4` contains 249 listed sample hashes but only
+245 unique hashes, so it is rejected by the loader and must be regenerated before it
+can support any development or held-out accuracy claim.
+Commit `8a203dd` adds regression coverage for malformed and cross-person
+duplicate enrollment hashes; after that change the focused gallery suite has
+28 passing tests and the full repository suite has 2,213 passed, 5 skipped,
+and 15 warnings.
+
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against
 held-out labels. The existing local gallery is not promoted to a production
