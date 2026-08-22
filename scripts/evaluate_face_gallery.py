@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Evaluate a sealed held-out face-gallery query artifact."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.analysis.face_gallery import load_face_gallery  # noqa: E402
+from app.analysis.face_gallery_evaluation import (  # noqa: E402
+    evaluate_face_gallery_queries,
+    load_face_gallery_query_artifact,
+)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gallery", type=Path, required=True)
+    parser.add_argument("--queries", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--similarity-threshold", type=float, default=0.45)
+    parser.add_argument("--minimum-margin", type=float, default=0.08)
+    parser.add_argument("--minimum-entry-quality", type=float, default=0.65)
+    parser.add_argument("--minimum-query-quality", type=float, default=0.65)
+    parser.add_argument("--minimum-known-recall", type=float, default=0.80)
+    parser.add_argument("--maximum-false-accept-rate", type=float, default=0.05)
+    parser.add_argument("--minimum-known-queries", type=int, default=1)
+    parser.add_argument("--minimum-unknown-queries", type=int, default=1)
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    gallery = load_face_gallery(args.gallery)
+    artifact = load_face_gallery_query_artifact(args.queries, gallery)
+    result = evaluate_face_gallery_queries(
+        gallery,
+        artifact.queries,
+        similarity_threshold=args.similarity_threshold,
+        minimum_margin=args.minimum_margin,
+        minimum_entry_quality=args.minimum_entry_quality,
+        minimum_query_quality=args.minimum_query_quality,
+        minimum_known_recall=args.minimum_known_recall,
+        maximum_false_accept_rate=args.maximum_false_accept_rate,
+        minimum_known_queries=args.minimum_known_queries,
+        minimum_unknown_queries=args.minimum_unknown_queries,
+    )
+    result.update(
+        {
+            "query_artifact_sha256": artifact.artifact_sha256,
+            "query_manifest_sha256": artifact.query_manifest_sha256,
+        }
+    )
+    encoded = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(encoded, encoding="utf-8")
+    print(encoded, end="")
+    return 0 if result["accepted"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

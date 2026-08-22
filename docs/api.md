@@ -292,6 +292,13 @@ raw-only scripts and does not change the compatibility API response schema.
 
 SFace output is quality-gated per local track: at least two face samples must form a majority cluster with internal cosine similarity of at least `0.50`. Unstable detections from track-ID switches, back-facing heads, or background people are omitted instead of being averaged into identity evidence. The resulting quality is exposed as `player_identity_features[].face_embedding_quality`.
 
+For an actual accuracy gate, use the offline `scripts.evaluate_face_gallery` command with a sealed
+`agu.face-gallery-query.v1` artifact. The query artifact must be benchmark-disjoint, bind the exact
+gallery hash and SFace model, and contain both labeled known-person queries and labeled unknown-person
+queries. The evaluator reports known recall, known precision, false-accept rate, rejection rate, and
+per-query correct/missed/wrong/false-accept decisions. This artifact is intentionally not consumed by
+the runtime API, so held-out labels cannot become runtime identity evidence.
+
 `result.long_video.segments[]` contains segment-level summary and VLM audit status:
 
 | Field | Type | Meaning |

@@ -1,0 +1,245 @@
+"""Hash-bound held-out evaluation for face-gallery matching."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+
+from app.analysis.face_gallery import FaceGallery, match_face_gallery
+
+SCHEMA_VERSION = "agu.face-gallery-query.v1"
+EVALUATION_SCHEMA_VERSION = "agu.face-gallery-evaluation.v1"
+
+
+@dataclass(frozen=True)
+class FaceGalleryQuery:
+    query_id: str
+    expected_person_id: str | None
+    embedding: tuple[float, ...]
+    model_id: str
+    sample_count: int
+    quality: float
+    team_id: str | None = None
+
+
+@dataclass(frozen=True)
+class FaceGalleryQueryArtifact:
+    model_id: str
+    gallery_sha256: str
+    query_manifest_sha256: str
+    queries: tuple[FaceGalleryQuery, ...]
+    artifact_sha256: str
+
+
+def seal_face_gallery_query_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Seal a benchmark-disjoint query set before labels are opened."""
+
+    sealed = {
+        **dict(payload),
+        "schema_version": SCHEMA_VERSION,
+        "query_artifact_sha256": "",
+    }
+    sealed["query_artifact_sha256"] = _canonical_sha256(sealed)
+    return sealed
+
+
+def parse_face_gallery_query_payload(
+    payload: Mapping[str, Any],
+    gallery: FaceGallery,
+) -> FaceGalleryQueryArtifact:
+    if payload.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError("unsupported face gallery query schema")
+    if payload.get("benchmark_disjoint") is not True:
+        raise ValueError("face gallery queries must be explicitly benchmark-disjoint")
+    claimed_sha256 = str(payload.get("query_artifact_sha256") or "")
+    expected_sha256 = _canonical_sha256({**dict(payload), "query_artifact_sha256": ""})
+    if not claimed_sha256 or claimed_sha256 != expected_sha256:
+        raise ValueError("query artifact hash mismatch")
+
+    model_id = str(payload.get("model_id") or "").strip()
+    if not model_id:
+        raise ValueError("face gallery query model_id is required")
+    gallery_sha256 = str(payload.get("gallery_sha256") or "").strip()
+    if gallery_sha256 != gallery.gallery_sha256:
+        raise ValueError("gallery hash does not match query artifact")
+    if model_id != gallery.model_id:
+        raise ValueError("query model does not match gallery model")
+    query_manifest_sha256 = str(payload.get("query_manifest_sha256") or "").strip()
+    if not query_manifest_sha256:
+        raise ValueError("face gallery query manifest hash is required")
+
+    gallery_person_ids = {entry.person_id for entry in gallery.entries}
+    query_ids: set[str] = set()
+    queries: list[FaceGalleryQuery] = []
+    for raw in payload.get("queries") or []:
+        if not isinstance(raw, Mapping):
+            raise ValueError("face gallery queries must be objects")
+        query_id = str(raw.get("query_id") or "").strip()
+        if not query_id or query_id in query_ids:
+            raise ValueError("face gallery query_id values must be non-empty and unique")
+        query_ids.add(query_id)
+        expected_person_id = raw.get("expected_person_id")
+        if expected_person_id is not None:
+            expected_person_id = str(expected_person_id).strip()
+            if not expected_person_id or expected_person_id not in gallery_person_ids:
+                raise ValueError(f"unknown expected person for query {query_id}")
+        vector = np.asarray(raw.get("embedding") or [], dtype=np.float32)
+        if vector.ndim != 1 or vector.size == 0 or not np.all(np.isfinite(vector)):
+            raise ValueError(f"invalid query embedding for {query_id}")
+        norm = float(np.linalg.norm(vector))
+        if norm < 0.99 or norm > 1.01:
+            raise ValueError(f"query embedding for {query_id} must be L2 normalized")
+        sample_count = int(raw.get("sample_count") or 0)
+        quality = float(raw.get("quality") or 0.0)
+        if sample_count < 1 or not 0.0 <= quality <= 1.0:
+            raise ValueError(f"invalid query evidence for {query_id}")
+        queries.append(
+            FaceGalleryQuery(
+                query_id=query_id,
+                expected_person_id=expected_person_id,
+                embedding=tuple(float(value) for value in vector.tolist()),
+                model_id=str(raw.get("model_id") or model_id).strip(),
+                sample_count=sample_count,
+                quality=quality,
+                team_id=str(raw.get("team_id") or "").strip() or None,
+            )
+        )
+    if not queries:
+        raise ValueError("face gallery query artifact is empty")
+    return FaceGalleryQueryArtifact(
+        model_id=model_id,
+        gallery_sha256=gallery_sha256,
+        query_manifest_sha256=query_manifest_sha256,
+        queries=tuple(queries),
+        artifact_sha256=claimed_sha256,
+    )
+
+
+def evaluate_face_gallery_queries(
+    gallery: FaceGallery,
+    queries: Sequence[FaceGalleryQuery],
+    *,
+    similarity_threshold: float = 0.45,
+    minimum_margin: float = 0.08,
+    minimum_entry_quality: float = 0.65,
+    minimum_query_quality: float = 0.65,
+    minimum_known_recall: float = 0.80,
+    maximum_false_accept_rate: float = 0.05,
+    minimum_known_queries: int = 1,
+    minimum_unknown_queries: int = 1,
+) -> dict[str, Any]:
+    """Evaluate known and unknown held-out face queries with explicit gates."""
+
+    if not 0.0 <= minimum_known_recall <= 1.0:
+        raise ValueError("minimum_known_recall must be in [0,1]")
+    if not 0.0 <= maximum_false_accept_rate <= 1.0:
+        raise ValueError("maximum_false_accept_rate must be in [0,1]")
+    if minimum_known_queries < 1 or minimum_unknown_queries < 1:
+        raise ValueError("minimum query counts must be positive")
+
+    evaluated: list[dict[str, Any]] = []
+    for query in queries:
+        match = None
+        if query.model_id != gallery.model_id:
+            match_status = "rejected_model_mismatch"
+        elif query.sample_count < 2 or query.quality < minimum_query_quality:
+            match_status = "rejected_quality"
+        else:
+            match = match_face_gallery(
+                gallery,
+                query.embedding,
+                model_id=query.model_id,
+                team_id=query.team_id,
+                similarity_threshold=similarity_threshold,
+                minimum_margin=minimum_margin,
+                minimum_entry_quality=minimum_entry_quality,
+            )
+            match_status = "matched" if match is not None else "rejected_threshold"
+
+        predicted_person_id = match.person_id if match is not None else None
+        if query.expected_person_id is None:
+            evaluation_status = "false_accept" if predicted_person_id else "true_reject"
+        elif predicted_person_id == query.expected_person_id:
+            evaluation_status = "correct"
+        elif predicted_person_id:
+            evaluation_status = "wrong_identity"
+        else:
+            evaluation_status = "missed_known"
+        evaluated.append(
+            {
+                "query_id": query.query_id,
+                "expected_person_id": query.expected_person_id,
+                "predicted_person_id": predicted_person_id,
+                "match_status": match_status,
+                "evaluation_status": evaluation_status,
+                "confidence": match.confidence if match is not None else None,
+                "runner_up_confidence": match.runner_up_confidence if match is not None else None,
+            }
+        )
+
+    known_count = sum(query.expected_person_id is not None for query in queries)
+    unknown_count = len(queries) - known_count
+    correct_count = sum(row["evaluation_status"] == "correct" for row in evaluated)
+    wrong_identity_count = sum(row["evaluation_status"] == "wrong_identity" for row in evaluated)
+    missed_known_count = sum(row["evaluation_status"] == "missed_known" for row in evaluated)
+    rejected_known_count = missed_known_count
+    false_accept_count = sum(row["evaluation_status"] == "false_accept" for row in evaluated)
+    true_reject_count = sum(row["evaluation_status"] == "true_reject" for row in evaluated)
+    predicted_count = correct_count + wrong_identity_count + false_accept_count
+    known_recall = correct_count / known_count if known_count else 0.0
+    known_precision = correct_count / predicted_count if predicted_count else 0.0
+    false_accept_rate = false_accept_count / unknown_count if unknown_count else 0.0
+    metrics = {
+        "total_query_count": len(queries),
+        "known_query_count": known_count,
+        "unknown_query_count": unknown_count,
+        "correct_match_count": correct_count,
+        "wrong_identity_count": wrong_identity_count,
+        "missed_known_count": missed_known_count,
+        "rejected_known_count": rejected_known_count,
+        "false_accept_count": false_accept_count,
+        "true_reject_count": true_reject_count,
+        "known_recall": known_recall,
+        "known_precision": known_precision,
+        "false_accept_rate": false_accept_rate,
+        "rejection_rate": sum(row["predicted_person_id"] is None for row in evaluated) / max(1, len(evaluated)),
+        "minimum_known_recall": minimum_known_recall,
+        "maximum_false_accept_rate": maximum_false_accept_rate,
+        "minimum_known_queries": minimum_known_queries,
+        "minimum_unknown_queries": minimum_unknown_queries,
+    }
+    accepted = (
+        known_count >= minimum_known_queries
+        and unknown_count >= minimum_unknown_queries
+        and known_recall >= minimum_known_recall
+        and false_accept_rate <= maximum_false_accept_rate
+        and not any(row["match_status"] == "rejected_model_mismatch" for row in evaluated)
+    )
+    return {
+        "schema_version": EVALUATION_SCHEMA_VERSION,
+        "gallery_sha256": gallery.gallery_sha256,
+        "model_id": gallery.model_id,
+        "accepted": accepted,
+        "metrics": metrics,
+        "queries": evaluated,
+    }
+
+
+def load_face_gallery_query_artifact(path: str | Path, gallery: FaceGallery) -> FaceGalleryQueryArtifact:
+    payload = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    return parse_face_gallery_query_payload(payload, gallery)
+
+
+def _canonical_sha256(payload: Mapping[str, Any]) -> str:
+    encoded = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()

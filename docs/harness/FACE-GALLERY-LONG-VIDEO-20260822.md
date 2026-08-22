@@ -59,6 +59,30 @@ existing local gallery is not promoted to a production roster by this change.
   suite: 2,197 passed, 5 skipped, 15 warnings. Harness and local FastAPI
   health/ready/task smoke passed.
 
+- Held-out evaluator tests, including the CLI fixture: 4 passed. Full
+  repository suite after adding the evaluator: 2,201 passed, 5 skipped,
+  15 warnings. The local service smoke again returned `/health=ok`,
+  `/ready=ready`, and a bounded VLM-off analysis task reached
+  `status=completed`, `progress=100`, `error=null`.
+
+## Held-out evaluation contract
+
+`app/analysis/face_gallery_evaluation.py` and
+`scripts/evaluate_face_gallery.py` provide an offline-only evaluation path for
+the next acceptance phase. A query artifact uses
+`agu.face-gallery-query.v1`, carries `benchmark_disjoint=true`, binds the exact
+gallery hash and model ID, and is sealed with a query-manifest hash plus its
+own canonical SHA-256. It must contain both known-person queries with expected
+IDs and unknown-person queries with `expected_person_id=null`.
+
+The evaluator reports known recall, known precision, false-accept rate,
+rejection rate, and per-query decisions. Its default acceptance gate requires
+known recall >= 0.80 and false-accept rate <= 0.05, with at least one known and
+one unknown query; these thresholds are configurable. Exit code `0` means the
+gate passed and exit code `2` means it did not. Query embeddings and labels are
+never loaded by the runtime API. Until a separately labeled held-out bundle is
+available, this remains a measurement mechanism rather than an accuracy claim.
+
 The real-video accuracy gate remains open: the enrollment gallery must be
 authorization-safe, benchmark-disjoint, roster-complete, and evaluated against
 held-out labels. The existing local gallery is not promoted to a production

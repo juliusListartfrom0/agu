@@ -364,6 +364,22 @@ python -m scripts.check_face_gallery_coverage \
   --output analysis_outputs/game/face_gallery_coverage.json
 ```
 
+拿到与验收比赛隔离的已标注查询集后，使用哈希绑定的离线评估器量化人脸识别门禁：
+
+```bash
+python -m scripts.evaluate_face_gallery \
+  --gallery analysis_outputs/game/face_gallery.json \
+  --queries analysis_outputs/game/heldout_face_queries.json \
+  --minimum-known-recall 0.80 \
+  --maximum-false-accept-rate 0.05 \
+  --output analysis_outputs/game/face_gallery_evaluation.json
+```
+
+查询集必须使用 `agu.face-gallery-query.v1`、声明
+`benchmark_disjoint=true`，同时包含已知球员和未知人员样本，并绑定图库 hash、查询清单 hash
+和自身 artifact hash。评估器只有在已知召回率和未知误接受率都达标、且不存在模型不一致时返回退出码 `0`；退出码 `2`
+表示门禁未通过。当前本地视频/现有图库不是 held-out 基准，不能用来产生准确率结论。
+
 验收比赛本身不得用于补录该比赛缺失的球员人脸；否则会破坏独立验收。球衣号码只能作为人脸名单内的注册属性：运行时仍由 AGU OCR/VLM 从原片读取，并要求同队、分区一致和置信度门禁后才能传播该人脸身份。无法严格匹配时应保留 `unknown`，不能用球衣颜色、轨迹顺序或 Codex 猜测代替身份真值。
 
 ### 9. Codex 辅助标注防泄漏
