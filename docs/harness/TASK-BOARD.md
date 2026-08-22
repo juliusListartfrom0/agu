@@ -152,6 +152,16 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > attestation. No current local artifact therefore satisfies the new formal
 > intake gate; no synthetic rights ledger or held-out labels were created.
 
+> Face-identity source candidate audit (2026-08-23): the official metadata
+> review records MuPNIT/GIF as the closest technical candidate, but its mixed
+> in-game/public-web sources still lack a file-level identity/biometric rights
+> ledger; TrackID3x3, E-BARD JNR, and DeepSport are auxiliary tracking,
+> jersey, or pose sources rather than face identity truth; NBA-Identity lacks
+> declared release terms in the existing audit; and FACET has class/attribute
+> labels rather than named player identities. No candidate was downloaded or
+> promoted. The exact matrix and required external handoff are in
+> `docs/specs/TASK-0274-face-identity-data-source-audit-2026-08-23.md`.
+
 > Face-gallery provenance hardening (2026-08-23): commit `6d96a99` makes the
 > offline query-manifest parser reject any query crop whose SHA-256 is already
 > present in a gallery enrollment entry. This closes query/gallery sample
