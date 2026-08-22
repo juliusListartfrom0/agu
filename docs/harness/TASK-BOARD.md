@@ -143,6 +143,16 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > domain/enrollment gap. No threshold or default backend was changed; this is
 > diagnostic evidence only and does not create face accuracy, P2, or P5 proof.
 
+> TASK-0258 current-state supersession (2026-08-23): the historical TASK-0258
+> table row below retains its original branch/merge metadata, but its older
+> `main@2ef2b45` and `2,192` full-test summary is superseded by the current
+> receipts. The latest checked-out implementation has a sealed P1 receipt,
+> `320 passed` focused TASK-0258 tests, `2237 passed, 5 skipped, 15 warnings`
+> full-suite evidence, and the local P3/P4 matrix of `7 passed, 43 deselected`
+> plus `1 passed`. The platform result remains
+> `blocked_external_authorization`; no exact-SHA production authorization,
+> Module-A run, or P5 readiness exists.
+
 > Face identity data-readiness preflight (2026-08-23): added
 > `scripts/audit_face_identity_data_readiness.py` and focused tests. The
 > fail-closed audit requires a benchmark-disjoint annotated enrollment list,
