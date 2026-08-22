@@ -71,6 +71,27 @@ threshold alone. The default SFace path and FaceNet calibration values remain
 unchanged; new rights-cleared, hash-disjoint enrollment media and independently
 sealed held-out labels are still required.
 
+## Entry-quality sensitivity recheck — 2026-08-23
+
+The same fixed FaceNet similarity/margin values (`0.70`/`0.24`) were replayed
+with query quality disabled for diagnosis while varying only the gallery-entry
+quality gate. The development split stayed stable at every tested value:
+`20/20` known recall, `0/20` false accepts, and `8/8` gallery-person coverage
+for entry quality `0.00`, `0.25`, `0.40`, `0.50`, `0.60`, and `0.65`.
+
+The separately re-embedded formal held-out artifact behaved differently:
+
+| Minimum entry quality | Known recall | False-accept rate | Gate result |
+| ---: | ---: | ---: | --- |
+| `0.00`–`0.50` | `18/28 = 0.6429` | `0/20 = 0.0000` | Rejected (< `0.80`) |
+| `0.60`–`0.65` | `11/28 = 0.3929` | `0/20 = 0.0000` | Rejected (< `0.80`) |
+
+This isolates a real cost from the `.65` entry gate, but relaxing that gate
+still leaves the held-out result below the 80% target. The result is therefore
+diagnostic evidence for collecting better, rights-cleared, hash-disjoint
+enrollment data; it is not grounds for changing the production threshold or
+promoting FaceNet.
+
 ## Backend-specific development calibration and held-out rerun
 
 The new `scripts/build_face_gallery_development_split.py` utility creates a

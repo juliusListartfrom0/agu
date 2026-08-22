@@ -143,6 +143,16 @@ documented in `docs/harness/TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
 > domain/enrollment gap. No threshold or default backend was changed; this is
 > diagnostic evidence only and does not create face accuracy, P2, or P5 proof.
 
+> FaceNet entry-quality sensitivity (2026-08-23): with query quality disabled
+> for diagnosis and similarity/margin fixed at `0.70/0.24`, the development
+> split stayed at `20/20` known recall and `0/20` false accepts for every tested
+> entry gate from `0.00` through `0.65`. The formal held-out artifact reached
+> only `18/28` (`0.6429`) at entry quality `0.00–0.50`, versus `11/28`
+> (`0.3929`) at `0.60–0.65`, with `0/20` false accepts in both cases. The
+> relaxation does not reach the 80% gate; no runtime threshold or backend was
+> changed, and new rights-cleared hash-disjoint enrollment data remains the
+> required next step.
+
 > TASK-0258 current-state supersession (2026-08-23): the historical TASK-0258
 > table row below retains its original branch/merge metadata, but its older
 > `main@2ef2b45` and `2,192` full-test summary is superseded by the current
