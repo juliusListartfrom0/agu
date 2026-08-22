@@ -257,6 +257,45 @@ def test_face_gallery_evaluation_default_gate_rejects_tiny_fixture() -> None:
     assert result["metrics"]["minimum_unknown_queries"] == 20
 
 
+def test_face_gallery_evaluation_default_gate_accepts_complete_synthetic_fixture() -> None:
+    gallery = _gallery()
+    queries = []
+    for index in range(20):
+        person_id = "player-01" if index % 2 == 0 else "player-02"
+        embedding = [1.0, 0.0] if person_id == "player-01" else [0.0, 1.0]
+        queries.append(
+            {
+                "query_id": f"known-{index:02d}",
+                "expected_person_id": person_id,
+                "embedding": embedding,
+                "sample_count": 3,
+                "quality": 0.90,
+            }
+        )
+    queries.extend(
+        {
+            "query_id": f"unknown-{index:02d}",
+            "expected_person_id": None,
+            "embedding": [0.70710678, 0.70710678],
+            "sample_count": 3,
+            "quality": 0.90,
+        }
+        for index in range(20)
+    )
+    artifact = _query_artifact(*queries)
+
+    result = evaluate_face_gallery_queries(
+        gallery,
+        parse_face_gallery_query_payload(artifact, gallery).queries,
+    )
+
+    assert result["accepted"] is True
+    assert result["metrics"]["known_query_count"] == 20
+    assert result["metrics"]["unknown_query_count"] == 20
+    assert result["metrics"]["known_recall"] == pytest.approx(1.0)
+    assert result["metrics"]["false_accept_rate"] == pytest.approx(0.0)
+
+
 def test_face_gallery_query_builder_seals_manifest_and_model_output(tmp_path: Path) -> None:
     gallery = _gallery()
     manifest_payload = _query_manifest(tmp_path, gallery)

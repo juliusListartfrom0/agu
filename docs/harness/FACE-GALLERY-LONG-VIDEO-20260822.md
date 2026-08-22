@@ -59,9 +59,9 @@ existing local gallery is not promoted to a production roster by this change.
   suite: 2,197 passed, 5 skipped, 15 warnings. Harness and local FastAPI
   health/ready/task smoke passed.
 
-- Held-out evaluator tests, including the CLI fixture and tiny-fixture gate: 5
-  passed. Full repository suite after strengthening the evaluator gate: 2,202
-  passed, 5 skipped,
+- Held-out evaluator tests, including the CLI fixture, tiny-fixture gate, and
+  complete default 20/20 synthetic gate: 9 passed. Full repository suite after
+  this positive gate regression: 2,206 passed, 5 skipped,
   15 warnings. The local service smoke again returned `/health=ok`,
   `/ready=ready`, and a bounded VLM-off analysis task reached
   `status=completed`, `progress=100`, `error=null`.
