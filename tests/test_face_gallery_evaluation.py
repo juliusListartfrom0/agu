@@ -12,6 +12,7 @@ import pytest
 from app.analysis.face_gallery import parse_face_gallery, seal_face_gallery_payload
 from app.analysis.face_gallery_evaluation import (
     build_face_gallery_query_payload,
+    calibrate_face_gallery_thresholds,
     evaluate_face_gallery_queries,
     parse_face_gallery_query_manifest_payload,
     parse_face_gallery_query_payload,
@@ -20,6 +21,7 @@ from app.analysis.face_gallery_evaluation import (
 )
 from app.analysis.face_identity import FaceIdentityResult
 from scripts.build_face_gallery_queries import main as build_face_gallery_queries_main
+from scripts.calibrate_face_gallery import main as calibrate_face_gallery_main
 from scripts.evaluate_face_gallery import main as evaluate_face_gallery_main
 
 
@@ -59,6 +61,33 @@ def _query_artifact(*queries):
             "queries": list(queries),
         }
     )
+
+
+def _complete_query_artifact():
+    queries = []
+    for index in range(20):
+        person_id = "player-01" if index % 2 == 0 else "player-02"
+        embedding = [1.0, 0.0] if person_id == "player-01" else [0.0, 1.0]
+        queries.append(
+            {
+                "query_id": f"known-{index:02d}",
+                "expected_person_id": person_id,
+                "embedding": embedding,
+                "sample_count": 3,
+                "quality": 0.90,
+            }
+        )
+    queries.extend(
+        {
+            "query_id": f"unknown-{index:02d}",
+            "expected_person_id": None,
+            "embedding": [0.70710678, 0.70710678],
+            "sample_count": 3,
+            "quality": 0.90,
+        }
+        for index in range(20)
+    )
+    return _query_artifact(*queries)
 
 
 class _FakeFaceAdapter:
@@ -259,30 +288,7 @@ def test_face_gallery_evaluation_default_gate_rejects_tiny_fixture() -> None:
 
 def test_face_gallery_evaluation_default_gate_accepts_complete_synthetic_fixture() -> None:
     gallery = _gallery()
-    queries = []
-    for index in range(20):
-        person_id = "player-01" if index % 2 == 0 else "player-02"
-        embedding = [1.0, 0.0] if person_id == "player-01" else [0.0, 1.0]
-        queries.append(
-            {
-                "query_id": f"known-{index:02d}",
-                "expected_person_id": person_id,
-                "embedding": embedding,
-                "sample_count": 3,
-                "quality": 0.90,
-            }
-        )
-    queries.extend(
-        {
-            "query_id": f"unknown-{index:02d}",
-            "expected_person_id": None,
-            "embedding": [0.70710678, 0.70710678],
-            "sample_count": 3,
-            "quality": 0.90,
-        }
-        for index in range(20)
-    )
-    artifact = _query_artifact(*queries)
+    artifact = _complete_query_artifact()
 
     result = evaluate_face_gallery_queries(
         gallery,
@@ -294,6 +300,61 @@ def test_face_gallery_evaluation_default_gate_accepts_complete_synthetic_fixture
     assert result["metrics"]["unknown_query_count"] == 20
     assert result["metrics"]["known_recall"] == pytest.approx(1.0)
     assert result["metrics"]["false_accept_rate"] == pytest.approx(0.0)
+
+
+def test_face_gallery_threshold_calibration_is_development_only() -> None:
+    gallery = _gallery()
+    artifact = _complete_query_artifact()
+    result = calibrate_face_gallery_thresholds(
+        gallery,
+        parse_face_gallery_query_payload(artifact, gallery).queries,
+        similarity_thresholds=[0.40, 0.80],
+        minimum_margins=[0.00, 0.10],
+    )
+
+    assert result["schema_version"] == "agu.face-gallery-calibration.v1"
+    assert result["calibration_only"] is True
+    assert result["runtime_promotion_allowed"] is False
+    assert result["candidate_count"] == 4
+    assert result["accepted_candidate_count"] == 3
+    assert result["selected"]["accepted"] is True
+    assert result["selected"]["similarity_threshold"] == pytest.approx(0.80)
+    assert result["selected"]["minimum_margin"] == pytest.approx(0.10)
+
+
+def test_face_gallery_threshold_calibration_reports_no_passing_candidate() -> None:
+    gallery = _gallery()
+    known = [
+        {
+            "query_id": f"known-{index:02d}",
+            "expected_person_id": "player-01",
+            "embedding": [1.0, 0.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        }
+        for index in range(20)
+    ]
+    unknown = [
+        {
+            "query_id": f"unknown-{index:02d}",
+            "expected_person_id": None,
+            "embedding": [1.0, 0.0],
+            "sample_count": 3,
+            "quality": 0.90,
+        }
+        for index in range(20)
+    ]
+    artifact = _query_artifact(*(known + unknown))
+    result = calibrate_face_gallery_thresholds(
+        gallery,
+        parse_face_gallery_query_payload(artifact, gallery).queries,
+        similarity_thresholds=[0.40, 0.80],
+        minimum_margins=[0.00, 0.10],
+    )
+
+    assert result["accepted_candidate_count"] == 0
+    assert result["selected"]["accepted"] is False
+    assert result["selected"]["metrics"]["false_accept_rate"] == pytest.approx(1.0)
 
 
 def test_face_gallery_query_builder_seals_manifest_and_model_output(tmp_path: Path) -> None:
@@ -478,3 +539,58 @@ def test_face_gallery_evaluation_cli_writes_gated_result(
     assert result["accepted"] is True
     assert result["metrics"]["known_recall"] == pytest.approx(1.0)
     assert result["metrics"]["false_accept_rate"] == pytest.approx(0.0)
+
+
+def test_face_gallery_calibration_cli_writes_development_only_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gallery_payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": "manifest",
+            "benchmark_disjoint": True,
+            "entries": [
+                {
+                    "person_id": "player-01",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+                {
+                    "person_id": "player-02",
+                    "embedding": [0.0, 1.0],
+                    "sample_count": 3,
+                    "quality": 0.90,
+                },
+            ],
+        }
+    )
+    gallery_path = tmp_path / "gallery.json"
+    query_path = tmp_path / "development_queries.json"
+    output_path = tmp_path / "calibration.json"
+    gallery_path.write_text(json.dumps(gallery_payload), encoding="utf-8")
+    query_path.write_text(json.dumps(_complete_query_artifact()), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "calibrate_face_gallery",
+            "--gallery",
+            str(gallery_path),
+            "--queries",
+            str(query_path),
+            "--similarity-threshold-grid",
+            "0.40,0.80",
+            "--minimum-margin-grid",
+            "0.00,0.10",
+            "--output",
+            str(output_path),
+        ],
+    )
+
+    assert calibrate_face_gallery_main() == 0
+    result = json.loads(output_path.read_text(encoding="utf-8"))
+    assert result["input_role"] == "development_only"
+    assert result["calibration_only"] is True
+    assert result["runtime_promotion_allowed"] is False
+    assert result["selected"]["accepted"] is True

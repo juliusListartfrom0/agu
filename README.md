@@ -382,6 +382,18 @@ manifest 中每个 query 至少提供两个 crop、每个 crop 的 SHA-256、已
 或 `null`（未知人员）；构建器会复用本地 YuNet/SFace adapter，并在文件内容、图库 hash
 或模型不一致时拒绝生成 artifact。
 
+如果需要调整相似度和 margin，只能在独立 development split 上校准：
+
+```bash
+python -m scripts.calibrate_face_gallery \
+  --gallery analysis_outputs/game/face_gallery.json \
+  --queries analysis_outputs/game/development_face_queries.json \
+  --output analysis_outputs/game/face_gallery_calibration.json
+```
+
+校准结果带有 `calibration_only=true` 和 `runtime_promotion_allowed=false`，不会自动修改
+AGU 运行时配置；最终 held-out split 必须使用固定参数重新评估。
+
 ```bash
 python -m scripts.evaluate_face_gallery \
   --gallery analysis_outputs/game/face_gallery.json \

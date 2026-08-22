@@ -59,9 +59,10 @@ existing local gallery is not promoted to a production roster by this change.
   suite: 2,197 passed, 5 skipped, 15 warnings. Harness and local FastAPI
   health/ready/task smoke passed.
 
-- Held-out evaluator tests, including the CLI fixture, tiny-fixture gate, and
-  complete default 20/20 synthetic gate: 9 passed. Full repository suite after
-  this positive gate regression: 2,206 passed, 5 skipped,
+- Held-out evaluator tests, including the CLI fixture, tiny-fixture gate, the
+  complete default 20/20 synthetic gate, and development-only calibration: 12
+  passed. Full repository suite after adding calibration: 2,209 passed, 5
+  skipped,
   15 warnings. The local service smoke again returned `/health=ok`,
   `/ready=ready`, and a bounded VLM-off analysis task reached
   `status=completed`, `progress=100`, `error=null`.
@@ -82,6 +83,11 @@ content-hash checked, the manifest binds the exact gallery and an independent
 source manifest, and YuNet/SFace model mismatch fails closed. This provides a
 repeatable preparation path once independently labeled held-out crops exist;
 it does not create labels or make the current user video a benchmark.
+
+`scripts/calibrate_face_gallery.py` searches similarity/margin grids only on a
+development artifact. Its result is marked `calibration_only=true` and
+`runtime_promotion_allowed=false`; the selected values must be frozen before
+the separate held-out artifact is evaluated.
 
 The evaluator reports known recall, known precision, false-accept rate,
 rejection rate, and per-query decisions. Its default acceptance gate requires

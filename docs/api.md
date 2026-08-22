@@ -306,6 +306,12 @@ Use `scripts.build_face_gallery_queries` to construct that artifact from a seale
 configured local YuNet/SFace adapter, and binds the output to both the source manifest and the exact
 gallery hash. It is an offline preparation command and is not part of the runtime API.
 
+`scripts.calibrate_face_gallery` may search similarity and margin grids on a labeled development
+artifact. Its output is explicitly `calibration_only=true` and
+`runtime_promotion_allowed=false`; it must not be run on the final held-out artifact or applied to
+runtime defaults automatically. The final held-out evaluation must freeze the selected development
+parameters before labels are opened.
+
 `result.long_video.segments[]` contains segment-level summary and VLM audit status:
 
 | Field | Type | Meaning |

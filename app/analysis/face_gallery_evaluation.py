@@ -15,6 +15,7 @@ from app.analysis.face_gallery import FaceGallery, match_face_gallery
 SCHEMA_VERSION = "agu.face-gallery-query.v1"
 QUERY_MANIFEST_SCHEMA_VERSION = "agu.face-gallery-query-manifest.v1"
 EVALUATION_SCHEMA_VERSION = "agu.face-gallery-evaluation.v1"
+CALIBRATION_SCHEMA_VERSION = "agu.face-gallery-calibration.v1"
 
 
 @dataclass(frozen=True)
@@ -386,6 +387,10 @@ def evaluate_face_gallery_queries(
         "maximum_false_accept_rate": maximum_false_accept_rate,
         "minimum_known_queries": minimum_known_queries,
         "minimum_unknown_queries": minimum_unknown_queries,
+        "similarity_threshold": similarity_threshold,
+        "minimum_margin": minimum_margin,
+        "minimum_entry_quality": minimum_entry_quality,
+        "minimum_query_quality": minimum_query_quality,
     }
     accepted = (
         known_count >= minimum_known_queries
@@ -401,6 +406,85 @@ def evaluate_face_gallery_queries(
         "accepted": accepted,
         "metrics": metrics,
         "queries": evaluated,
+    }
+
+
+def calibrate_face_gallery_thresholds(
+    gallery: FaceGallery,
+    queries: Sequence[FaceGalleryQuery],
+    *,
+    similarity_thresholds: Sequence[float],
+    minimum_margins: Sequence[float],
+    minimum_entry_quality: float = 0.65,
+    minimum_query_quality: float = 0.65,
+    minimum_known_recall: float = 0.80,
+    maximum_false_accept_rate: float = 0.05,
+    minimum_known_queries: int = 20,
+    minimum_unknown_queries: int = 20,
+) -> dict[str, Any]:
+    """Select face thresholds on a development split without runtime promotion."""
+
+    if not queries:
+        raise ValueError("face gallery calibration queries are empty")
+    threshold_grid = _normalized_threshold_grid(similarity_thresholds, "similarity_thresholds")
+    margin_grid = _normalized_threshold_grid(minimum_margins, "minimum_margins")
+    candidates: list[dict[str, Any]] = []
+    for similarity_threshold in threshold_grid:
+        for minimum_margin in margin_grid:
+            result = evaluate_face_gallery_queries(
+                gallery,
+                queries,
+                similarity_threshold=similarity_threshold,
+                minimum_margin=minimum_margin,
+                minimum_entry_quality=minimum_entry_quality,
+                minimum_query_quality=minimum_query_quality,
+                minimum_known_recall=minimum_known_recall,
+                maximum_false_accept_rate=maximum_false_accept_rate,
+                minimum_known_queries=minimum_known_queries,
+                minimum_unknown_queries=minimum_unknown_queries,
+            )
+            candidates.append(
+                {
+                    "similarity_threshold": similarity_threshold,
+                    "minimum_margin": minimum_margin,
+                    "accepted": bool(result["accepted"]),
+                    "metrics": result["metrics"],
+                }
+            )
+    accepted_candidates = [candidate for candidate in candidates if candidate["accepted"]]
+    pool = accepted_candidates or candidates
+    if accepted_candidates:
+        selected = min(
+            pool,
+            key=lambda candidate: (
+                candidate["metrics"]["false_accept_rate"],
+                -candidate["metrics"]["known_recall"],
+                -candidate["metrics"]["known_precision"],
+                -candidate["similarity_threshold"],
+                -candidate["minimum_margin"],
+            ),
+        )
+    else:
+        selected = min(
+            pool,
+            key=lambda candidate: (
+                -candidate["metrics"]["known_recall"],
+                candidate["metrics"]["false_accept_rate"],
+                -candidate["metrics"]["known_precision"],
+                -candidate["similarity_threshold"],
+                -candidate["minimum_margin"],
+            ),
+        )
+    return {
+        "schema_version": CALIBRATION_SCHEMA_VERSION,
+        "calibration_only": True,
+        "runtime_promotion_allowed": False,
+        "gallery_sha256": gallery.gallery_sha256,
+        "model_id": gallery.model_id,
+        "candidate_count": len(candidates),
+        "accepted_candidate_count": len(accepted_candidates),
+        "selected": selected,
+        "candidates": candidates,
     }
 
 
@@ -427,3 +511,12 @@ def _is_sha256(value: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _normalized_threshold_grid(values: Sequence[float], name: str) -> tuple[float, ...]:
+    if not values:
+        raise ValueError(f"{name} must not be empty")
+    normalized = sorted({float(value) for value in values})
+    if any(not np.isfinite(value) or not 0.0 <= value <= 1.0 for value in normalized):
+        raise ValueError(f"{name} values must be finite and in [0,1]")
+    return tuple(normalized)
