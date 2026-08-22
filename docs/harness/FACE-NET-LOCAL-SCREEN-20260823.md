@@ -85,6 +85,12 @@ held-out run; reusing the overlapping crop pool would invalidate the gate. Its
 regression tests cover duplicate-content rejection and per-person overlap
 counts, so future enrollment drops can be checked before model inference.
 
+A repository-wide scan of all annotated face manifests under
+`analysis_outputs/public_research` found no additional manifest containing any
+of the six formal CHI–UTA identity IDs. ATL–CHI, LAL–BOS, HOU–ORL, and the
+other local candidate families therefore cannot supply a hidden independent
+gallery for this held-out benchmark.
+
 ## License and release boundary
 
 The upstream Python repository is available at
