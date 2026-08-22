@@ -55,5 +55,11 @@ calibration, and a fresh held-out cross-source benchmark.
 - Harness focused gate: passed.
 - FastAPI hook: `/health` and `/ready` returned 200; lightweight analysis task
   reached `completed`, `progress=100`, `error=null`.
+- Optional-backend service smoke: AGU started with
+  `face_identity=facenet_pytorch`; the repository example task completed with
+  `76` records and `error=null`. The clip yielded no usable face feature, so
+  this proves backend loading/configuration only, not recognition accuracy.
+- The separately supplied user-media path was rejected by the existing API
+  path-access policy; that boundary was not bypassed during verification.
 - P2 remains `blocked_external_authorization`; this work supplies no Apple
   entitlement, user approval, or kernel read-isolation attestation.
