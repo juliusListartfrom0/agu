@@ -161,7 +161,7 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > tests, CLI `5` tests, and the full suite `2265` passed with `5 skipped` and
 > `15 warnings`; FastAPI task `07747b2cfd1b4ee7be72553ec0477e27` completed.
 > This is local candidate evidence only and does not change P2/P3/P4/P5
-> authority.
+> authority. Repository commit: `8970584`.
 
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports

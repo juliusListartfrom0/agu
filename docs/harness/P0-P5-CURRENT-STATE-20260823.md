@@ -168,3 +168,4 @@ change the P2 external-authorization or P5 readiness gates.
 - [`TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`](TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md)
 - [`FACE-NET-LOCAL-SCREEN-20260823.md`](FACE-NET-LOCAL-SCREEN-20260823.md)
 - Repository-local CLI summary receipt: commit `24e5895`.
+- Repository-local event-candidate audit receipt: commit `8970584`.
