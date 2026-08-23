@@ -158,6 +158,10 @@ python -m app.cli report \
 `estimated_fields` 与 `candidate_fields`。这些字段用于审计 action-proxy 的边界；
 它们不会把投篮动作自动升级为命中、得分或正式 box score。
 
+`status` 默认输出紧凑摘要，其中 `players[]` 会列出每位球员的身份候选、动作计数、
+审查计数和统计审计字段；`merged_players[]` 单独表示已确认合并视图。CLI 不输出原始
+`records[]` 或 VLM 原始响应，便于直接查看结果并保持输出可控。
+
 请求中的未知字段或不支持的 VLM 枚举值会在创建任务前返回 `422`。VLM 使用
 `vlm_mode`（`off`、`low-confidence` 或 `always`）控制；不要使用未纳入契约的
 `vlm_enabled` 字段。

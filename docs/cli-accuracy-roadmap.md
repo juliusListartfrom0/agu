@@ -39,6 +39,9 @@ Implemented:
 - CLI options now expose segmented analysis, VLM audit, tracker/ReID, segment
   slicing, confidence thresholds, and stride controls.
 - `--summary` avoids dumping huge result payloads while polling.
+- The default `status` summary exposes compact `players[]` and `merged_players[]`
+  identity/statistics views, including candidate and estimated field markers,
+  without dumping raw records or VLM responses.
 - `--save-result` writes completed analysis JSON only when the task completes.
 - `python -m app.cli report` wraps the durable player Markdown report builder.
 

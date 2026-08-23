@@ -85,10 +85,53 @@ def _print_json(payload: dict[str, Any]) -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
+def _compact_player_summaries(players: list[Any]) -> list[dict[str, Any]]:
+    """Keep status output useful for review without dumping raw analysis records."""
+    compact_players: list[dict[str, Any]] = []
+    for player in players:
+        if not isinstance(player, dict):
+            continue
+        statistics = player.get("statistics")
+        if not isinstance(statistics, dict):
+            statistics = {}
+        compact_players.append(
+            {
+                "player_id": player.get("player_id"),
+                "global_player_id": player.get("global_player_id"),
+                "identity_confidence": player.get("identity_confidence"),
+                "identity_method": player.get("identity_method"),
+                "identity_evidence": player.get("identity_evidence") or [],
+                "segments_seen": player.get("segments_seen"),
+                "clip_count": player.get("clip_count"),
+                "action_counts": player.get("action_counts") or {},
+                "needs_review_count": player.get("needs_review_count"),
+                "average_confidence": player.get("average_confidence"),
+                "statistics": {
+                    "points": statistics.get("points", 0),
+                    "shot_attempts": statistics.get("shot_attempts", 0),
+                    "point_candidate_count": statistics.get("point_candidate_count", 0),
+                    "assists": statistics.get("assists", 0),
+                    "rebounds": statistics.get("rebounds", 0),
+                    "blocks": statistics.get("blocks", 0),
+                    "steals": statistics.get("steals", 0),
+                    "confidence": statistics.get("confidence", 0.0),
+                    "method": statistics.get("method"),
+                    "status": statistics.get("status"),
+                    "estimated_fields": statistics.get("estimated_fields") or [],
+                    "candidate_fields": statistics.get("candidate_fields") or [],
+                    "notes": statistics.get("notes") or [],
+                },
+            }
+        )
+    return compact_players
+
+
 def _print_status_summary(payload: dict[str, Any]) -> None:
     result = payload.get("result") or {}
     summary = result.get("summary") or {}
     long_video = result.get("long_video") or {}
+    players = long_video.get("players") or []
+    merged_players = long_video.get("merged_players") or []
     compact = {
         "task_id": payload.get("task_id"),
         "status": payload.get("status"),
@@ -98,7 +141,9 @@ def _print_status_summary(payload: dict[str, Any]) -> None:
         "clip_count": summary.get("clip_count"),
         "source_counts": summary.get("source_counts"),
         "segment_count": len(long_video.get("segments") or []),
-        "player_count": len(long_video.get("players") or []),
+        "player_count": len(players),
+        "players": _compact_player_summaries(players),
+        "merged_players": _compact_player_summaries(merged_players),
         "audit_summary": long_video.get("audit_summary"),
         "scoreboard_summary": long_video.get("scoreboard_summary"),
     }

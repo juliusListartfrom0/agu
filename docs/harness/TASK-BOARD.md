@@ -142,6 +142,15 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > inference or promote action proxies to official statistics. Focused report
 > plus CLI tests passed `10`; P2/P3/P4/P5 authority is unchanged.
 
+> Compact CLI player summary (2026-08-23): the default `app.cli status` output
+> now exposes bounded `players[]` and `merged_players[]` views with identity
+> candidates, action counts, review counts, box-score estimates, and explicit
+> `status`/`estimated_fields`/`candidate_fields` markers. Raw `records[]` and
+> VLM responses remain excluded. Full suite passed `2264` with `5 skipped`
+> and `15 warnings`; the local FastAPI health/ready, 422 contract, and VLM-off
+> task hook completed successfully. This improves local inspection only and
+> does not change P2/P3/P4/P5 authority.
+
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports
 > `--target-video-review-only`. It emits a hash-sealed anonymous manifest with

@@ -2062,5 +2062,6 @@
 - [x] 离线球员报告保留 `shot_attempts`、`point_candidate_count`、统计 `status`、
   `estimated_fields` 和 `candidate_fields` 到 Markdown/index/roster JSON；旧分析 JSON 缺少两个候选计数时
   回退到 `shoot` action count。报告测试与 CLI 相邻测试 `10 passed`，未改变推理、准确率或 P2/P3/P4/P5 状态。
+- [x] CLI `status` 默认摘要新增紧凑 `players[]`/`merged_players[]` 球员身份与统计审计视图，保留候选/估计边界且不输出原始 records/VLM 响应；全量测试 `2264 passed, 5 skipped, 15 warnings`，本地 FastAPI hook 与 Harness 通过。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。

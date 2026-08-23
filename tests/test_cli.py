@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from app import cli
@@ -78,6 +79,65 @@ def test_status_defaults_to_compact_summary(monkeypatch, capsys) -> None:
     output = capsys.readouterr().out
     assert "clip_count" in output
     assert "records" not in output
+
+
+def test_status_compact_summary_includes_player_identity_and_statistics(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        cli,
+        "_request_json",
+        lambda method, url, payload=None: {
+            "task_id": "task-2",
+            "status": "completed",
+            "progress": 100,
+            "result": {
+                "summary": {"clip_count": 3},
+                "long_video": {
+                    "segments": [{"segment_id": "segment-1"}],
+                    "players": [
+                        {
+                            "player_id": "player_001",
+                            "global_player_id": "player_001",
+                            "identity_method": "gallery_match",
+                            "identity_confidence": 0.91,
+                            "segments_seen": 2,
+                            "clip_count": 3,
+                            "action_counts": {"shoot": 2},
+                            "statistics": {
+                                "points": 3,
+                                "shot_attempts": 2,
+                                "point_candidate_count": 1,
+                                "assists": 1,
+                                "rebounds": 0,
+                                "blocks": 0,
+                                "steals": 0,
+                                "confidence": 0.74,
+                                "method": "fused",
+                                "status": "candidate",
+                                "estimated_fields": ["points"],
+                                "candidate_fields": ["shot_attempts"],
+                            },
+                        }
+                    ],
+                    "raw_response": {"secret": "omit"},
+                },
+            },
+        },
+    )
+
+    code = cli.main(["status", "task-2"])
+
+    assert code == 0
+    output = capsys.readouterr().out
+    payload = json.loads(output)
+    player = payload["players"][0]
+    assert player["global_player_id"] == "player_001"
+    assert player["identity_method"] == "gallery_match"
+    assert player["statistics"]["shot_attempts"] == 2
+    assert player["statistics"]["point_candidate_count"] == 1
+    assert player["statistics"]["status"] == "candidate"
+    assert player["statistics"]["candidate_fields"] == ["shot_attempts"]
+    assert "records" not in output
+    assert "raw_response" not in output
 
 
 def test_evaluate_cli_writes_outputs(tmp_path: Path, capsys) -> None:
