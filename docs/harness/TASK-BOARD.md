@@ -106,7 +106,7 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > `production_capability=false`/`p5_ready=false`. The focused TASK-0258 suite
 > passed `338` tests, the P3 review-only graph passed `7` with `43` deselected,
 > and the P4 admission guard passed `1`. The latest canonical full suite is
-> `2263 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
+> `2269 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
 > handoff preflight is covered by eleven tests, including host-app nesting, and remains explicitly
 > non-authorizing. No P2/P3/P4/P5 authority changed.
 

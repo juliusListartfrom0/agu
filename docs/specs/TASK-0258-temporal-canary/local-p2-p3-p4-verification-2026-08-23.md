@@ -111,7 +111,7 @@ The local acceptance aggregator was rerun after adding an explicit
 `real_validation_preflight` section. The run passed its local checks with
 `338` focused TASK-0258 tests, `7 passed/43 deselected` for P3 review-only
 replay, and `1 passed` for the P4 guard; the canonical suite reached
-`2263 passed, 5 skipped, 15 warnings`. The preflight remains permanently
+`2269 passed, 5 skipped, 15 warnings`. The preflight remains permanently
 non-authorizing:
 
 ```text
@@ -131,3 +131,16 @@ P4 ready=false:
 This is the furthest safe local progression toward real P3/P4 validation.
 The production entry remains fail-closed and no registry, candidate bundle,
 verified result, terminal result, or production receipt was created.
+
+## Direct gate rerun — continuation
+
+After the report-audit commit `a93c5a9`, the three gate selections were run
+independently again: P2 controls `77 passed`, P3 review-only replay `7 passed,
+43 deselected`, and P4 guarded pipeline `1 passed`. The capability probe still
+reported `compile_ok=true`, `signature_kind=adhoc`, no Endpoint Security
+entitlement, no user approval, and no kernel read-isolation attestation;
+`systemextensionsctl list` still reported `0 extension(s)`. The synthetic
+diagnostic nested result remained `evidence_class=diagnostic_only`,
+`finalization_verified=true`, `event_count=2`, and
+`production_capability=false`. These reruns strengthen the local receipt only;
+they do not alter the P2/P3/P4 gate decisions.
