@@ -262,3 +262,22 @@ diagnosis and `17/28` under the current `.65` quality gate, with `0/20` false
 accepts in both cases. This is diagnostic reference-crop evidence, not a
 production or real-video accuracy result. The default YuNet/SFace backend,
 quality thresholds, and P2/P5 status are unchanged.
+
+## Adjacent gallery-anchor continuity hardening — 2026-08-23
+
+The long-video identity stitcher now supports a narrowly bounded continuation
+of a registered gallery identity into the next adjacent segment. Propagation
+requires fresh same-model face evidence with at least two samples, the enrolled
+quality floor, SFace cosine similarity `>=0.72`, jersey-tone agreement, and no
+direct gallery claim for the same person in the current segment. A body-only
+track remains anonymous, and a propagated claim cannot take a current-segment
+direct claim. The response labels this evidence as
+`face_gallery_anchor_propagation_v1`, distinct from a direct gallery match.
+
+Regression coverage includes successful adjacent propagation, body-only
+rejection, and direct-claim collision rejection. The focused hybrid-analysis
+suite is `106 passed` and the full AGU suite is `2262 passed, 5 skipped, 15
+warnings`; the local FastAPI VLM-off smoke completed successfully. This is a
+continuity hardening result only: no target-video accuracy gain was measured,
+no gallery was promoted, and the independent rights-ledger/held-out gate
+remains open.

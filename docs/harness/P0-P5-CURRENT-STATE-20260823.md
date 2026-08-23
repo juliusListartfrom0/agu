@@ -7,7 +7,7 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2260 passed, 5 skipped, 15 warnings`.
+- Current canonical full suite: `2262 passed, 5 skipped, 15 warnings`.
 - TASK-0258 focused selection: `337 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.
@@ -15,8 +15,8 @@ boundary between local diagnostics and externally authenticated proof.
 - Unified local acceptance report: `local_acceptance_passed=true`,
   `evidence_class=local_acceptance_only`, command-set SHA
   `7110fc188083d3c173b36ada18c180f427ccfcd25b83ad61a09a5f244981ee21`.
-- FastAPI hook: `/health=200`, `/ready=200`; task
-  `75875d744cbd43ea9a28722eaafc7120` completed with `progress=100` and
+- FastAPI hook: `/health=200`, `/ready=200`; latest task
+  `5d7195be970d430fa3b73883d0a98662` completed with `progress=100` and
   `error=null`.
 - Capability probe remains `blocked_external_authorization`; no platform or
   production authority changed.
@@ -77,9 +77,17 @@ development-only. The formal held-out path fails closed without the required
 rights-ledger readiness report, so no formal 80% or production identity claim
 is made.
 
+The local long-video identity stitcher now permits a registered gallery anchor
+to continue into only an adjacent segment when the next segment supplies at
+least two same-model face samples, meets the enrolled-quality floor, reaches
+face similarity `0.72`, and does not conflict with jersey-tone or a direct
+same-segment gallery claim. Body-only continuity remains anonymous. This is a
+local continuity hardening change; it has not been measured as an accuracy gain
+on the supplied MOV and does not promote the gallery or change P5 readiness.
+
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `1.70
+The current read-only memory check reports aggregate Codex RSS of about `1.86
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
@@ -95,7 +103,7 @@ field and a two-frame `examples/adam.mp4` request. An invalid
 /health -> 200 {"status":"ok"}
 /ready  -> 200 {"status":"ready"}
 invalid_vlm_mode -> 422
-task_id=75875d744cbd43ea9a28722eaafc7120
+task_id=5d7195be970d430fa3b73883d0a98662
 final status=completed progress=100 error=null
 ```
 

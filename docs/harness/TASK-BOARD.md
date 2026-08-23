@@ -57,9 +57,20 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > `production_capability=false`/`p5_ready=false`. The focused TASK-0258 suite
 > passed `337` tests, the P3 review-only graph passed `7` with `43` deselected,
 > and the P4 admission guard passed `1`. The latest canonical full suite is
-> `2260 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
+> `2262 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
 > handoff preflight is covered by eleven tests, including host-app nesting, and remains explicitly
 > non-authorizing. No P2/P3/P4/P5 authority changed.
+
+> Face-gallery continuity hardening (2026-08-23): adjacent long-video segments
+> may now inherit a registered gallery identity only with fresh same-model
+> high-quality face evidence (minimum two samples, quality floor, SFace cosine
+> `>=0.72`, jersey-tone agreement, and no direct same-segment collision).
+> Body-only continuity remains anonymous. The change is covered by the new
+> propagation and collision tests in `tests/test_hybrid_analysis.py`; it is
+> local recognition continuity evidence only. The VLM-off local service task
+> `5d7195be970d430fa3b73883d0a98662` completed with `progress=100` and
+> `error=null`; this does not establish accuracy, roster validity, or P5
+> readiness.
 
 > Unified TASK-0258 local acceptance (2026-08-23):
 > `scripts/task0258_local_acceptance.py --json` passed the capability probe,
@@ -94,7 +105,7 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 > Current-branch acceptance refresh (2026-08-23): the complete `tests/test_task0258*.py`
 > selection passed `337`; P3 review-only replay passed `7` with `43 deselected`;
-> P4 guarded orchestration passed `1`; the full AGU suite passed `2260` with
+> P4 guarded orchestration passed `1`; the full AGU suite passed `2262` with
 > `5 skipped` and `15 warnings`; Harness passed. The local FastAPI hook returned
 > `/health=200`, `/ready=200`, and task `75875d744cbd43ea9a28722eaafc7120`
 > completed with `progress=100` and `error=null`. The probe remained

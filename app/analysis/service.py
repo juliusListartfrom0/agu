@@ -711,6 +711,11 @@ class AnalysisService:
                             player_identity_features.get(summary.player_id) is not None
                             and player_identity_features[summary.player_id].gallery_person_id
                         )
+                        else "face_gallery_anchor_propagation_v1"
+                        if any(
+                            "gallery_anchor_propagation" in evidence
+                            for evidence in identity_evidence.get(summary.player_id, [])
+                        )
                         else "appearance_continuity_stitch_v2"
                     ),
                     "identity_evidence": identity_evidence.get(summary.player_id, []),
@@ -2896,6 +2901,19 @@ class AnalysisService:
         identity_evidence: Dict[str, List[str]] = {}
         last_by_global_id: Dict[str, tuple[int, str, Dict[str, int], bool]] = {}
         direct_gallery_claims: Dict[tuple[int, str], str] = {}
+        direct_gallery_persons = {
+            (self._parse_segment_player_id(player_id)[0], feature.gallery_person_id)
+            for player_id, feature in player_identity_features.items()
+            if feature.gallery_person_id
+        }
+        propagated_gallery_claims: set[tuple[int, str]] = set()
+        try:
+            minimum_gallery_quality = float(
+                getattr(self.settings, "face_enrolled_minimum_quality", 0.65)
+            )
+        except (TypeError, ValueError):
+            minimum_gallery_quality = 0.65
+        minimum_gallery_quality = max(0.0, min(1.0, minimum_gallery_quality))
         next_global_index = 0
 
         sorted_summaries = sorted(
@@ -2958,7 +2976,7 @@ class AnalysisService:
                 continue
 
             best_candidate: Optional[
-                tuple[float, str, str, float, float, float, float, Optional[float], float]
+                tuple[float, str, str, float, float, float, float, Optional[float], float, bool]
             ] = None
             blocked_by_gallery_anchor = False
             for global_player_id, (
@@ -2969,9 +2987,29 @@ class AnalysisService:
             ) in last_by_global_id.items():
                 if segment_id <= previous_segment or segment_id - previous_segment > 1:
                     continue
+                gallery_anchor_propagation = False
                 if previous_is_gallery_anchor:
-                    blocked_by_gallery_anchor = True
-                    continue
+                    previous_feature = player_identity_features.get(previous_player_id)
+                    current_face_quality = (
+                        float(current_feature.face_embedding_quality)
+                        if current_feature is not None
+                        else 0.0
+                    )
+                    face_similarity = self._face_similarity(previous_feature, current_feature)
+                    gallery_claim_key = (segment_id, global_player_id)
+                    if (
+                        current_feature is None
+                        or current_feature.face_sample_count < 2
+                        or current_face_quality < minimum_gallery_quality
+                        or face_similarity is None
+                        or face_similarity < 0.72
+                        or self._jersey_dark_gap(previous_feature, current_feature) > 0.20
+                        or gallery_claim_key in direct_gallery_persons
+                        or gallery_claim_key in propagated_gallery_claims
+                    ):
+                        blocked_by_gallery_anchor = True
+                        continue
+                    gallery_anchor_propagation = True
                 previous_local_index = self._parse_segment_player_id(previous_player_id)[1]
                 action_similarity = self._action_similarity(previous_actions, summary.action_counts)
                 appearance_similarity = self._appearance_similarity(
@@ -3000,7 +3038,13 @@ class AnalysisService:
                     current_feature = player_identity_features.get(summary.player_id)
                     has_overlap = self._has_identity_time_overlap(previous_feature, current_feature)
                     has_timed_boxes = self._has_timed_identity_boxes(previous_feature, current_feature)
-                    if has_overlap:
+                    if gallery_anchor_propagation:
+                        score = (
+                            float(face_similarity or 0.0) * 0.80
+                            + continuity_similarity * 0.15
+                            + local_index_bonus * 0.05
+                        )
+                    elif has_overlap:
                         if continuity_similarity < 0.55:
                             continue
                         if (
@@ -3053,6 +3097,7 @@ class AnalysisService:
                         local_index_bonus,
                         face_similarity,
                         jersey_dark_gap,
+                        gallery_anchor_propagation,
                     )
 
             if best_candidate is not None and best_candidate[0] >= 0.55:
@@ -3066,7 +3111,29 @@ class AnalysisService:
                     local_index_bonus,
                     face_similarity,
                     jersey_dark_gap,
+                    gallery_anchor_propagation,
                 ) = best_candidate
+                if gallery_anchor_propagation:
+                    propagated_gallery_claims.add((segment_id, global_player_id))
+                    identity_map[summary.player_id] = global_player_id
+                    identity_confidences[summary.player_id] = min(
+                        0.95,
+                        max(0.72, float(face_similarity or 0.0)),
+                    )
+                    identity_evidence[summary.player_id] = [
+                        f"gallery_anchor_propagation from {previous_player_id}",
+                        f"face_gallery={global_player_id}",
+                        f"SFace similarity={float(face_similarity or 0.0):.2f}",
+                        f"gallery_quality>={minimum_gallery_quality:.2f}",
+                        "adjacent high-quality face evidence; body-only propagation disabled",
+                    ]
+                    last_by_global_id[global_player_id] = (
+                        segment_id,
+                        summary.player_id,
+                        summary.action_counts,
+                        True,
+                    )
+                    continue
                 confidence = min(0.90, max(0.45, score))
                 identity_map[summary.player_id] = global_player_id
                 identity_confidences[summary.player_id] = confidence

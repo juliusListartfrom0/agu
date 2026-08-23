@@ -816,6 +816,118 @@ class HybridAnalysisTest(unittest.TestCase):
         self.assertNotEqual(identity_map["segment_1:player_1"], "roster-01")
         self.assertIn("no registered gallery propagation", " ".join(evidence["segment_1:player_1"]))
 
+    def test_gallery_identity_propagates_only_with_adjacent_high_quality_face(self):
+        service = self.make_service()
+        summaries = [
+            LongVideoPlayerSummaryResponse(
+                player_id=f"segment_{segment}:player_{local_player}",
+                segments_seen=1,
+                clip_count=2,
+                action_counts={"run": 2},
+                needs_review_count=0,
+                average_confidence=0.8,
+            )
+            for segment, local_player in ((0, 1), (1, 7))
+        ]
+        features = {
+            "segment_0:player_1": PlayerIdentityFeatureResponse(
+                player=1,
+                segment_id=0,
+                local_player_id="segment_0:player_1",
+                start_frame=0,
+                end_frame=100,
+                face_embedding=[1.0, 0.0],
+                face_embedding_model="sface-test",
+                face_sample_count=3,
+                face_embedding_quality=0.80,
+                gallery_person_id="roster-01",
+                gallery_confidence=0.92,
+                gallery_match_status="matched",
+            ),
+            "segment_1:player_7": PlayerIdentityFeatureResponse(
+                player=7,
+                segment_id=1,
+                local_player_id="segment_1:player_7",
+                start_frame=101,
+                end_frame=200,
+                face_embedding=[0.99, 0.01],
+                face_embedding_model="sface-test",
+                face_sample_count=3,
+                face_embedding_quality=0.80,
+            ),
+        }
+
+        identity_map, _, evidence = service._merge_segment_local_identities(summaries, features)
+
+        self.assertEqual(identity_map["segment_0:player_1"], "roster-01")
+        self.assertEqual(identity_map["segment_1:player_7"], "roster-01")
+        self.assertIn("gallery_anchor_propagation", " ".join(evidence["segment_1:player_7"]))
+
+    def test_gallery_anchor_propagation_cannot_take_a_current_segment_direct_claim(self):
+        service = self.make_service()
+        summaries = [
+            LongVideoPlayerSummaryResponse(
+                player_id=player_id,
+                segments_seen=1,
+                clip_count=2,
+                action_counts={"run": 2},
+                needs_review_count=0,
+                average_confidence=0.8,
+            )
+            for player_id in (
+                "segment_0:player_1",
+                "segment_1:player_7",
+                "segment_1:player_8",
+            )
+        ]
+        features = {
+            "segment_0:player_1": PlayerIdentityFeatureResponse(
+                player=1,
+                segment_id=0,
+                local_player_id="segment_0:player_1",
+                start_frame=0,
+                end_frame=100,
+                face_embedding=[1.0, 0.0],
+                face_embedding_model="sface-test",
+                face_sample_count=3,
+                face_embedding_quality=0.80,
+                gallery_person_id="roster-01",
+                gallery_confidence=0.92,
+                gallery_match_status="matched",
+            ),
+            "segment_1:player_7": PlayerIdentityFeatureResponse(
+                player=7,
+                segment_id=1,
+                local_player_id="segment_1:player_7",
+                start_frame=101,
+                end_frame=200,
+                face_embedding=[0.99, 0.01],
+                face_embedding_model="sface-test",
+                face_sample_count=3,
+                face_embedding_quality=0.80,
+            ),
+            "segment_1:player_8": PlayerIdentityFeatureResponse(
+                player=8,
+                segment_id=1,
+                local_player_id="segment_1:player_8",
+                start_frame=101,
+                end_frame=200,
+                face_embedding=[1.0, 0.0],
+                face_embedding_model="sface-test",
+                face_sample_count=3,
+                face_embedding_quality=0.80,
+                gallery_person_id="roster-01",
+                gallery_confidence=0.91,
+                gallery_match_status="matched",
+            ),
+        }
+
+        identity_map, _, evidence = service._merge_segment_local_identities(summaries, features)
+
+        self.assertNotEqual(identity_map["segment_1:player_7"], "roster-01")
+        self.assertEqual(identity_map["segment_1:player_8"], "roster-01")
+        self.assertIn("no registered gallery propagation", " ".join(evidence["segment_1:player_7"]))
+
     def test_identity_similarity_rejects_conflicting_jersey_tones(self):
         service = self.make_service()
         common = dict(
