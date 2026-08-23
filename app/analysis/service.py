@@ -33,6 +33,7 @@ from app.analysis.schemas import (
     AnalysisResponse,
     AnalysisSummaryResponse,
     ConfirmedIdentityMergeResponse,
+    EventCandidateOwnerDetailResponse,
     EventCandidateResponse,
     EventOwnerCandidateResponse,
     IdentityDuplicateCandidateResponse,
@@ -1094,10 +1095,12 @@ class AnalysisService:
             confidence_weighted_sum = 0.0
             identity_evidence: List[str] = []
             event_candidate_counts: Counter[str] = Counter()
+            event_candidate_details: List[EventCandidateOwnerDetailResponse] = []
 
             for summary in matched:
                 actions.update(summary.action_counts)
                 event_candidate_counts.update(summary.statistics.event_candidate_counts)
+                event_candidate_details.extend(summary.statistics.event_candidate_details)
                 total_clips += int(summary.clip_count)
                 total_reviews += int(summary.needs_review_count)
                 confidence_weighted_sum += float(summary.average_confidence) * int(summary.clip_count)
@@ -1118,6 +1121,19 @@ class AnalysisService:
                 merge_evidence.append(f"confirmed merge ids not present in this analysis: {', '.join(missing_ids)}")
 
             average_confidence = confidence_weighted_sum / total_clips if total_clips else 0.0
+            unique_event_candidate_details: List[EventCandidateOwnerDetailResponse] = []
+            seen_event_details: set[tuple[str, int, int, str]] = set()
+            for detail in event_candidate_details:
+                key = (
+                    detail.event_type,
+                    detail.start_frame,
+                    detail.end_frame,
+                    detail.owner_global_player_id,
+                )
+                if key in seen_event_details:
+                    continue
+                seen_event_details.add(key)
+                unique_event_candidate_details.append(detail)
             merged_summaries.append(
                 MergedLongVideoPlayerSummaryResponse(
                     player_id=f"merged:{canonical_id}",
@@ -1133,6 +1149,7 @@ class AnalysisService:
                     statistics=self._estimate_player_statistics(
                         actions,
                         event_candidate_counts=event_candidate_counts,
+                        event_candidate_details=unique_event_candidate_details,
                     ),
                     merged_from_global_player_ids=unique_requested_ids,
                     merge_confidence=float(merge.confidence),
@@ -3789,6 +3806,7 @@ class AnalysisService:
                 summaries_by_global_id[summary.global_player_id].append(summary.player_id)
 
         counts_by_local_id: Dict[str, Counter[str]] = defaultdict(Counter)
+        details_by_local_id: Dict[str, List[EventCandidateOwnerDetailResponse]] = defaultdict(list)
         for event in event_candidates:
             local_ids: List[str] = []
             primary_owner = next(
@@ -3811,13 +3829,36 @@ class AnalysisService:
                 global_matches = summaries_by_global_id.get(event.player_id, [])
                 if len(global_matches) == 1:
                     local_ids = global_matches
+            detail = None
+            if primary_owner is not None:
+                detail = EventCandidateOwnerDetailResponse(
+                    event_type=event.event_type,
+                    segment_id=event.segment_id,
+                    start_frame=event.start_frame,
+                    end_frame=event.end_frame,
+                    confidence=event.confidence,
+                    method=event.method,
+                    status=event.status,
+                    owner_global_player_id=primary_owner.global_player_id,
+                    owner_local_player_ids=list(primary_owner.local_player_ids),
+                    owner_rank=primary_owner.rank,
+                    owner_score=primary_owner.score,
+                    owner_clip_count=primary_owner.clip_count,
+                    owner_action_match_count=primary_owner.action_match_count,
+                    owner_avg_confidence=primary_owner.avg_confidence,
+                    owner_nearest_frame_gap=primary_owner.nearest_frame_gap,
+                    evidence=list(dict.fromkeys([*event.evidence, *primary_owner.evidence])),
+                )
             for local_id in local_ids:
                 counts_by_local_id[local_id][event.event_type] += 1
+                if detail is not None:
+                    details_by_local_id[local_id].append(detail)
 
         updated: List[LongVideoPlayerSummaryResponse] = []
         for summary in player_summaries:
             event_counts = dict(sorted(counts_by_local_id[summary.player_id].items()))
-            if not event_counts:
+            event_details = details_by_local_id[summary.player_id][:12]
+            if not event_counts and not event_details:
                 updated.append(summary)
                 continue
             notes = [
@@ -3830,6 +3871,7 @@ class AnalysisService:
                         "statistics": summary.statistics.model_copy(
                             update={
                                 "event_candidate_counts": event_counts,
+                                "event_candidate_details": event_details,
                                 "notes": list(dict.fromkeys(notes)),
                             }
                         )
@@ -3842,6 +3884,7 @@ class AnalysisService:
         self,
         action_counts: Counter[str],
         event_candidate_counts: Optional[Counter[str]] = None,
+        event_candidate_details: Optional[List[EventCandidateOwnerDetailResponse]] = None,
     ) -> PlayerBoxScoreEstimateResponse:
         """Estimate basic basketball box-score fields from action labels.
 
@@ -3889,6 +3932,7 @@ class AnalysisService:
             estimated_fields=["assists"],
             candidate_fields=["points", "rebounds", "blocks", "steals"],
             event_candidate_counts=candidate_events,
+            event_candidate_details=list(event_candidate_details or [])[:12],
             notes=notes,
         )
 

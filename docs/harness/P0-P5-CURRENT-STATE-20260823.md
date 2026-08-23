@@ -31,10 +31,12 @@ boundary between local diagnostics and externally authenticated proof.
   view, offline reports, and CLI summary. It is explicitly candidate-only
   evidence and may overlap across local tracks; official statistic fields
   remain confirmation-gated.
-- Offline reports now also retain `statistics.event_candidate_details` with
-  candidate frame ranges, segment IDs, event confidence, rank-1 owner scores,
-  and evidence. This improves local auditability only and does not alter API
-  inference or official statistics.
+- Long-video player statistics and offline reports now retain
+  `statistics.event_candidate_details` with candidate frame ranges, segment IDs,
+  event confidence, rank-1 owner scores, and evidence; confirmed merged-player
+  summaries aggregate the same bounded details. The CLI keeps a compatibility
+  fallback for older payloads. This improves local auditability only and does
+  not alter API inference or official statistics.
 - Capability probe remains `blocked_external_authorization`; no platform or
   production authority changed.
 - The acceptance report now emits a non-authorizing `real_validation_preflight`:

@@ -15,6 +15,7 @@ from app.analysis.schemas import (
     AnalysisRecordResponse,
     AnalysisRequest,
     ConfirmedIdentityMergeResponse,
+    EventCandidateOwnerDetailResponse,
     EventCandidateResponse,
     EventOwnerCandidateResponse,
     FinalDecisionResponse,
@@ -372,6 +373,13 @@ class HybridAnalysisTest(unittest.TestCase):
         updated = service._attach_event_candidate_counts(summaries, [candidate])
 
         self.assertEqual(updated[0].statistics.event_candidate_counts, {"steal_candidate": 1})
+        detail = updated[0].statistics.event_candidate_details[0]
+        self.assertIsInstance(detail, EventCandidateOwnerDetailResponse)
+        self.assertEqual(detail.event_type, "steal_candidate")
+        self.assertEqual(detail.start_frame, 10)
+        self.assertEqual(detail.end_frame, 30)
+        self.assertEqual(detail.owner_global_player_id, "player_001")
+        self.assertEqual(detail.owner_score, 0.9)
         self.assertEqual(updated[1].statistics.event_candidate_counts, {})
         self.assertEqual(updated[0].statistics.steals, 0)
         self.assertIn("event_candidate_counts", updated[0].statistics.notes[-1])
@@ -445,7 +453,20 @@ class HybridAnalysisTest(unittest.TestCase):
                 needs_review_count=1,
                 average_confidence=0.7,
                 statistics=PlayerBoxScoreEstimateResponse(
-                    event_candidate_counts={"rebound_candidate": 1}
+                    event_candidate_counts={"rebound_candidate": 1},
+                    event_candidate_details=[
+                        EventCandidateOwnerDetailResponse(
+                            event_type="rebound_candidate",
+                            segment_id=0,
+                            start_frame=20,
+                            end_frame=40,
+                            confidence=0.35,
+                            method="test_candidate",
+                            owner_global_player_id="player_004",
+                            owner_local_player_ids=["segment_0:player_4"],
+                            owner_score=0.82,
+                        )
+                    ],
                 ),
             ),
             LongVideoPlayerSummaryResponse(
@@ -492,6 +513,11 @@ class HybridAnalysisTest(unittest.TestCase):
         self.assertEqual(
             merged[0].statistics.event_candidate_counts,
             {"block_candidate": 1, "rebound_candidate": 1},
+        )
+        self.assertEqual(len(merged[0].statistics.event_candidate_details), 1)
+        self.assertEqual(
+            merged[0].statistics.event_candidate_details[0].owner_global_player_id,
+            "player_004",
         )
         self.assertIn("review contact sheet confirmed same player", merged[0].merge_evidence)
 

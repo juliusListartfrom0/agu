@@ -77,6 +77,27 @@ class VLMVideoAuditResponse(BaseModel):
     raw_response: str = ""
 
 
+class EventCandidateOwnerDetailResponse(BaseModel):
+    """Candidate event evidence attributed to one rank-1 owner track."""
+
+    event_type: str
+    segment_id: Optional[int] = None
+    start_frame: int
+    end_frame: int
+    confidence: float
+    method: str
+    status: str = "candidate"
+    owner_global_player_id: str
+    owner_local_player_ids: List[str] = Field(default_factory=list)
+    owner_rank: int = 1
+    owner_score: float = 0.0
+    owner_clip_count: int = 0
+    owner_action_match_count: int = 0
+    owner_avg_confidence: float = 0.0
+    owner_nearest_frame_gap: int = 0
+    evidence: List[str] = Field(default_factory=list)
+
+
 class LongVideoSegmentResponse(BaseModel):
     segment_id: int
     start_sec: float
@@ -104,6 +125,7 @@ class PlayerBoxScoreEstimateResponse(BaseModel):
     estimated_fields: List[str] = Field(default_factory=list)
     candidate_fields: List[str] = Field(default_factory=list)
     event_candidate_counts: Dict[str, int] = Field(default_factory=dict)
+    event_candidate_details: List[EventCandidateOwnerDetailResponse] = Field(default_factory=list)
     notes: List[str] = Field(default_factory=list)
 
 

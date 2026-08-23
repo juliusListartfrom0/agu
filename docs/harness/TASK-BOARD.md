@@ -202,6 +202,12 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > task hook completed successfully. This improves local inspection only and
 > does not change P2/P3/P4/P5 authority.
 
+> API contract follow-up (2026-08-23): long-video player statistics now retain
+> the same bounded `statistics.event_candidate_details` field, and confirmed
+> merged-player summaries aggregate it. The CLI projection remains as a
+> compatibility fallback for older result payloads; candidate details remain
+> audit evidence and do not become official blocks, rebounds, or steals.
+
 > Per-player event-candidate audit (2026-08-23): long-video player statistics
 > now carry `statistics.event_candidate_counts` for rank-1 owner-matched local
 > tracks and `block_candidate`, `rebound_candidate`, and `steal_candidate`
