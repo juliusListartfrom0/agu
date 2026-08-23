@@ -2404,5 +2404,8 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
 - [x] 增加统一本地验收的 P3/P4 真实验证预检：即使平台探针未来 ready，P3 仍需 OS-enforced review sandbox
   与 exact-SHA 重跑授权，P4 还需一次授权 Module-A 运行；预检永久标记
   `preflight_only`/`production_capability=false`。
+- [x] 为 `long_video.identity_graph_summary` 增加 direct gallery match 与
+  `face_gallery_anchor_propagation_v1` 的独立计数，避免把连续性传播误读为直接人脸命中；Hybrid/API 文档、
+  FastAPI smoke 与回归测试通过，未改变身份阈值、准确率或 P2/P3/P4/P5 状态。
 - [ ] 仍需独立权利 ledger、source-disjoint roster/held-out 数据与外部权重/平台审查；不据此宣称 80% 身份准确率、
   P5 readiness 或改变 P2/P3/P4 外部授权状态。

@@ -2805,8 +2805,24 @@ class HybridAnalysisTest(unittest.TestCase):
                 action_counts={"shoot": 2},
                 needs_review_count=0,
                 average_confidence=0.8,
+                identity_method="face_gallery_anchor_propagation_v1",
             ),
         ]
+        features = {
+            "segment_0:player_1": PlayerIdentityFeatureResponse(
+                player=1,
+                start_frame=0,
+                end_frame=10,
+                gallery_person_id="roster-01",
+                gallery_match_status="matched",
+            ),
+            "segment_1:player_2": PlayerIdentityFeatureResponse(
+                player=2,
+                start_frame=11,
+                end_frame=20,
+                gallery_match_status="not_evaluated",
+            ),
+        }
         duplicate = IdentityDuplicateCandidateResponse(
             left_global_player_id="player_001",
             right_global_player_id="player_002",
@@ -2818,10 +2834,13 @@ class HybridAnalysisTest(unittest.TestCase):
             duplicate_candidates=[duplicate],
             confirmed_merges=[],
             merge_decisions=[],
+            player_identity_features=features,
         )
 
         self.assertEqual(summary.node_count, 2)
         self.assertEqual(summary.duplicate_candidate_count, 1)
+        self.assertEqual(summary.direct_face_gallery_match_count, 1)
+        self.assertEqual(summary.face_gallery_anchor_propagation_count, 1)
         self.assertIn("review-oriented", summary.notes[0])
 
 

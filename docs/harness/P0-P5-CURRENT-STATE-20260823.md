@@ -16,7 +16,7 @@ boundary between local diagnostics and externally authenticated proof.
   `evidence_class=local_acceptance_only`, command-set SHA
   `7110fc188083d3c173b36ada18c180f427ccfcd25b83ad61a09a5f244981ee21`.
 - FastAPI hook: `/health=200`, `/ready=200`; latest task
-  `5d7195be970d430fa3b73883d0a98662` completed with `progress=100` and
+  `d4abc1a77b3b466e9aeba9bc6a259b2c` completed with `progress=100` and
   `error=null`.
 - Capability probe remains `blocked_external_authorization`; no platform or
   production authority changed.
@@ -88,6 +88,9 @@ face similarity `0.72`, and does not conflict with jersey-tone or a direct
 same-segment gallery claim. Body-only continuity remains anonymous. This is a
 local continuity hardening change; it has not been measured as an accuracy gain
 on the supplied MOV and does not promote the gallery or change P5 readiness.
+The identity graph summary now separately reports direct gallery matches and
+`face_gallery_anchor_propagation_v1` summary counts; propagation is not counted
+as a direct gallery match.
 
 ## Memory guard
 

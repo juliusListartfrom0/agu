@@ -30,7 +30,10 @@ Program membership, Endpoint Security, or a system extension.
 `player_identity_features[]` now reports the direct gallery person/team/jersey,
 best and runner-up similarity, gallery hash, match status, and reason.
 `long_video.identity_graph_summary` reports gallery enabled/model/hash, direct
-match count, and rejected-match count. Directly matched summaries use
+match count, adjacent-anchor propagation count, and rejected-match count.
+`direct_face_gallery_match_count` counts only direct feature matches;
+`face_gallery_anchor_propagation_count` counts summaries labeled
+`face_gallery_anchor_propagation_v1`. Directly matched summaries use
 `identity_method=face_gallery_direct_v1`.
 
 ## Acceptance status
@@ -281,3 +284,14 @@ warnings`; the local FastAPI VLM-off smoke completed successfully. This is a
 continuity hardening result only: no target-video accuracy gain was measured,
 no gallery was promoted, and the independent rights-ledger/held-out gate
 remains open.
+
+## Identity graph auditability — 2026-08-23
+
+`long_video.identity_graph_summary` now reports
+`face_gallery_anchor_propagation_count` separately from
+`direct_face_gallery_match_count`. The direct count is computed from feature
+records with a gallery person ID; the propagation count is computed from
+summaries whose identity method is `face_gallery_anchor_propagation_v1`.
+This prevents a continuity aid from being misread as an additional direct
+enrollment or face-recognition match. It does not change identity assignment,
+gallery thresholds, accuracy, or readiness.

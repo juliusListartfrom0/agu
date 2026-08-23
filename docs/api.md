@@ -406,8 +406,13 @@ unchanged.
 
 `result.long_video.identity_graph_summary` provides an overview of the review
 graph: node count, duplicate candidate count, confirmed merge count, VLM merge
-decision count, plus face-gallery enabled/model/hash/direct-match/rejection
-counts. It is informational and does not mutate player summaries.
+decision count, plus face-gallery enabled/model/hash/direct-match,
+anchor-propagation, and rejection counts. `direct_face_gallery_match_count`
+counts only high-quality gallery matches on the feature records;
+`face_gallery_anchor_propagation_count` counts adjacent summaries labeled
+`face_gallery_anchor_propagation_v1` and must not be interpreted as an
+independent gallery match. It is informational and does not mutate player
+summaries.
 
 When `vlm_identity_merge_enabled=true`, AGU sends the top
 `identity_duplicate_candidates[]` to the configured VLM using labeled LEFT/RIGHT

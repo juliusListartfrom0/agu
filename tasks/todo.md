@@ -2056,5 +2056,8 @@
 - [x] 增加 P3/P4 真实验证预检输出，明确 OS-enforced review sandbox、exact-SHA 重跑授权和授权 Module-A
   运行仍缺失；预检只提供
   `preflight_only` 证据，不改变外部授权状态。
+- [x] `identity_graph_summary` 独立输出 direct gallery match 与
+  `face_gallery_anchor_propagation_v1` 数量；传播不再混入直接命中审计，相关 API/Hybrid 测试与本地服务 smoke
+  通过，准确率/P5/P2/P3/P4 状态不变。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。

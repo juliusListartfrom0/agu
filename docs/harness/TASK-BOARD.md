@@ -119,6 +119,21 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > all P3 blockers plus an authorized Module-A run. A future ready probe alone
 > cannot promote either phase; no production authority or result was created.
 
+> Face-gallery identity-graph auditability (2026-08-23):
+> `long_video.identity_graph_summary` now exposes separate direct-match and
+> `face_gallery_anchor_propagation_v1` counts. The propagation count is derived
+> from the already sealed summary identity method and cannot inflate direct
+> gallery-match evidence. Hybrid tests, API-contract tests, full local smoke,
+> and documentation were updated; P2/P3/P4/P5 authority is unchanged.
+
+> Latest face-gallery schema smoke (2026-08-23): `tests/test_hybrid_analysis.py`
+> passed `106`, the analysis-request contract suite passed `4`, and the full
+> suite passed `2263` with `5 skipped` and `15 warnings`. FastAPI
+> `/health=200`, `/ready=200`; VLM-off task
+> `d4abc1a77b3b466e9aeba9bc6a259b2c` completed with `progress=100` and
+> `error=null`. The new summary field is additive and does not change identity
+> thresholds or readiness gates.
+
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports
 > `--target-video-review-only`. It emits a hash-sealed anonymous manifest with

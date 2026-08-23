@@ -3835,6 +3835,11 @@ class AnalysisService:
             for feature in (player_identity_features or {}).values()
             if feature.gallery_match_status.startswith("rejected_")
         )
+        anchor_propagation_count = sum(
+            1
+            for summary in player_summaries
+            if summary.identity_method == "face_gallery_anchor_propagation_v1"
+        )
         if face_gallery is not None:
             notes.append(
                 "face gallery is hash-sealed; only direct high-quality SFace matches create registered IDs"
@@ -3851,6 +3856,7 @@ class AnalysisService:
             face_gallery_sha256=face_gallery.gallery_sha256 if face_gallery else None,
             face_gallery_model_id=face_gallery.model_id if face_gallery else None,
             direct_face_gallery_match_count=direct_match_count,
+            face_gallery_anchor_propagation_count=anchor_propagation_count,
             face_gallery_rejected_match_count=rejected_match_count,
             notes=notes,
         )

@@ -487,6 +487,7 @@ class IdentityGraphSummaryResponse(BaseModel):
     face_gallery_sha256: Optional[str] = None
     face_gallery_model_id: Optional[str] = None
     direct_face_gallery_match_count: int = 0
+    face_gallery_anchor_propagation_count: int = 0
     face_gallery_rejected_match_count: int = 0
     method: str = "identity_graph_review_v1"
     notes: List[str] = Field(default_factory=list)
