@@ -2067,5 +2067,6 @@
 - [x] 使用本机 `qwen3-vl:2b` 对 `/Users/ppt/Movies/2026-07-04 150151.mov` 完成唯一一次全视频本地 VLM 回放：任务 `06305e48de8b4a458f5b75e0c2fb120a`，30 个分段、805.3 秒、540 个匿名分段轨迹、15 个事件候选（盖帽/篮板/抢断各 5），VLM 审计 28 通过/2 低置信度警告/0 失败，比分审计 8-9；未产生确认合并身份，未改变 P2/P3/P4/P5 状态。
 - [x] 生成受控 top-18 匿名球员报告 `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_v1/`，保留官方统计、估计字段和事件候选边界；报告不作为姓名识别、真实技术统计准确率或生产证据。
 - [x] 刷新 P2/P3/P4 本地验证：TASK-0258 全部聚焦测试 `338 passed`，P3 回放 `7 passed, 43 deselected`，P4 守卫 `1 passed`；最新 `real_validation_preflight` 仍为 `P3 ready=false`、`P4 ready=false`，P2 仍为 `blocked_external_authorization`。
+- [x] 对全视频结果的 top-8 身份重复候选执行本地 `qwen3-vl:2b` 离线复核：8 个响应中 7 个可解析、1 个非 JSON、0 个通过 `is_same_player=true`/`0.78` 合并门槛；修正非 JSON 响应错误标记为 `available=true` 的审计 bug，新增回归测试，Hybrid `108 passed`、完整测试 `2266 passed, 5 skipped, 15 warnings`。未改变匿名身份、准确率或 P2/P3/P4/P5 状态。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。

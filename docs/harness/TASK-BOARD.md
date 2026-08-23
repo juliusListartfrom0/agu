@@ -41,6 +41,17 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 ## In Progress
 
+> Local VLM identity-merge audit (2026-08-23): the existing full-video result
+> contained `100` review-only duplicate candidates. An offline post-process
+> sent the top `8` contact sheets to local `qwen3-vl:2b`; `8` responses were
+> recorded, `7` were usable, `1` was non-JSON, and `0` supported
+> `is_same_player=true` above the `0.78` confirmation threshold. No merge was
+> emitted and the anonymous boundary stayed intact. The non-JSON path exposed
+> an audit bug where `available=true` was incorrectly reported; commit
+> the current change sets it to `available=false` with a regression test. This is
+> local diagnostic evidence only and does not improve or prove identity
+> accuracy.
+
 > Supplied target-video local VLM replay (2026-08-23): the single FastAPI
 > task `06305e48de8b4a458f5b75e0c2fb120a` completed against
 > `/Users/ppt/Movies/2026-07-04 150151.mov` with the locally installed

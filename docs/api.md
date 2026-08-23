@@ -424,6 +424,9 @@ player crop contact sheets. Each VLM response is recorded in
 `result.long_video.identity_merge_decisions[]`. Only available decisions with
 `is_same_player=true` and confidence above `vlm_identity_merge_confidence` are
 converted into additional `confirmed_identity_merges[]`.
+If the provider response cannot be parsed as JSON, the decision is retained for
+audit with `available=false`; it cannot be treated as a negative identity
+decision or create a merge.
 
 | Field | Type | Meaning |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2265 passed, 5 skipped, 15 warnings`.
+- Current canonical full suite: `2266 passed, 5 skipped, 15 warnings`.
 - TASK-0258 focused selection: `338 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.
@@ -67,6 +67,23 @@ not satisfy the independent held-out accuracy gate, does not create Endpoint
 Security or kernel evidence, and does not change P2
 `blocked_external_authorization`, P3 `review_only_only`, P4 `synthetic_only`,
 or P5 `not_ready`.
+
+## Local VLM identity-merge audit — 2026-08-23
+
+The completed video result contained `100` review-only duplicate identity
+candidates. A bounded offline post-process reviewed the top `8` candidates
+with local `qwen3-vl:2b`: `8` responses were returned, `7` were usable, `1`
+was non-JSON, and `0` met the `is_same_player=true` plus `0.78` confidence
+confirmation gate. Consequently `confirmed_identity_merges=0` and
+`merged_players=0` remain correct; no name or cross-segment identity was
+inferred.
+
+The non-JSON response exposed a reporting bug in the identity VLM adapter:
+unparseable output was previously marked `available=true`. It now records
+`available=false` while preserving the raw response and reason. This is an
+audit-boundary correction, not an identity-accuracy gain. The post-process
+artifact is
+`analysis_outputs/local_vlm_qwen3vl2b_identity_merge_postprocess.json`.
 
 ## Gate matrix
 

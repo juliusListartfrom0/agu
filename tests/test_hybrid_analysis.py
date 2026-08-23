@@ -1516,6 +1516,34 @@ class HybridAnalysisTest(unittest.TestCase):
             self.assertEqual(vlm_decision2.action, "shoot")
             self.assertEqual(vlm_decision2.confidence, 0.95)
 
+    def test_vlm_identity_merge_marks_non_json_response_unavailable(self):
+        import json
+        from unittest.mock import patch, MagicMock
+        from app.analysis.vlm import OllamaVLMVerifier
+
+        verifier = OllamaVLMVerifier(model="test-model", host="http://localhost:11434")
+        candidate = IdentityDuplicateCandidateResponse(
+            left_global_player_id="player_004",
+            right_global_player_id="player_006",
+            confidence=0.80,
+        )
+        with patch("app.analysis.vlm.encode_frames_jpeg", return_value=["encoded"]), \
+             patch("urllib.request.urlopen") as mock_urlopen:
+            mock_resp = MagicMock()
+            mock_resp.read.return_value = json.dumps(
+                {"thinking": "I cannot provide the requested JSON decision."}
+            ).encode("utf-8")
+            mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+            decision = verifier.confirm_identity_merge(
+                [np.zeros((128, 176, 3), dtype=np.uint8)],
+                candidate,
+            )
+
+        self.assertFalse(decision.available)
+        self.assertFalse(decision.is_same_player)
+        self.assertIn("non-JSON", decision.reason)
+
     def test_vlm_audit_uses_configured_image_width(self):
         import json
         from unittest.mock import patch, MagicMock

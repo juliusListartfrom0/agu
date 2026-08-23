@@ -527,7 +527,7 @@ class OllamaVLMVerifier:
                 right_global_player_id=candidate.right_global_player_id,
                 reason=f"VLM returned non-JSON identity merge response: {exc}",
                 raw_response=raw,
-                available=True,
+                available=False,
             )
 
         canonical = str(parsed.get("canonical_global_player_id") or "").strip() or None
