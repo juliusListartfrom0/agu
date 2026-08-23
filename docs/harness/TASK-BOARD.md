@@ -41,6 +41,15 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 ## In Progress
 
+> Bounded report candidate coverage (2026-08-23): `agu report` and the report
+> builder now accept `--include-event-candidate-players`. With a report cap,
+> the option replaces lower-priority non-candidate entries with event-candidate
+> owners where capacity allows and records any omitted owners in `summary.json`.
+> This is a presentation/auditability feature only; it does not alter inference,
+> identity, or official statistics. A regression test covers a candidate outside
+> the top-N support ranking. The target-video rerun retained all `15` candidate
+> owners in the top-18 report with zero omissions.
+
 > Local VLM identity-merge audit (2026-08-23): the existing full-video result
 > contained `100` review-only duplicate candidates. An offline post-process
 > sent the top `8` contact sheets to local `qwen3-vl:2b`; `8` responses were

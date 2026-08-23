@@ -61,12 +61,21 @@ Artifacts:
 - `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_v1/` — Markdown,
   roster JSON, screenshots, contact sheets, and evidence clips for the bounded
   top-18 report.
+- `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_candidate_coverage/`
+  — bounded top-18 report generated with event-candidate coverage enabled; all
+  `15` event-candidate owners were retained and none were omitted.
 
 This run is useful for local pipeline and auditability validation only. It does
 not satisfy the independent held-out accuracy gate, does not create Endpoint
 Security or kernel evidence, and does not change P2
 `blocked_external_authorization`, P3 `review_only_only`, P4 `synthetic_only`,
 or P5 `not_ready`.
+
+The report builder now exposes the explicit
+`--include-event-candidate-players` option. In the target-video report it
+retained all `15` candidate-owner tracks within the `18`-player cap and wrote
+an empty `event_candidate_players_omitted` list. This changes only report
+selection/audit visibility; it does not change inference or official stats.
 
 ## Local VLM identity-merge audit — 2026-08-23
 

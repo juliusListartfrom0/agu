@@ -284,6 +284,7 @@ def report(args: argparse.Namespace) -> int:
         video_path=args.video,
         output_dir=args.output_dir,
         max_players=args.max_players,
+        include_event_candidate_players=args.include_event_candidate_players,
         min_roster_score=args.min_roster_score,
         crops_per_player=args.crops_per_player,
         video_fps=args.video_fps,
@@ -400,6 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--video", required=True)
     report_parser.add_argument("--output-dir", required=True)
     report_parser.add_argument("--max-players", type=int)
+    report_parser.add_argument("--include-event-candidate-players", action="store_true")
     report_parser.add_argument("--min-roster-score", type=float, default=0.0)
     report_parser.add_argument("--crops-per-player", type=int, default=8)
     report_parser.add_argument("--video-fps", type=float, default=2.0)

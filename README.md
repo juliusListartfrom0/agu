@@ -150,7 +150,9 @@ python -m app.cli status <task_id>
 python -m app.cli report \
   --analysis-json analysis_outputs/<task_id>.json \
   --video /absolute/path/to/game.mp4 \
-  --output-dir analysis_outputs/<task_id>-report
+  --output-dir analysis_outputs/<task_id>-report \
+  --max-players 18 \
+  --include-event-candidate-players
 ```
 
 `report` 生成的每球员 Markdown、`index.md` 和 `roster-summary.json` 会同时保留
@@ -159,6 +161,8 @@ python -m app.cli report \
 它们不会把投篮动作自动升级为命中、得分或正式 box score。
 `statistics.event_candidate_counts` 另外记录按球员归属的篮板/盖帽/抢断候选，
 但它只是事件归属证据，可能在局部轨迹间重叠，不会改变正式统计字段。
+当设置 `--max-players` 时，`--include-event-candidate-players` 会在容量允许时
+优先保留带有这些事件候选的匿名轨迹，并在 `summary.json` 中记录仍被截断的候选。
 
 `status` 默认输出紧凑摘要，其中 `players[]` 会列出每位球员的身份候选、动作计数、
 审查计数和统计审计字段；`merged_players[]` 单独表示已确认合并视图。CLI 不输出原始
@@ -814,7 +818,9 @@ python -m app.cli status <task_id>
 python -m app.cli report \
   --analysis-json analysis_outputs/<task_id>.json \
   --video /absolute/path/to/game.mp4 \
-  --output-dir analysis_outputs/<task_id>-report
+  --output-dir analysis_outputs/<task_id>-report \
+  --max-players 18 \
+  --include-event-candidate-players
 ```
 
 The generated per-player Markdown, `index.md`, and `roster-summary.json` retain
@@ -825,6 +831,9 @@ made shot, points, or an official box score.
 `statistics.event_candidate_counts` separately records per-player block,
 rebound, and steal candidates; it is actor-attribution evidence only, may
 overlap across local tracks, and does not change official statistic fields.
+With `--max-players`, `--include-event-candidate-players` keeps event-candidate
+owners in the bounded roster when capacity allows and records omitted owners in
+`summary.json`.
 
 Unknown request fields and unsupported VLM enum values are rejected with `422`
 before a task is created. Use `vlm_mode` (`off`, `low-confidence`, or `always`)

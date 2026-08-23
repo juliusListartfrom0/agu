@@ -205,6 +205,45 @@ def test_build_player_markdown_reports_writes_per_player_assets(tmp_path: Path) 
     assert '"shot_attempts": 1' in roster
 
 
+def test_build_player_markdown_reports_can_keep_event_candidate_outside_top_n(tmp_path: Path) -> None:
+    video_path = tmp_path / "sample.mp4"
+    _write_sample_video(video_path)
+    analysis = _sample_analysis()
+    analysis["long_video"]["players"].append(
+        {
+            "player_id": "segment_1:player_2",
+            "global_player_id": "player_002",
+            "clip_count": 500,
+            "segments_seen": 1,
+            "needs_review_count": 0,
+            "action_counts": {"dribble": 500},
+            "statistics": {
+                "points": 0,
+                "shot_attempts": 0,
+                "point_candidate_count": 0,
+                "assists": 0,
+                "rebounds": 0,
+                "blocks": 0,
+                "steals": 0,
+                "event_candidate_counts": {},
+            },
+        }
+    )
+
+    summary = build_player_markdown_reports(
+        analysis=analysis,
+        video_path=str(video_path),
+        output_dir=str(tmp_path / "reports"),
+        max_players=1,
+        include_event_candidate_players=True,
+        crops_per_player=1,
+    )
+
+    assert summary["player_count"] == 1
+    assert summary["reports"][0]["global_player_id"] == "player_001"
+    assert summary["event_candidate_players_omitted"] == []
+
+
 def test_build_player_markdown_reports_filters_vlm_non_players(tmp_path: Path) -> None:
     video_path = tmp_path / "sample.mp4"
     _write_sample_video(video_path)

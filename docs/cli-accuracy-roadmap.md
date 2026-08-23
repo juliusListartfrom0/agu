@@ -96,6 +96,10 @@ Implemented:
   `candidate_fields` through the Markdown/index/roster JSON pipeline. Legacy
   analysis JSON without the two candidate counters falls back to its
   `shoot` action count without changing the API inference contract.
+- When a report uses `--max-players`, the explicit
+  `--include-event-candidate-players` option keeps block/rebound/steal
+  candidate owners in the bounded roster where capacity allows and records
+  any omitted candidate IDs in `summary.json`.
 - Existing point/assist estimates remain backward-compatible.
 - Blocks, rebounds, and steals are explicitly marked as candidate/confirmation
   fields.

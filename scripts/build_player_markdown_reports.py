@@ -35,6 +35,7 @@ def build_player_markdown_reports(
     video_path: str,
     output_dir: str,
     max_players: Optional[int] = None,
+    include_event_candidate_players: bool = False,
     min_roster_score: float = 0.0,
     crops_per_player: int = 8,
     video_fps: float = 2.0,
@@ -120,8 +121,15 @@ def build_player_markdown_reports(
                 }
             )
         players = kept_players
+    event_candidate_players_omitted: List[str] = []
     if max_players is not None:
-        players = players[: max(0, int(max_players))]
+        if include_event_candidate_players:
+            players, event_candidate_players_omitted = _select_report_players(
+                players=players,
+                max_players=int(max_players),
+            )
+        else:
+            players = players[: max(0, int(max_players))]
 
     prepared_reports: List[Dict[str, Any]] = []
     for player in players:
@@ -259,6 +267,8 @@ def build_player_markdown_reports(
         "filtered_player_count": len(filtered_players),
         "filtered_players": filtered_players,
         "roster_score_filtered_players": dropped_for_score,
+        "include_event_candidate_players": bool(include_event_candidate_players),
+        "event_candidate_players_omitted": event_candidate_players_omitted,
         "dedupe": dedupe_summary,
         "vlm_player_filter": bool(vlm_player_filter),
         "require_vlm_player": bool(require_vlm_player),
@@ -578,6 +588,45 @@ def _sort_players_for_roster(
             player["global_player_id"],
         ),
     )
+
+
+def _select_report_players(
+    players: List[Dict[str, Any]],
+    max_players: int,
+) -> tuple[List[Dict[str, Any]], List[str]]:
+    """Keep event-candidate owners visible when a report cap is applied."""
+    limit = max(0, int(max_players))
+    if limit == 0:
+        return [], [
+            str(player["global_player_id"])
+            for player in players
+            if (player.get("statistics") or {}).get("event_candidate_counts")
+        ]
+
+    selected = list(players[:limit])
+    selected_ids = {player["global_player_id"] for player in selected}
+    omitted: List[str] = []
+    for candidate in players[limit:]:
+        candidate_id = str(candidate["global_player_id"])
+        if not (candidate.get("statistics") or {}).get("event_candidate_counts"):
+            continue
+        if candidate_id in selected_ids:
+            continue
+        replacement_index = next(
+            (
+                index
+                for index in range(len(selected) - 1, -1, -1)
+                if not (selected[index].get("statistics") or {}).get("event_candidate_counts")
+            ),
+            None,
+        )
+        if replacement_index is None:
+            omitted.append(candidate_id)
+            continue
+        selected_ids.remove(selected[replacement_index]["global_player_id"])
+        selected[replacement_index] = candidate
+        selected_ids.add(candidate_id)
+    return selected, omitted
 
 
 def _player_support_score(
@@ -1425,6 +1474,7 @@ def main() -> None:
     parser.add_argument("--video-path", required=True, help="Path to the source video.")
     parser.add_argument("--output-dir", required=True, help="Directory where Markdown reports and assets are written.")
     parser.add_argument("--max-players", type=int, default=None, help="Optional cap for generated player reports.")
+    parser.add_argument("--include-event-candidate-players", action="store_true", help="When capped, retain players with block/rebound/steal event candidates in the report roster.")
     parser.add_argument("--min-roster-score", type=float, default=0.0, help="Optional minimum support score for a player to remain in the curated roster output.")
     parser.add_argument("--crops-per-player", type=int, default=8, help="Maximum player crops per report.")
     parser.add_argument("--video-fps", type=float, default=2.0, help="FPS for generated evidence videos.")
@@ -1447,6 +1497,7 @@ def main() -> None:
         video_path=args.video_path,
         output_dir=args.output_dir,
         max_players=args.max_players,
+        include_event_candidate_players=args.include_event_candidate_players,
         min_roster_score=args.min_roster_score,
         crops_per_player=args.crops_per_player,
         video_fps=args.video_fps,
