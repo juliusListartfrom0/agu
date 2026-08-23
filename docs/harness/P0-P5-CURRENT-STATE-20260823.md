@@ -87,7 +87,7 @@ on the supplied MOV and does not promote the gallery or change P5 readiness.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `1.86
+The current read-only memory check reports aggregate Codex RSS of about `2.02
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
