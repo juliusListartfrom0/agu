@@ -55,9 +55,9 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > `compile_ok=true`, ad-hoc, without entitlement, approval, or kernel
 > attestation; the synthetic simulation remains
 > `production_capability=false`/`p5_ready=false`. The focused TASK-0258 suite
-> passed `337` tests, the P3 review-only graph passed `7` with `43` deselected,
+> passed `338` tests, the P3 review-only graph passed `7` with `43` deselected,
 > and the P4 admission guard passed `1`. The latest canonical full suite is
-> `2262 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
+> `2263 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
 > handoff preflight is covered by eleven tests, including host-app nesting, and remains explicitly
 > non-authorizing. No P2/P3/P4/P5 authority changed.
 
@@ -104,12 +104,20 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > claim; P5 remains `not_ready`.
 
 > Current-branch acceptance refresh (2026-08-23): the complete `tests/test_task0258*.py`
-> selection passed `337`; P3 review-only replay passed `7` with `43 deselected`;
-> P4 guarded orchestration passed `1`; the full AGU suite passed `2262` with
+> selection passed `338`; P3 review-only replay passed `7` with `43 deselected`;
+> P4 guarded orchestration passed `1`; the full AGU suite passed `2263` with
 > `5 skipped` and `15 warnings`; Harness passed. The local FastAPI hook returned
 > `/health=200`, `/ready=200`, and task `75875d744cbd43ea9a28722eaafc7120`
 > completed with `progress=100` and `error=null`. The probe remained
 > `blocked_external_authorization`, and no P2/P3/P4/P5 authority changed.
+
+> P3/P4 real-validation preflight (2026-08-23): the local acceptance report
+> now emits a non-authorizing blocker list. P3 requires the missing trusted
+> signature, Endpoint Security entitlement, user approval, kernel
+> read-isolation attestation, OS-enforced review sandbox, and exact-SHA rerun
+> authorization. P4 requires
+> all P3 blockers plus an authorized Module-A run. A future ready probe alone
+> cannot promote either phase; no production authority or result was created.
 
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports

@@ -240,8 +240,8 @@ model execution or readiness transition.
       external authorization blocker; it is not a P2 completion receipt.
 - [x] Refresh the repository-local P2 receipt on 2026-08-23:
       `docs/specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md`.
-      The latest focused TASK-0258 suite is `337 passed` and the latest full
-      suite is `2262 passed, 5 skipped, 15 warnings`; the unified local
+      The latest focused TASK-0258 suite is `338 passed` and the latest full
+      suite is `2263 passed, 5 skipped, 15 warnings`; the unified local
       acceptance report also passes. The capability probe and simulation remain
       fail-closed with no entitlement, approval, or kernel attestation. The
       signed-artifact probe also rejects symlinked parent paths, and the
@@ -255,6 +255,11 @@ model execution or readiness transition.
       `p5_ready=false`, and `authorization_issued=false`; it cannot issue P2,
       P3, P4, or P5 authority. See
       `docs/specs/TASK-0258-temporal-canary/local-acceptance-2026-08-23.md`.
+- [x] Add the non-authorizing P3/P4 real-validation preflight to the local
+      acceptance report. It keeps P3 blocked on platform evidence (including
+      the OS-enforced review sandbox) plus exact-SHA rerun authorization, and
+      keeps P4 additionally blocked on an authorized Module-A run, even if a
+      future capability probe is ready.
 - [x] Add the local System Extension handoff preflight:
       `scripts/validate_task0258_system_extension_layout.py` checks only the
       future `.systemextension` bundle layout and, when given

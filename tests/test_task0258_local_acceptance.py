@@ -57,6 +57,33 @@ def test_local_acceptance_report_is_non_authorizing(monkeypatch) -> None:
         "p4": "synthetic_only",
         "p5": "not_ready",
     }
+    assert report["real_validation_preflight"] == {
+        "evidence_class": "preflight_only",
+        "production_capability": False,
+        "p3": {
+            "ready": False,
+            "blockers": [
+                "trusted_team_signature",
+                "endpoint_security_entitlement",
+                "external_user_approval",
+                "kernel_read_isolation_attestation",
+                "os_enforced_review_sandbox",
+                "exact_sha_v2_rerun_authorization",
+            ],
+        },
+        "p4": {
+            "ready": False,
+            "blockers": [
+                "trusted_team_signature",
+                "endpoint_security_entitlement",
+                "external_user_approval",
+                "kernel_read_isolation_attestation",
+                "os_enforced_review_sandbox",
+                "exact_sha_v2_rerun_authorization",
+                "authorized_module_a_run",
+            ],
+        },
+    }
 
 
 def test_local_acceptance_report_fails_when_any_check_fails(monkeypatch) -> None:
@@ -99,3 +126,30 @@ def test_local_acceptance_rejects_promoted_simulation(monkeypatch) -> None:
         assert "non-authorizing boundary" in str(exc)
     else:
         raise AssertionError("promoted simulation must fail closed")
+
+
+def test_real_validation_preflight_keeps_p3_p4_blocked_without_run_receipts() -> None:
+    ready_probe = {
+        "status": "requires_external_user_approval",
+        "compile_ok": True,
+        "signature_kind": "signed",
+        "endpoint_security_entitlement_present": True,
+        "external_user_approval_observed": True,
+        "kernel_read_isolation_attestation_observed": True,
+    }
+
+    preflight = acceptance._real_validation_preflight(ready_probe)
+
+    assert preflight["p3"] == {
+        "ready": False,
+        "blockers": ["os_enforced_review_sandbox", "exact_sha_v2_rerun_authorization"],
+    }
+    assert preflight["p4"] == {
+        "ready": False,
+        "blockers": [
+            "os_enforced_review_sandbox",
+            "exact_sha_v2_rerun_authorization",
+            "authorized_module_a_run",
+        ],
+    }
+    assert preflight["production_capability"] is False

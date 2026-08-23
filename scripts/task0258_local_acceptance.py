@@ -133,6 +133,35 @@ def _simulation_boundary(simulation: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _real_validation_preflight(probe: dict[str, Any]) -> dict[str, Any]:
+    """Describe P3/P4 blockers without issuing either production authority."""
+
+    platform_blockers: list[str] = []
+    if not probe.get("compile_ok", False):
+        platform_blockers.append("endpoint_security_build")
+    if probe.get("signature_kind") != "signed":
+        platform_blockers.append("trusted_team_signature")
+    if not probe.get("endpoint_security_entitlement_present", False):
+        platform_blockers.append("endpoint_security_entitlement")
+    if not probe.get("external_user_approval_observed", False):
+        platform_blockers.append("external_user_approval")
+    if not probe.get("kernel_read_isolation_attestation_observed", False):
+        platform_blockers.append("kernel_read_isolation_attestation")
+
+    p3_blockers = [
+        *platform_blockers,
+        "os_enforced_review_sandbox",
+        "exact_sha_v2_rerun_authorization",
+    ]
+    p4_blockers = [*p3_blockers, "authorized_module_a_run"]
+    return {
+        "evidence_class": "preflight_only",
+        "production_capability": False,
+        "p3": {"ready": not p3_blockers, "blockers": p3_blockers},
+        "p4": {"ready": not p4_blockers, "blockers": p4_blockers},
+    }
+
+
 def build_local_acceptance_report(*, run_tests: bool = True) -> dict[str, Any]:
     """Build a bounded local acceptance report without issuing authority."""
 
@@ -173,6 +202,7 @@ def build_local_acceptance_report(*, run_tests: bool = True) -> dict[str, Any]:
             "p4": "synthetic_only",
             "p5": "not_ready",
         },
+        "real_validation_preflight": _real_validation_preflight(probe),
         "production_capability": False,
         "p5_ready": False,
         "authorization_issued": False,

@@ -29,10 +29,10 @@ run is:
 ## Observed result
 
 - `local_acceptance_passed=true`;
-- TASK-0258 focused tests: `337 passed`;
+- TASK-0258 focused tests: `338 passed`;
 - P3 review-only replay: `7 passed, 43 deselected`;
 - P4 admission guard: `1 passed`;
-- canonical full suite: `2260 passed, 5 skipped, 15 warnings`;
+- canonical full suite: `2263 passed, 5 skipped, 15 warnings`;
 - Harness verification: passed;
 - capability probe: `compile_ok=true`, `signature_kind=adhoc`, no Endpoint
   Security entitlement, no user approval, no kernel read-isolation attestation,
@@ -40,6 +40,21 @@ run is:
 - simulation: `evidence_class=review_only_synthetic`,
   `finalization_verified=true`, `production_capability=false`,
   `p5_ready=false`.
+
+The new `real_validation_preflight` section is also non-authorizing. With the
+current probe it reports these blockers:
+
+```text
+P3: trusted_team_signature, endpoint_security_entitlement,
+    external_user_approval, kernel_read_isolation_attestation,
+    os_enforced_review_sandbox,
+    exact_sha_v2_rerun_authorization
+P4: all P3 blockers plus authorized_module_a_run
+```
+
+This makes the next real-validation prerequisites explicit without treating a
+local probe, a synthetic receipt, or the local orchestration test as
+production authority.
 
 ## Authority boundary
 

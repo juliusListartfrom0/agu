@@ -7,8 +7,8 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2262 passed, 5 skipped, 15 warnings`.
-- TASK-0258 focused selection: `337 passed`.
+- Current canonical full suite: `2263 passed, 5 skipped, 15 warnings`.
+- TASK-0258 focused selection: `338 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.
 - Harness: passed.
@@ -20,6 +20,10 @@ boundary between local diagnostics and externally authenticated proof.
   `error=null`.
 - Capability probe remains `blocked_external_authorization`; no platform or
   production authority changed.
+- The acceptance report now emits a non-authorizing `real_validation_preflight`:
+  P3 still lacks the platform evidence (including OS-enforced review sandbox)
+  and exact-SHA rerun authorization; P4 additionally lacks an authorized
+  Module-A run.
 
 ## Gate matrix
 
@@ -27,7 +31,7 @@ boundary between local diagnostics and externally authenticated proof.
 | --- | --- | --- | --- |
 | P0 | Complete | Repository state, Harness, focused checks, and documentation are synchronized on the current worktree | None within P0 scope |
 | P1 | Complete | Sealed independent fresh-context receipt at `46c35e6`: `Critical=0`, `Required=0`, `Optional=0` | Does not authorize P2 or production execution |
-| P2 | Local diagnostics pass; platform gate blocked | `337` focused TASK-0258 tests; bounded local P2 control selection `77 passed` (including the `49` FD/worker subset); unified local acceptance report passes; probe compiles but is ad-hoc; layout-only bundle preflight is covered; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
+| P2 | Local diagnostics pass; platform gate blocked | `338` focused TASK-0258 tests; bounded local P2 control selection `77 passed` (including the `49` FD/worker subset); unified local acceptance report passes; probe compiles but is ad-hoc; layout-only bundle preflight is covered; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
 | P3 | Review-only replay pass; local binding rechecked | Rechecked `7 passed, 43 deselected`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
 | P4 | Admission guard and synthetic-only orchestration pass | Unauthorized production invocation fails before writes; temporary synthetic path completes candidate/bundle/result assertions | One externally authorized Module-A run and terminal/publication receipts |
 | P5 | Not ready | Dated readiness audit; source and causal/VLM gates remain open | Rights-cleared production-distinct source, independent label-hidden causal evidence, per-source held-production P/R ≥ `0.85`, independent-VLM evidence |
@@ -87,7 +91,7 @@ on the supplied MOV and does not promote the gallery or change P5 readiness.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `2.02
+The current read-only memory check reports aggregate Codex RSS of about `1.78
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the

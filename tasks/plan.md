@@ -2392,14 +2392,17 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
 
 - [x] 对可选 FaceNet/VGGFace2 适配器增加对空、非法形状和 OpenCV 拒绝的对齐 crop 校验；单个坏检测
   fail-closed 跳过，不中断整段本地分析。
-- [x] 通过 Face identity `11 passed`、Hybrid analysis `106 passed`、完整测试 `2262 passed, 5 skipped,
+- [x] 通过 Face identity `11 passed`、Hybrid analysis `106 passed`、完整测试 `2263 passed, 5 skipped,
   15 warnings`、Ruff、编译、Harness 与 FastAPI local curl hook。
 - [x] 加固长视频 gallery 身份连续性：相邻片段只有在至少两条同模型高质量人脸证据、SFace 相似度 `>=0.72`、
   球衣暗度一致且没有当前片段直接 gallery 冲突时才传播已注册身份；纯身体外观仍保持匿名。新增传播与冲突回归测试，
   不改变 gallery、准确率声明或 P5 readiness。
-- [x] 当前分支重放 TASK-0258 本地验收：`337` focused tests、P3 `7 passed/43 deselected`、P4 `1 passed`、
-  完整测试 `2262 passed, 5 skipped, 15 warnings`、Harness 与统一本地验收聚合器均通过；探针仍为
+- [x] 当前分支重放 TASK-0258 本地验收：`338` focused tests、P3 `7 passed/43 deselected`、P4 `1 passed`、
+  完整测试 `2263 passed, 5 skipped, 15 warnings`、Harness 与统一本地验收聚合器均通过；探针仍为
   `blocked_external_authorization`，未改变 P2/P3/P4/P5 状态。聚合器回执为
   `docs/specs/TASK-0258-temporal-canary/local-acceptance-2026-08-23.md`。
+- [x] 增加统一本地验收的 P3/P4 真实验证预检：即使平台探针未来 ready，P3 仍需 OS-enforced review sandbox
+  与 exact-SHA 重跑授权，P4 还需一次授权 Module-A 运行；预检永久标记
+  `preflight_only`/`production_capability=false`。
 - [ ] 仍需独立权利 ledger、source-disjoint roster/held-out 数据与外部权重/平台审查；不据此宣称 80% 身份准确率、
   P5 readiness 或改变 P2/P3/P4 外部授权状态。

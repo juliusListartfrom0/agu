@@ -104,3 +104,30 @@ Endpoint Security entitlement, user approval, authenticated kernel read-isolatio
 evidence, OS-enforced review sandbox evidence, and then a separately issued
 exact-SHA v2 rerun authorization. Until those exist, P3/P4 must remain local
 diagnostic/review evidence only.
+
+## User-directed real-validation preflight — 2026-08-23
+
+The local acceptance aggregator was rerun after adding an explicit
+`real_validation_preflight` section. The run passed its local checks with
+`338` focused TASK-0258 tests, `7 passed/43 deselected` for P3 review-only
+replay, and `1 passed` for the P4 guard; the canonical suite reached
+`2263 passed, 5 skipped, 15 warnings`. The preflight remains permanently
+non-authorizing:
+
+```text
+P3 ready=false:
+  trusted_team_signature
+  endpoint_security_entitlement
+  external_user_approval
+  kernel_read_isolation_attestation
+  os_enforced_review_sandbox
+  exact_sha_v2_rerun_authorization
+
+P4 ready=false:
+  all P3 blockers
+  authorized_module_a_run
+```
+
+This is the furthest safe local progression toward real P3/P4 validation.
+The production entry remains fail-closed and no registry, candidate bundle,
+verified result, terminal result, or production receipt was created.
