@@ -85,7 +85,103 @@ def _print_json(payload: dict[str, Any]) -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
-def _compact_player_summaries(players: list[Any]) -> list[dict[str, Any]]:
+def _compact_event_candidate_details(details: Any) -> list[dict[str, Any]]:
+    """Keep candidate evidence bounded in the default status response."""
+    if not isinstance(details, list):
+        return []
+    compact_details: list[dict[str, Any]] = []
+    for detail in details[:12]:
+        if not isinstance(detail, dict):
+            continue
+        compact: dict[str, Any] = {
+            "event_type": str(detail.get("event_type") or "unknown"),
+            "segment_id": detail.get("segment_id"),
+            "start_frame": detail.get("start_frame"),
+            "end_frame": detail.get("end_frame"),
+            "confidence": detail.get("confidence", 0.0),
+            "method": str(detail.get("method") or "unknown"),
+            "status": str(detail.get("status") or "candidate"),
+            "owner_global_player_id": str(detail.get("owner_global_player_id") or ""),
+            "owner_local_player_ids": [
+                str(item) for item in (detail.get("owner_local_player_ids") or [])[:8]
+            ],
+            "owner_rank": detail.get("owner_rank", 1),
+            "owner_score": detail.get("owner_score", 0.0),
+            "owner_clip_count": detail.get("owner_clip_count", 0),
+            "owner_action_match_count": detail.get("owner_action_match_count", 0),
+            "owner_avg_confidence": detail.get("owner_avg_confidence", 0.0),
+            "owner_nearest_frame_gap": detail.get("owner_nearest_frame_gap", 0),
+            "evidence": [str(item) for item in (detail.get("evidence") or [])[:6]],
+        }
+        compact_details.append(compact)
+    return compact_details
+
+
+def _event_candidate_details_by_owner(event_candidates: Any) -> dict[str, list[dict[str, Any]]]:
+    """Project top-level event candidates onto their rank-1 owner tracks."""
+    if not isinstance(event_candidates, list):
+        return {}
+    details_by_owner: dict[str, list[dict[str, Any]]] = {}
+    seen: set[tuple[str, Any, Any, str]] = set()
+    for candidate in event_candidates:
+        if not isinstance(candidate, dict):
+            continue
+        owners = candidate.get("owner_candidates")
+        if not isinstance(owners, list):
+            continue
+        owner = next(
+            (
+                item
+                for item in owners
+                if isinstance(item, dict) and item.get("rank") == 1
+            ),
+            None,
+        )
+        if owner is None:
+            continue
+        owner_id = str(owner.get("global_player_id") or "")
+        if not owner_id:
+            continue
+        event_type = str(candidate.get("event_type") or "unknown")
+        key = (event_type, candidate.get("start_frame"), candidate.get("end_frame"), owner_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        event_evidence = candidate.get("evidence") if isinstance(candidate.get("evidence"), list) else []
+        owner_evidence = owner.get("evidence") if isinstance(owner.get("evidence"), list) else []
+        details_by_owner.setdefault(owner_id, []).append(
+            {
+                "event_type": event_type,
+                "segment_id": candidate.get("segment_id"),
+                "start_frame": candidate.get("start_frame"),
+                "end_frame": candidate.get("end_frame"),
+                "confidence": candidate.get("confidence", 0.0),
+                "method": candidate.get("method"),
+                "status": candidate.get("status"),
+                "owner_global_player_id": owner_id,
+                "owner_local_player_ids": owner.get("local_player_ids") or [],
+                "owner_rank": owner.get("rank", 1),
+                "owner_score": owner.get("score", 0.0),
+                "owner_clip_count": owner.get("clip_count", 0),
+                "owner_action_match_count": owner.get("action_match_count", 0),
+                "owner_avg_confidence": owner.get("avg_confidence", 0.0),
+                "owner_nearest_frame_gap": owner.get("nearest_frame_gap", 0),
+                "evidence": [
+                    *event_evidence,
+                    *owner_evidence,
+                ],
+            }
+        )
+    return {
+        owner_id: _compact_event_candidate_details(details)
+        for owner_id, details in details_by_owner.items()
+    }
+
+
+def _compact_player_summaries(
+    players: list[Any],
+    event_candidate_details_by_owner: dict[str, list[dict[str, Any]]] | None = None,
+) -> list[dict[str, Any]]:
     """Keep status output useful for review without dumping raw analysis records."""
     compact_players: list[dict[str, Any]] = []
     for player in players:
@@ -94,6 +190,10 @@ def _compact_player_summaries(players: list[Any]) -> list[dict[str, Any]]:
         statistics = player.get("statistics")
         if not isinstance(statistics, dict):
             statistics = {}
+        compact_details = _compact_event_candidate_details(statistics.get("event_candidate_details"))
+        if not compact_details and event_candidate_details_by_owner:
+            player_id = str(player.get("global_player_id") or player.get("player_id") or "")
+            compact_details = event_candidate_details_by_owner.get(player_id, [])
         compact_players.append(
             {
                 "player_id": player.get("player_id"),
@@ -120,6 +220,7 @@ def _compact_player_summaries(players: list[Any]) -> list[dict[str, Any]]:
                     "estimated_fields": statistics.get("estimated_fields") or [],
                     "candidate_fields": statistics.get("candidate_fields") or [],
                     "event_candidate_counts": statistics.get("event_candidate_counts") or {},
+                    "event_candidate_details": compact_details,
                     "notes": statistics.get("notes") or [],
                 },
             }
@@ -133,6 +234,7 @@ def _print_status_summary(payload: dict[str, Any]) -> None:
     long_video = result.get("long_video") or {}
     players = long_video.get("players") or []
     merged_players = long_video.get("merged_players") or []
+    event_candidate_details_by_owner = _event_candidate_details_by_owner(long_video.get("event_candidates"))
     compact = {
         "task_id": payload.get("task_id"),
         "status": payload.get("status"),
@@ -143,8 +245,8 @@ def _print_status_summary(payload: dict[str, Any]) -> None:
         "source_counts": summary.get("source_counts"),
         "segment_count": len(long_video.get("segments") or []),
         "player_count": len(players),
-        "players": _compact_player_summaries(players),
-        "merged_players": _compact_player_summaries(merged_players),
+        "players": _compact_player_summaries(players, event_candidate_details_by_owner),
+        "merged_players": _compact_player_summaries(merged_players, event_candidate_details_by_owner),
         "audit_summary": long_video.get("audit_summary"),
         "scoreboard_summary": long_video.get("scoreboard_summary"),
     }

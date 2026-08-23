@@ -7,7 +7,7 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2269 passed, 5 skipped, 15 warnings`.
+- Current canonical full suite: `2270 passed, 5 skipped, 15 warnings`.
 - TASK-0258 focused selection: `338 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.
@@ -22,6 +22,10 @@ boundary between local diagnostics and externally authenticated proof.
   including identity candidates, action counts, and explicit statistic audit
   markers; raw records and VLM responses remain excluded. This is local
   inspection support and does not alter any platform or readiness gate.
+- CLI status now also maps top-level event candidates onto rank-1 owners as
+  bounded `statistics.event_candidate_details` (12 candidates per player and
+  6 evidence items per candidate). This is an audit projection only; it does
+  not alter inference or official statistics.
 - `statistics.event_candidate_counts` now carries rank-1 owner-matched local
   track block/rebound/steal candidates through the API result, confirmed merge
   view, offline reports, and CLI summary. It is explicitly candidate-only

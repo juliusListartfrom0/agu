@@ -116,6 +116,24 @@ def test_status_compact_summary_includes_player_identity_and_statistics(monkeypa
                                 "estimated_fields": ["points"],
                                 "candidate_fields": ["shot_attempts"],
                                 "event_candidate_counts": {"rebound_candidate": 1},
+                                "event_candidate_details": [
+                                    {
+                                        "event_type": "rebound_candidate",
+                                        "segment_id": 3,
+                                        "start_frame": 120,
+                                        "end_frame": 156,
+                                        "confidence": 0.35,
+                                        "status": "candidate_requires_miss_and_ball_confirmation",
+                                        "owner_global_player_id": "player_001",
+                                        "owner_local_player_ids": ["segment_3:player_4"],
+                                        "owner_rank": 1,
+                                        "owner_score": 0.81,
+                                        "owner_clip_count": 11,
+                                        "owner_action_match_count": 9,
+                                        "owner_nearest_frame_gap": 0,
+                                        "evidence": ["evidence-1", "evidence-2", "evidence-3", "evidence-4", "evidence-5", "evidence-6", "evidence-7"],
+                                    }
+                                ],
                             },
                         }
                     ],
@@ -138,8 +156,78 @@ def test_status_compact_summary_includes_player_identity_and_statistics(monkeypa
     assert player["statistics"]["status"] == "candidate"
     assert player["statistics"]["candidate_fields"] == ["shot_attempts"]
     assert player["statistics"]["event_candidate_counts"] == {"rebound_candidate": 1}
+    details = player["statistics"]["event_candidate_details"]
+    assert len(details) == 1
+    assert details[0]["event_type"] == "rebound_candidate"
+    assert details[0]["start_frame"] == 120
+    assert details[0]["end_frame"] == 156
+    assert details[0]["owner_score"] == 0.81
+    assert details[0]["owner_local_player_ids"] == ["segment_3:player_4"]
+    assert details[0]["evidence"] == [
+        "evidence-1",
+        "evidence-2",
+        "evidence-3",
+        "evidence-4",
+        "evidence-5",
+        "evidence-6",
+    ]
     assert "records" not in output
     assert "raw_response" not in output
+
+
+def test_status_compact_summary_maps_top_level_event_candidates_to_owner(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        cli,
+        "_request_json",
+        lambda method, url, payload=None: {
+            "task_id": "task-3",
+            "status": "completed",
+            "progress": 100,
+            "result": {
+                "long_video": {
+                    "players": [
+                        {
+                            "global_player_id": "player_002",
+                            "statistics": {},
+                        }
+                    ],
+                    "event_candidates": [
+                        {
+                            "event_type": "steal_candidate",
+                            "segment_id": 4,
+                            "start_frame": 400,
+                            "end_frame": 439,
+                            "confidence": 0.3,
+                            "method": "possession_switch_pressure_candidate_v1",
+                            "status": "candidate_requires_ball_touch_confirmation",
+                            "evidence": ["possession switched"],
+                            "owner_candidates": [
+                                {
+                                    "global_player_id": "player_002",
+                                    "local_player_ids": ["segment_4:player_2"],
+                                    "rank": 1,
+                                    "score": 0.77,
+                                    "clip_count": 8,
+                                    "action_match_count": 6,
+                                    "avg_confidence": 0.68,
+                                    "nearest_frame_gap": 1,
+                                    "evidence": ["pressure action"],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            },
+        },
+    )
+
+    assert cli.main(["status", "task-3"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    detail = payload["players"][0]["statistics"]["event_candidate_details"][0]
+    assert detail["event_type"] == "steal_candidate"
+    assert detail["start_frame"] == 400
+    assert detail["owner_global_player_id"] == "player_002"
+    assert detail["owner_score"] == 0.77
 
 
 def test_evaluate_cli_writes_outputs(tmp_path: Path, capsys) -> None:

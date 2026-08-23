@@ -170,6 +170,9 @@ rank-1 owner 分数和证据，便于从 Markdown 或 roster JSON 回看候选�
 `status` 默认输出紧凑摘要，其中 `players[]` 会列出每位球员的身份候选、动作计数、
 审查计数和统计审计字段；`merged_players[]` 单独表示已确认合并视图。CLI 不输出原始
 `records[]` 或 VLM 原始响应，便于直接查看结果并保持输出可控。
+当结果包含 `long_video.event_candidates[]` 时，`status` 会把每条候选映射到
+rank-1 owner，并在 `statistics.event_candidate_details` 中保留帧区间、分段、状态、
+owner 分数和有界证据；每位球员最多输出 12 条候选、每条最多 6 条 evidence。
 需要查看完整匿名 global-track 统计时，可省略 `--max-players` 并加入
 `--summary-only`；该模式只写 Markdown/roster JSON，不提取截图、contact sheet 或证据视频。
 
@@ -840,6 +843,9 @@ overlap across local tracks, and does not change official statistic fields.
 frame range, segment, event confidence, rank-1 owner score, and evidence for
 Markdown or roster-JSON audit. It remains candidate evidence and is not an
 official statistic.
+The default CLI `status` summary maps top-level `long_video.event_candidates[]`
+to each rank-1 owner using the same bounded detail view: at most 12 candidates
+per player and 6 evidence items per candidate.
 With `--max-players`, `--include-event-candidate-players` keeps event-candidate
 owners in the bounded roster when capacity allows and records omitted owners in
 `summary.json`.

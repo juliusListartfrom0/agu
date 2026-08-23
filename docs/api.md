@@ -375,6 +375,13 @@ such as `block_candidate`, `rebound_candidate`, and `steal_candidate`. These
 counts are attribution evidence only, may overlap across local tracks, and do
 not change the official statistic fields.
 
+The default CLI `status` summary additionally projects top-level
+`long_video.event_candidates[]` onto each rank-1 owner as bounded
+`statistics.event_candidate_details`. It retains event type, segment, frame
+range, confidence, status, owner score, and evidence; the CLI caps this view at
+12 candidates per player and 6 evidence items per candidate. This projection
+is for local auditability and does not change the API's official statistics.
+
 `result.long_video.scoreboard_summary` is populated when
 `scoreboard_audit=true` (enabled by CLI `accurate` and `vlm-full` presets). It
 contains sampled scoreboard checkpoints plus the latest readable final score:

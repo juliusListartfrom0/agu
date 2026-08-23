@@ -2069,6 +2069,10 @@
 - [x] 刷新 P2/P3/P4 本地验证：TASK-0258 全部聚焦测试 `338 passed`，P3 回放 `7 passed, 43 deselected`，P4 守卫 `1 passed`；最新 `real_validation_preflight` 仍为 `P3 ready=false`、`P4 ready=false`，P2 仍为 `blocked_external_authorization`。
 - [x] 对全视频结果的 top-8 身份重复候选执行本地 `qwen3-vl:2b` 离线复核：8 个响应中 7 个可解析、1 个非 JSON、0 个通过 `is_same_player=true`/`0.78` 合并门槛；修正非 JSON 响应错误标记为 `available=true` 的审计 bug，新增回归测试，Hybrid `108 passed`、完整测试 `2266 passed, 5 skipped, 15 warnings`。未改变匿名身份、准确率或 P2/P3/P4/P5 状态。
 - [x] 报告链路新增 `statistics.event_candidate_details`，保留事件类型、帧区间、分段、候选置信度、rank-1 owner 分数、状态和证据；目标视频 `--summary-only` v3 报告含 `504` 个匿名轨迹、`13` 个受影响报告和 `15` 条明细，无媒体资产。新增回归覆盖，完整测试 `2269 passed, 5 skipped, 15 warnings`；不改变正式统计、身份准确率或 P2/P3/P4/P5 状态。
+- [x] CLI `status` 从顶层 `long_video.event_candidates[]` 将 rank-1 owner 映射到有界的
+  `statistics.event_candidate_details`（每球员最多 12 条、每条最多 6 条 evidence）；新增 CLI 回归覆盖，
+  不改变 API 推理、正式统计或 P2/P3/P4/P5 状态；CLI/报告焦点测试 `123 passed`，完整测试
+  `2270 passed, 5 skipped, 15 warnings`，本地服务 Hook 与 Harness 通过。
 - [x] 为 `agu report` 增加可选 `--include-event-candidate-players`：在 `--max-players` 截断时优先保留盖帽/篮板/抢断候选归属轨迹，并在 `summary.json` 记录遗漏候选；新增报告回归测试，未改变推理或正式统计。
 - [x] 用新选项生成目标视频报告 `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_candidate_coverage/`：top-18 中保留全部 15 个事件候选归属轨迹，`event_candidate_players_omitted=[]`。
 - [x] 增加 `agu report --summary-only` 并生成 `analysis_outputs/local_vlm_qwen3vl2b_full_summary_report_v2/`：完整输出 504 个匿名 global-track Markdown/统计条目，不生成媒体资产，15 个事件候选归属全部保留。

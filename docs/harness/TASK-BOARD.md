@@ -194,8 +194,10 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > Compact CLI player summary (2026-08-23): the default `app.cli status` output
 > now exposes bounded `players[]` and `merged_players[]` views with identity
 > candidates, action counts, review counts, box-score estimates, and explicit
-> `status`/`estimated_fields`/`candidate_fields` markers. Raw `records[]` and
-> VLM responses remain excluded. Full suite passed `2264` with `5 skipped`
+> `status`/`estimated_fields`/`candidate_fields` markers. It also maps
+> top-level event candidates onto rank-1 owners as bounded
+> `statistics.event_candidate_details` (12 candidates/player, 6 evidence items
+> each). Raw `records[]` and VLM responses remain excluded. The latest full suite passed `2270` with `5 skipped`
 > and `15 warnings`; the local FastAPI health/ready, 422 contract, and VLM-off
 > task hook completed successfully. This improves local inspection only and
 > does not change P2/P3/P4/P5 authority.
