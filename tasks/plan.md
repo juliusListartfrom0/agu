@@ -2392,5 +2392,8 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
   fail-closed 跳过，不中断整段本地分析。
 - [x] 通过 Face identity `11 passed`、Hybrid analysis `104 passed`、完整测试 `2256 passed, 5 skipped,
   15 warnings`、Ruff、编译、Harness 与 FastAPI local curl hook。
+- [x] 当前分支重放 TASK-0258 本地验收：`333` focused tests、P3 `7 passed/43 deselected`、P4 `1 passed`、
+  完整测试 `2256 passed, 5 skipped, 15 warnings`、Harness 与 FastAPI `/health`/`/ready`/VLM-off task
+  hook 均通过；探针仍为 `blocked_external_authorization`，未改变 P2/P3/P4/P5 状态。
 - [ ] 仍需独立权利 ledger、source-disjoint roster/held-out 数据与外部权重/平台审查；不据此宣称 80% 身份准确率、
   P5 readiness 或改变 P2/P3/P4 外部授权状态。

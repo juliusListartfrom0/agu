@@ -57,7 +57,7 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > `production_capability=false`/`p5_ready=false`. The focused TASK-0258 suite
 > passed `333` tests, the P3 review-only graph passed `7` with `43` deselected,
 > and the P4 admission guard passed `1`. The latest canonical full suite is
-> `2254 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
+> `2256 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
 > handoff preflight is covered by eleven tests, including host-app nesting, and remains explicitly
 > non-authorizing. No P2/P3/P4/P5 authority changed.
 
@@ -79,6 +79,14 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > held-out evaluator call without `--readiness-report` failed closed before
 > scoring. The development result is not a real-video or production accuracy
 > claim; P5 remains `not_ready`.
+
+> Current-branch acceptance refresh (2026-08-23): the complete `tests/test_task0258*.py`
+> selection passed `333`; P3 review-only replay passed `7` with `43 deselected`;
+> P4 guarded orchestration passed `1`; the full AGU suite passed `2256` with
+> `5 skipped` and `15 warnings`; Harness passed. The local FastAPI hook returned
+> `/health=200`, `/ready=200`, and task `75875d744cbd43ea9a28722eaafc7120`
+> completed with `progress=100` and `error=null`. The probe remained
+> `blocked_external_authorization`, and no P2/P3/P4/P5 authority changed.
 
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports

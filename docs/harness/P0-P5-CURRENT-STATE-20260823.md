@@ -5,6 +5,19 @@ plan. It is not a P2/P3/P4/P5 completion receipt. Historical run counts remain
 in their dated receipts; this file records the latest checked evidence and the
 boundary between local diagnostics and externally authenticated proof.
 
+## Fresh local recheck — 2026-08-23
+
+- Current canonical full suite: `2256 passed, 5 skipped, 15 warnings`.
+- TASK-0258 focused selection: `333 passed`.
+- P3 review-only replay: `7 passed, 43 deselected`.
+- P4 guarded pipeline: `1 passed`.
+- Harness: passed.
+- FastAPI hook: `/health=200`, `/ready=200`; task
+  `75875d744cbd43ea9a28722eaafc7120` completed with `progress=100` and
+  `error=null`.
+- Capability probe remains `blocked_external_authorization`; no platform or
+  production authority changed.
+
 ## Gate matrix
 
 | Phase | Current result | Evidence | What remains open |
@@ -57,7 +70,7 @@ is made.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `1.91
+The current read-only memory check reports aggregate Codex RSS of about `2.10
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
@@ -73,7 +86,7 @@ field and a two-frame `examples/adam.mp4` request. An invalid
 /health -> 200 {"status":"ok"}
 /ready  -> 200 {"status":"ready"}
 invalid_vlm_mode -> 422
-task_id=1feacc3fdc0c406ba35471f922c8492e
+task_id=75875d744cbd43ea9a28722eaafc7120
 final status=completed progress=100 error=null
 ```
 
