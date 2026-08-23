@@ -34,6 +34,40 @@ boundary between local diagnostics and externally authenticated proof.
   and exact-SHA rerun authorization; P4 additionally lacks an authorized
   Module-A run.
 
+## Supplied target-video local VLM replay — 2026-08-23
+
+The full local task `06305e48de8b4a458f5b75e0c2fb120a` completed against
+`/Users/ppt/Movies/2026-07-04 150151.mov` using the installed Ollama
+`qwen3-vl:2b` model. It processed `30` overlapped segments covering `805.3s`
+in `1966.4s`, returned `540` segment-level player tracks, and emitted `15`
+rank-1 owner-matched event candidates: `5` block, `5` rebound, and `5` steal.
+No confirmed cross-segment identity merge was produced
+(`merged_players=0`), so the players remain anonymous local tracks rather than
+named roster members.
+
+The segment VLM audit returned `28` passes, `2` low-confidence warnings, and
+`0` failures. The scoreboard audit ended at `8-9` (`17` total points). A
+bounded offline report was generated for the top `18` tracks; its official
+box-score fields remain confirmation-gated and its assist/action values are
+explicitly marked as estimates or candidates. The report is not a player
+identity or accuracy result.
+
+Artifacts:
+
+- `analysis_outputs/local_vlm_qwen3vl2b_event_audit_latest.json` — task
+  response envelope.
+- `analysis_outputs/local_vlm_qwen3vl2b_event_audit_analysis.json` — extracted
+  analysis result used by the report builder.
+- `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_v1/` — Markdown,
+  roster JSON, screenshots, contact sheets, and evidence clips for the bounded
+  top-18 report.
+
+This run is useful for local pipeline and auditability validation only. It does
+not satisfy the independent held-out accuracy gate, does not create Endpoint
+Security or kernel evidence, and does not change P2
+`blocked_external_authorization`, P3 `review_only_only`, P4 `synthetic_only`,
+or P5 `not_ready`.
+
 ## Gate matrix
 
 | Phase | Current result | Evidence | What remains open |
@@ -103,7 +137,7 @@ as a direct gallery match.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `2.1
+The current read-only memory check reports aggregate Codex RSS of about `1.5
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
@@ -145,16 +179,19 @@ change the P2 external-authorization or P5 readiness gates.
 
 ## Next actions
 
-1. Continue local tests, review-only simulation, and fail-closed boundary work.
-2. The local P2/P3/P4 continuation receipt is
+1. Treat the local P2 implementation/control work as complete for the current
+   machine, while retaining the P2 platform projection as externally blocked.
+2. Continue local tests, the supplied-video report/review loop, review-only
+   simulation, and fail-closed boundary work.
+3. The local P2/P3/P4 continuation receipt is
    `docs/specs/TASK-0258-temporal-canary/local-p2-p3-p4-verification-2026-08-23.md`;
    its synthetic P4 output is temporary diagnostic evidence only.
-3. Do not issue P3/P4 authority or promote P5 evidence from local artifacts.
-4. If the external gate is later pursued, obtain the authorized Team,
+4. Do not issue P3/P4 authority or promote P5 evidence from local artifacts.
+5. If the external gate is later pursued, obtain the authorized Team,
    Endpoint Security entitlement, signed System Extension, user approval, and
    authenticated read-isolation evidence listed in
    `TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
-5. For face identity, obtain rights-cleared, hash-disjoint enrollment media
+6. For face identity, obtain rights-cleared, hash-disjoint enrollment media
    and independently labeled held-out queries before making an accuracy claim.
 
 ## Source receipts

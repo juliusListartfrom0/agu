@@ -41,6 +41,21 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 ## In Progress
 
+> Supplied target-video local VLM replay (2026-08-23): the single FastAPI
+> task `06305e48de8b4a458f5b75e0c2fb120a` completed against
+> `/Users/ppt/Movies/2026-07-04 150151.mov` with the locally installed
+> `qwen3-vl:2b` model. It processed 30 overlapped segments over `805.3s` in
+> `1966.4s`, returned `540` segment-level player tracks and `15` rank-1-owned
+> event candidates (`5` block, `5` rebound, `5` steal), and produced no
+> confirmed cross-segment merges (`merged_players=0`). The segment VLM audit
+> had `28` passes, `2` low-confidence warnings, and `0` failures; scoreboard
+> OCR/VLM audit ended at `8-9` with `17` total points. The bounded report
+> exported the top `18` anonymous tracks with explicit estimate/candidate
+> markers. This is local diagnostic evidence only: it does not identify real
+> players, establish technical-stat accuracy, create P2/P3/P4 authority, or
+> change P5 readiness. Artifacts are under
+> `analysis_outputs/local_vlm_qwen3vl2b_event_audit_*`.
+
 > API contract boundary hardening (2026-08-23): `AnalysisRequest` now uses
 > `extra="forbid"` and a closed `vlm_mode` enum, so stale/misspelled fields
 > and unsupported VLM modes are rejected with HTTP 422 before a task is

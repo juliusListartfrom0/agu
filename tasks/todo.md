@@ -2064,5 +2064,8 @@
   回退到 `shoot` action count。报告测试与 CLI 相邻测试 `10 passed`，未改变推理、准确率或 P2/P3/P4/P5 状态。
 - [x] CLI `status` 默认摘要新增紧凑 `players[]`/`merged_players[]` 球员身份与统计审计视图，保留候选/估计边界且不输出原始 records/VLM 响应；全量测试 `2264 passed, 5 skipped, 15 warnings`，本地 FastAPI hook 与 Harness 通过。
 - [x] 长视频球员统计新增 `statistics.event_candidate_counts`，按 rank-1 owner 映射记录局部轨迹上的盖帽/篮板/抢断候选，并传播到确认合并、Markdown/index/roster JSON 与 CLI；正式统计字段仍需事件确认。Hybrid `107`、报告 `6`、CLI `5`、全量 `2265 passed, 5 skipped, 15 warnings`，FastAPI hook 通过。
+- [x] 使用本机 `qwen3-vl:2b` 对 `/Users/ppt/Movies/2026-07-04 150151.mov` 完成唯一一次全视频本地 VLM 回放：任务 `06305e48de8b4a458f5b75e0c2fb120a`，30 个分段、805.3 秒、540 个匿名分段轨迹、15 个事件候选（盖帽/篮板/抢断各 5），VLM 审计 28 通过/2 低置信度警告/0 失败，比分审计 8-9；未产生确认合并身份，未改变 P2/P3/P4/P5 状态。
+- [x] 生成受控 top-18 匿名球员报告 `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_v1/`，保留官方统计、估计字段和事件候选边界；报告不作为姓名识别、真实技术统计准确率或生产证据。
+- [x] 刷新 P2/P3/P4 本地验证：TASK-0258 全部聚焦测试 `338 passed`，P3 回放 `7 passed, 43 deselected`，P4 守卫 `1 passed`；最新 `real_validation_preflight` 仍为 `P3 ready=false`、`P4 ready=false`，P2 仍为 `blocked_external_authorization`。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。
