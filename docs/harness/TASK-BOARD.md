@@ -55,11 +55,23 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > `compile_ok=true`, ad-hoc, without entitlement, approval, or kernel
 > attestation; the synthetic simulation remains
 > `production_capability=false`/`p5_ready=false`. The focused TASK-0258 suite
-> passed `333` tests, the P3 review-only graph passed `7` with `43` deselected,
+> passed `337` tests, the P3 review-only graph passed `7` with `43` deselected,
 > and the P4 admission guard passed `1`. The latest canonical full suite is
-> `2256 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
+> `2260 passed, 5 skipped, 15 warnings`. The new System Extension layout-only
 > handoff preflight is covered by eleven tests, including host-app nesting, and remains explicitly
 > non-authorizing. No P2/P3/P4/P5 authority changed.
+
+> Unified TASK-0258 local acceptance (2026-08-23):
+> `scripts/task0258_local_acceptance.py --json` passed the capability probe,
+> review-only synthetic simulation, P3 replay, and P4 admission guard under
+> command-set SHA
+> `7110fc188083d3c173b36ada18c180f427ccfcd25b83ad61a09a5f244981ee21`.
+> The report is `evidence_class=local_acceptance_only` and fixes
+> `production_capability=false`, `p5_ready=false`, and
+> `authorization_issued=false`; it projects P2 as
+> `blocked_external_authorization`, P3 as `review_only_only`, P4 as
+> `synthetic_only`, and P5 as `not_ready`. The durable receipt is
+> `docs/specs/TASK-0258-temporal-canary/local-acceptance-2026-08-23.md`.
 
 > Local P2/P3/P4 continuation (2026-08-23): the bounded P2 control selection
 > passed `77` tests, including capability classification, transcript and
@@ -81,8 +93,8 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > claim; P5 remains `not_ready`.
 
 > Current-branch acceptance refresh (2026-08-23): the complete `tests/test_task0258*.py`
-> selection passed `333`; P3 review-only replay passed `7` with `43 deselected`;
-> P4 guarded orchestration passed `1`; the full AGU suite passed `2256` with
+> selection passed `337`; P3 review-only replay passed `7` with `43 deselected`;
+> P4 guarded orchestration passed `1`; the full AGU suite passed `2260` with
 > `5 skipped` and `15 warnings`; Harness passed. The local FastAPI hook returned
 > `/health=200`, `/ready=200`, and task `75875d744cbd43ea9a28722eaafc7120`
 > completed with `progress=100` and `error=null`. The probe remained

@@ -2046,7 +2046,10 @@
 
 - [x] FaceNet/VGGFace2 适配器对空、非法形状和 OpenCV 拒绝的对齐 crop fail-closed 跳过，避免单个坏检测
   中断本地分析任务。
-- [x] Face identity `11 passed`、Hybrid analysis `104 passed`、完整测试 `2256 passed, 5 skipped,
+- [x] Face identity `11 passed`、Hybrid analysis `104 passed`、完整测试 `2260 passed, 5 skipped,
   15 warnings`、Ruff、编译、Harness 与 FastAPI local curl hook 均通过。
+- [x] TASK-0258 统一本地验收聚合器通过：focused `337`、P3 `7/43`、P4 `1`、完整测试 `2260 passed,
+  5 skipped, 15 warnings`；报告固定为 local-only/non-authorizing，P2 仍为
+  `blocked_external_authorization`，P3/P4 为 review-only/synthetic-only，P5 为 `not_ready`。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。

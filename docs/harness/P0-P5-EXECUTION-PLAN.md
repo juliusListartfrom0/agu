@@ -240,12 +240,21 @@ model execution or readiness transition.
       external authorization blocker; it is not a P2 completion receipt.
 - [x] Refresh the repository-local P2 receipt on 2026-08-23:
       `docs/specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md`.
-      The latest focused TASK-0258 suite is `333 passed` and the latest full
-      suite is `2256 passed, 5 skipped, 15 warnings`; the capability probe and
-      simulation remain fail-closed with no entitlement, approval, or kernel
-      attestation. The signed-artifact probe also rejects symlinked parent
-      paths, and the read-only host check reports `systemextensionsctl list`
-      → `0 extension(s)`. This is still local evidence, not the platform gate.
+      The latest focused TASK-0258 suite is `337 passed` and the latest full
+      suite is `2260 passed, 5 skipped, 15 warnings`; the unified local
+      acceptance report also passes. The capability probe and simulation remain
+      fail-closed with no entitlement, approval, or kernel attestation. The
+      signed-artifact probe also rejects symlinked parent paths, and the
+      read-only host check reports `systemextensionsctl list` → `0 extension(s)`.
+      This is still local evidence, not the platform gate.
+- [x] Add the bounded local acceptance aggregator
+      `scripts/task0258_local_acceptance.py` and its contract tests. It runs
+      the diagnostic probe, review-only synthetic simulation, P3 graph replay,
+      and P4 admission guard under one command-set hash. Its report is fixed to
+      `evidence_class=local_acceptance_only`, `production_capability=false`,
+      `p5_ready=false`, and `authorization_issued=false`; it cannot issue P2,
+      P3, P4, or P5 authority. See
+      `docs/specs/TASK-0258-temporal-canary/local-acceptance-2026-08-23.md`.
 - [x] Add the local System Extension handoff preflight:
       `scripts/validate_task0258_system_extension_layout.py` checks only the
       future `.systemextension` bundle layout and, when given

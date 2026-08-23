@@ -7,11 +7,14 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2256 passed, 5 skipped, 15 warnings`.
-- TASK-0258 focused selection: `333 passed`.
+- Current canonical full suite: `2260 passed, 5 skipped, 15 warnings`.
+- TASK-0258 focused selection: `337 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.
 - Harness: passed.
+- Unified local acceptance report: `local_acceptance_passed=true`,
+  `evidence_class=local_acceptance_only`, command-set SHA
+  `7110fc188083d3c173b36ada18c180f427ccfcd25b83ad61a09a5f244981ee21`.
 - FastAPI hook: `/health=200`, `/ready=200`; task
   `75875d744cbd43ea9a28722eaafc7120` completed with `progress=100` and
   `error=null`.
@@ -24,7 +27,7 @@ boundary between local diagnostics and externally authenticated proof.
 | --- | --- | --- | --- |
 | P0 | Complete | Repository state, Harness, focused checks, and documentation are synchronized on the current worktree | None within P0 scope |
 | P1 | Complete | Sealed independent fresh-context receipt at `46c35e6`: `Critical=0`, `Required=0`, `Optional=0` | Does not authorize P2 or production execution |
-| P2 | Local diagnostics pass; platform gate blocked | `333` focused TASK-0258 tests; bounded local P2 control selection `77 passed` (including the `49` FD/worker subset); probe compiles but is ad-hoc; layout-only bundle preflight is covered; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
+| P2 | Local diagnostics pass; platform gate blocked | `337` focused TASK-0258 tests; bounded local P2 control selection `77 passed` (including the `49` FD/worker subset); unified local acceptance report passes; probe compiles but is ad-hoc; layout-only bundle preflight is covered; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
 | P3 | Review-only replay pass; local binding rechecked | Rechecked `7 passed, 43 deselected`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
 | P4 | Admission guard and synthetic-only orchestration pass | Unauthorized production invocation fails before writes; temporary synthetic path completes candidate/bundle/result assertions | One externally authorized Module-A run and terminal/publication receipts |
 | P5 | Not ready | Dated readiness audit; source and causal/VLM gates remain open | Rights-cleared production-distinct source, independent label-hidden causal evidence, per-source held-production P/R ≥ `0.85`, independent-VLM evidence |
@@ -51,6 +54,12 @@ future bundle topology, including optional host-app nesting, and returns
 `evidence_class=layout_only` with `production_capability=false`; it cannot mint
 signing, entitlement, approval, or kernel evidence.
 
+The unified local acceptance command is
+`./.venv/bin/python scripts/task0258_local_acceptance.py --json`. It combines
+the capability probe, synthetic simulation, P3 review-only replay, and P4
+admission-guard test. A passing report is intentionally non-authorizing and
+keeps P2 blocked, P3 review-only, P4 synthetic-only, and P5 not ready.
+
 ## Face identity readiness boundary
 
 The optional FaceNet/VGGFace2 screen remains diagnostic. Development data
@@ -70,7 +79,7 @@ is made.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `2.10
+The current read-only memory check reports aggregate Codex RSS of about `1.70
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
