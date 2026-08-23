@@ -265,6 +265,56 @@ def test_build_player_markdown_reports_summary_only_skips_media_assets(tmp_path:
     assert not (tmp_path / "reports" / "assets").exists()
 
 
+def test_build_player_markdown_reports_preserves_event_candidate_details(tmp_path: Path) -> None:
+    video_path = tmp_path / "sample.mp4"
+    _write_sample_video(video_path)
+    analysis = _sample_analysis()
+    analysis["long_video"]["event_candidates"] = [
+        {
+            "event_type": "steal_candidate",
+            "player_id": "player_001",
+            "segment_id": 0,
+            "start_frame": 100,
+            "end_frame": 132,
+            "confidence": 0.30,
+            "method": "possession_switch_pressure_candidate_v1",
+            "status": "candidate_requires_ball_touch_confirmation",
+            "evidence": ["possession changed after pressure"],
+            "owner_candidates": [
+                {
+                    "global_player_id": "player_001",
+                    "local_player_ids": ["segment_0:player_1"],
+                    "rank": 1,
+                    "score": 0.88,
+                    "clip_count": 1,
+                    "action_match_count": 1,
+                    "avg_confidence": 0.81,
+                    "nearest_frame_gap": 2,
+                    "evidence": ["rank-1 owner match"],
+                }
+            ],
+        }
+    ]
+
+    summary = build_player_markdown_reports(
+        analysis=analysis,
+        video_path=str(video_path),
+        output_dir=str(tmp_path / "reports"),
+        summary_only=True,
+    )
+
+    details = summary["reports"][0]["stats"]["event_candidate_details"]
+    assert details[0]["event_type"] == "steal_candidate"
+    assert details[0]["start_frame"] == 100
+    assert details[0]["end_frame"] == 132
+    assert details[0]["owner_score"] == 0.88
+    markdown = Path(summary["reports"][0]["markdown"]).read_text(encoding="utf-8")
+    assert "Event Candidate Details" in markdown
+    assert "100-132" in markdown
+    roster = Path(summary["roster_json"]).read_text(encoding="utf-8")
+    assert '"event_candidate_details": [' in roster
+
+
 def test_build_player_markdown_reports_filters_vlm_non_players(tmp_path: Path) -> None:
     video_path = tmp_path / "sample.mp4"
     _write_sample_video(video_path)

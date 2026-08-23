@@ -41,6 +41,13 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 ## In Progress
 
+> Event-candidate detail audit (2026-08-23): the report builder now preserves
+> candidate event type, frame range, segment, confidence, rank-1 owner score,
+> status, and evidence in per-player Markdown and roster JSON. The target-video
+> summary-only rerun contains `15` detail rows across `13` of `504` anonymous
+> reports, with no media assets. These rows remain candidate-only and do not
+> change official statistics or P2/P3/P4/P5 authority.
+
 > Full anonymous-track summary report (2026-08-23): `agu report --summary-only`
 > now writes statistics-only Markdown and roster JSON without extracting media
 > assets. Applied to the target video, it generated `504` unique global-track

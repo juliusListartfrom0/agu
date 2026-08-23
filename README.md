@@ -161,6 +161,9 @@ python -m app.cli report \
 它们不会把投篮动作自动升级为命中、得分或正式 box score。
 `statistics.event_candidate_counts` 另外记录按球员归属的篮板/盖帽/抢断候选，
 但它只是事件归属证据，可能在局部轨迹间重叠，不会改变正式统计字段。
+`statistics.event_candidate_details` 进一步保留候选事件的帧区间、分段、事件置信度、
+rank-1 owner 分数和证据，便于从 Markdown 或 roster JSON 回看候选归属；它仍是候选证据，
+不会把候选升级为正式技术统计。
 当设置 `--max-players` 时，`--include-event-candidate-players` 会在容量允许时
 优先保留带有这些事件候选的匿名轨迹，并在 `summary.json` 中记录仍被截断的候选。
 
@@ -833,6 +836,10 @@ made shot, points, or an official box score.
 `statistics.event_candidate_counts` separately records per-player block,
 rebound, and steal candidates; it is actor-attribution evidence only, may
 overlap across local tracks, and does not change official statistic fields.
+`statistics.event_candidate_details` additionally retains each candidate's
+frame range, segment, event confidence, rank-1 owner score, and evidence for
+Markdown or roster-JSON audit. It remains candidate evidence and is not an
+official statistic.
 With `--max-players`, `--include-event-candidate-players` keeps event-candidate
 owners in the bounded roster when capacity allows and records omitted owners in
 `summary.json`.

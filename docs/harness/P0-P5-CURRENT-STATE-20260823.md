@@ -7,7 +7,7 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2266 passed, 5 skipped, 15 warnings`.
+- Current canonical full suite: `2269 passed, 5 skipped, 15 warnings`.
 - TASK-0258 focused selection: `338 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.
@@ -27,6 +27,10 @@ boundary between local diagnostics and externally authenticated proof.
   view, offline reports, and CLI summary. It is explicitly candidate-only
   evidence and may overlap across local tracks; official statistic fields
   remain confirmation-gated.
+- Offline reports now also retain `statistics.event_candidate_details` with
+  candidate frame ranges, segment IDs, event confidence, rank-1 owner scores,
+  and evidence. This improves local auditability only and does not alter API
+  inference or official statistics.
 - Capability probe remains `blocked_external_authorization`; no platform or
   production authority changed.
 - The acceptance report now emits a non-authorizing `real_validation_preflight`:
@@ -68,6 +72,10 @@ Artifacts:
   `--summary-only` full anonymous-track report: `504` unique global IDs,
   `504` Markdown/statistics entries, no media asset directory, and all `15`
   event-candidate owners retained.
+- `analysis_outputs/local_vlm_qwen3vl2b_full_summary_report_v3/` — refreshed
+  `--summary-only` report with the same `504` anonymous global IDs and no media
+  asset directory; `13` reports contain `15` event-candidate detail rows, each
+  carrying frame range, segment, confidence, owner score, status, and evidence.
 
 This run is useful for local pipeline and auditability validation only. It does
 not satisfy the independent held-out accuracy gate, does not create Endpoint
@@ -80,6 +88,9 @@ The report builder now exposes the explicit
 retained all `15` candidate-owner tracks within the `18`-player cap and wrote
 an empty `event_candidate_players_omitted` list. This changes only report
 selection/audit visibility; it does not change inference or official stats.
+The full summary-only rerun additionally exposes the candidate detail rows in
+each affected player report and roster JSON. They remain anonymous local-track
+evidence and do not establish player names, accuracy, or production authority.
 
 ## Local VLM identity-merge audit — 2026-08-23
 

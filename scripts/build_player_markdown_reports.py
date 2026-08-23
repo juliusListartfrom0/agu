@@ -84,6 +84,11 @@ def build_player_markdown_reports(
             grouped_records[global_id].append(record)
 
     players = _aggregate_global_players(player_summaries)
+    players = _attach_event_candidate_details(
+        players=players,
+        source_players=player_summaries,
+        event_candidates=long_video.get("event_candidates") or [],
+    )
     players.sort(key=lambda item: item["clip_count"], reverse=True)
     dedupe_summary: Dict[str, Any] = {
         "enabled": bool(dedupe_players),
@@ -312,6 +317,7 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
                 "estimated_fields": [],
                 "candidate_fields": [],
                 "event_candidate_counts": Counter(),
+                "event_candidate_details": [],
                 "statistics_notes": [],
                 "identity_confidences": [],
                 "identity_evidence": [],
@@ -379,6 +385,7 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
                     "estimated_fields": list(item["estimated_fields"]),
                     "candidate_fields": list(item["candidate_fields"]),
                     "event_candidate_counts": dict(sorted(item["event_candidate_counts"].items())),
+                    "event_candidate_details": list(item["event_candidate_details"]),
                     "notes": list(dict.fromkeys(item["statistics_notes"])),
                 },
                 "identity_confidence_avg": sum(confidences) / len(confidences) if confidences else 0.0,
@@ -386,6 +393,73 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
             }
         )
     return aggregated
+
+
+def _attach_event_candidate_details(
+    players: List[Dict[str, Any]],
+    source_players: List[Dict[str, Any]],
+    event_candidates: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Attach rank-1 event-owner evidence to the human-facing report stats."""
+    source_to_report: Dict[str, str] = {}
+    for player in players:
+        report_id = str(player["global_player_id"])
+        source_to_report[report_id] = report_id
+    for source in source_players:
+        source_id = source.get("global_player_id") or source.get("player_id")
+        if not source_id:
+            continue
+        report_id = source_to_report.get(str(source_id), str(source_id))
+        for merged_id in source.get("merged_from_global_player_ids") or [source_id]:
+            source_to_report[str(merged_id)] = report_id
+
+    players_by_id = {str(player["global_player_id"]): player for player in players}
+    details_by_report: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    seen: set[tuple[str, int, int, str]] = set()
+    for event in event_candidates:
+        owners = event.get("owner_candidates") or []
+        owner = next((item for item in owners if int(item.get("rank") or 0) == 1), None)
+        if owner is None:
+            continue
+        owner_global_id = str(owner.get("global_player_id") or "")
+        report_id = source_to_report.get(owner_global_id, owner_global_id)
+        if not report_id or report_id not in players_by_id:
+            continue
+        event_type = str(event.get("event_type") or "unknown")
+        start_frame = int(event.get("start_frame") or 0)
+        end_frame = int(event.get("end_frame") or 0)
+        key = (event_type, start_frame, end_frame, report_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        details_by_report[report_id].append(
+            {
+                "event_type": event_type,
+                "segment_id": event.get("segment_id"),
+                "start_frame": start_frame,
+                "end_frame": end_frame,
+                "confidence": float(event.get("confidence") or 0.0),
+                "method": str(event.get("method") or "unknown"),
+                "status": str(event.get("status") or "candidate"),
+                "owner_global_player_id": owner_global_id,
+                "owner_local_player_ids": list(owner.get("local_player_ids") or []),
+                "owner_rank": int(owner.get("rank") or 1),
+                "owner_score": float(owner.get("score") or 0.0),
+                "owner_clip_count": int(owner.get("clip_count") or 0),
+                "owner_action_match_count": int(owner.get("action_match_count") or 0),
+                "owner_avg_confidence": float(owner.get("avg_confidence") or 0.0),
+                "owner_nearest_frame_gap": int(owner.get("nearest_frame_gap") or 0),
+                "evidence": list(dict.fromkeys([
+                    *(event.get("evidence") or []),
+                    *(owner.get("evidence") or []),
+                ])),
+            }
+        )
+
+    for player in players:
+        details = details_by_report.get(str(player["global_player_id"]), [])
+        player.setdefault("statistics", {})["event_candidate_details"] = details
+    return players
 
 
 def _dedupe_report_players(
@@ -489,6 +563,9 @@ def _normalize_statistics(stats: Dict[str, Any]) -> Dict[str, Any]:
         for event_type, count in sorted((stats.get("event_candidate_counts") or {}).items())
         if int(count or 0) > 0
     }
+    normalized["event_candidate_details"] = _normalize_event_candidate_details(
+        stats.get("event_candidate_details") or []
+    )
     normalized["notes"] = [str(note) for note in (stats.get("notes") or [])]
     return normalized
 
@@ -512,7 +589,59 @@ def _merge_statistics(left: Dict[str, Any], right: Dict[str, Any]) -> Dict[str, 
     event_candidate_counts = Counter(left_stats.get("event_candidate_counts") or {})
     event_candidate_counts.update(right_stats.get("event_candidate_counts") or {})
     merged["event_candidate_counts"] = dict(sorted(event_candidate_counts.items()))
+    merged["event_candidate_details"] = _merge_event_candidate_details(
+        left_stats.get("event_candidate_details") or [],
+        right_stats.get("event_candidate_details") or [],
+    )
     merged["notes"] = list(dict.fromkeys([*left_stats.get("notes", []), *right_stats.get("notes", [])]))
+    return merged
+
+
+def _normalize_event_candidate_details(details: Iterable[Any]) -> List[Dict[str, Any]]:
+    normalized: List[Dict[str, Any]] = []
+    for detail in details:
+        if not isinstance(detail, dict):
+            continue
+        normalized.append(
+            {
+                "event_type": str(detail.get("event_type") or "unknown"),
+                "segment_id": detail.get("segment_id"),
+                "start_frame": int(detail.get("start_frame") or 0),
+                "end_frame": int(detail.get("end_frame") or 0),
+                "confidence": float(detail.get("confidence") or 0.0),
+                "method": str(detail.get("method") or "unknown"),
+                "status": str(detail.get("status") or "candidate"),
+                "owner_global_player_id": str(detail.get("owner_global_player_id") or ""),
+                "owner_local_player_ids": list(detail.get("owner_local_player_ids") or []),
+                "owner_rank": int(detail.get("owner_rank") or 1),
+                "owner_score": float(detail.get("owner_score") or 0.0),
+                "owner_clip_count": int(detail.get("owner_clip_count") or 0),
+                "owner_action_match_count": int(detail.get("owner_action_match_count") or 0),
+                "owner_avg_confidence": float(detail.get("owner_avg_confidence") or 0.0),
+                "owner_nearest_frame_gap": int(detail.get("owner_nearest_frame_gap") or 0),
+                "evidence": [str(item) for item in (detail.get("evidence") or [])],
+            }
+        )
+    return normalized
+
+
+def _merge_event_candidate_details(
+    left: List[Dict[str, Any]],
+    right: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    merged: List[Dict[str, Any]] = []
+    seen: set[tuple[str, int, int, str]] = set()
+    for detail in _normalize_event_candidate_details([*left, *right]):
+        key = (
+            detail["event_type"],
+            detail["start_frame"],
+            detail["end_frame"],
+            detail["owner_global_player_id"],
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(detail)
     return merged
 
 
@@ -1117,6 +1246,23 @@ def _render_player_markdown(
     )
     for action, count in action_counts.most_common():
         lines.append(f"| {action} | {count} |")
+    event_details = stats.get("event_candidate_details") or []
+    lines.extend(["", "## Event Candidate Details", ""])
+    if event_details:
+        lines.extend(
+            [
+                "| Event | Frames | Segment | Confidence | Owner score | Status |",
+                "| --- | --- | ---: | ---: | ---: | --- |",
+            ]
+        )
+        for detail in event_details:
+            lines.append(
+                f"| {detail['event_type']} | {detail['start_frame']}-{detail['end_frame']} | "
+                f"{detail.get('segment_id') if detail.get('segment_id') is not None else ''} | "
+                f"{float(detail['confidence']):.3f} | {float(detail['owner_score']):.3f} | {detail['status']} |"
+            )
+    else:
+        lines.append("_No event candidate details were attributed to this report player._")
     lines.extend(["", "## Representative Clips", "", "| Start frame | End frame | Action | Confidence | Review |", "| ---: | ---: | --- | ---: | --- |"])
     for record in top_records:
         final = record.get("final") or {}

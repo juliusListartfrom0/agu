@@ -91,6 +91,9 @@ Implemented:
 - It also carries `event_candidate_counts` as a separate actor-attribution
   audit view for block/rebound/steal candidates; these counts remain distinct
   from official box-score fields and may overlap across local tracks.
+- Offline player reports also carry `event_candidate_details` with event type,
+  frame range, segment, confidence, rank-1 owner score, and evidence. This is
+  bounded audit detail only; it does not promote candidates into official stats.
 - Offline player reports now preserve `shot_attempts`,
   `point_candidate_count`, `statistics.status`, `estimated_fields`, and
   `candidate_fields` through the Markdown/index/roster JSON pipeline. Legacy
