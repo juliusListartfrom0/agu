@@ -2327,9 +2327,14 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
 - [x] 保持 generic plan/prediction/evaluation v1 为 `open_world_structural_only`、永久不可晋级；不原地升级。
 - [x] 起草 6 模块 capability map：shared label-hidden plan -> 独立 VLM/base 两路预测 -> label-free fusion ->
   prediction-first delayed evaluation -> resource-guarded runtime adoption。显式区分 OOF 诊断与可重放 base policy。
-- [ ] 等待用户审阅 `docs/specs/TASK-0267-independent-vlm-closed-evidence/capability-map.md`
-  （file SHA `23580768847694fc0fc9b891c133c03eb58ef6c14b3a24ab9025be955d380c73`）。获批前不写模块规格、
-  不实现、不运行模型、不揭示 truth、不融合或改变 runtime/readiness。
+- [x] 用户 Phase-0 审批工件已封存并与 capability map exact SHA
+  `23580768847694fc0fc9b891c133c03eb58ef6c14b3a24ab9025be955d380c73`
+  一致；审批范围仅授权第一个模块规格化，`model_execution_authorized=false`。
+- [x] 起草第一个模块规格
+  `docs/specs/TASK-0267-independent-vlm-closed-evidence/label-hidden-shared-evidence-plan-spec.md`，
+  只定义 model-visible plan、外部 receipt sidecar、投影算法和测试边界。
+- [ ] 等待用户/独立审查确认第一个模块规格；确认前不实现、不运行模型、不揭示 truth、不融合或改变
+  runtime/readiness。
 
 ## 2026-08-17 TASK-0268 second-VTV adult full-game metadata audit
 

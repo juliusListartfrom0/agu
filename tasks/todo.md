@@ -1987,8 +1987,11 @@
 - [x] 冻结拟议模块边界：label-hidden shared plan、receipt-bound VLM/base predictions、label-free fusion、
   prediction-first evaluation、resource-guarded runtime adoption。
 - [x] 保留 v1 legacy/non-promotion 与当前 32/45-row development-only 边界；不声称正式/运行/85% 达标。
-- [ ] 用户审阅 capability map file SHA
-  `23580768847694fc0fc9b891c133c03eb58ef6c14b3a24ab9025be955d380c73`；获批只允许起草第一个模块规格。
+- [x] 用户 Phase-0 capability-map 审批工件已封存，file SHA
+  `23580768847694fc0fc9b891c133c03eb58ef6c14b3a24ab9025be955d380c73` 与文件一致；审批只允许起草第一个模块规格。
+- [x] 起草 `label-hidden-shared-evidence-plan` 模块规格：
+  `docs/specs/TASK-0267-independent-vlm-closed-evidence/label-hidden-shared-evidence-plan-spec.md`。
+- [ ] 审阅并批准该模块规格；批准前不实现、不运行模型、不揭示 truth、不融合或改变 runtime/readiness。
 
 ## 2026-08-17 TASK-0268 second-VTV adult full-game metadata audit
 
