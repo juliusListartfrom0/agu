@@ -61,6 +61,17 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > handoff preflight is covered by eleven tests, including host-app nesting, and remains explicitly
 > non-authorizing. No P2/P3/P4/P5 authority changed.
 
+> Local P2/P3/P4 continuation (2026-08-23): the bounded P2 control selection
+> passed `77` tests, including capability classification, transcript and
+> diagnostic read-audit parsing, System Extension layout, FD/bootstrap,
+> read-isolation binding, and Worker cleanup. The P3 review-only graph again
+> passed `7` with `43 deselected`. The P4 pipeline test passed `1` and
+> exercised the real orchestration code in a temporary directory: unauthorized
+> and malformed paths failed closed, while the explicitly synthetic-only path
+> completed candidate/bundle/`verified_result_v2` assertions. This is recorded
+> in `docs/specs/TASK-0258-temporal-canary/local-p2-p3-p4-verification-2026-08-23.md`;
+> it is not an authorized production run or result.
+
 > Face identity gate recheck (2026-08-23): the sealed development evaluator
 > returned `accepted=true`, `20/20` known recall, `0/20` false accepts, and
 > `8/8` gallery-person coverage at similarity/margin `0.70/0.24`. The current

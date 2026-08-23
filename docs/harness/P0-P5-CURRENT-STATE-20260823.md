@@ -11,9 +11,9 @@ boundary between local diagnostics and externally authenticated proof.
 | --- | --- | --- | --- |
 | P0 | Complete | Repository state, Harness, focused checks, and documentation are synchronized on the current worktree | None within P0 scope |
 | P1 | Complete | Sealed independent fresh-context receipt at `46c35e6`: `Critical=0`, `Required=0`, `Optional=0` | Does not authorize P2 or production execution |
-| P2 | Local diagnostics pass; platform gate blocked | `333` focused TASK-0258 tests; `49` local FD/worker tests; `2254 passed, 5 skipped, 15 warnings`; probe compiles but is ad-hoc; layout-only bundle preflight is covered; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
-| P3 | Review-only replay pass | Rechecked `7 passed, 43 deselected` in `7.89s`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
-| P4 | Admission guard pass | Rechecked `1 passed` in `7.89s`; unauthorized production invocation fails before writes | One externally authorized Module-A run and terminal/publication receipts |
+| P2 | Local diagnostics pass; platform gate blocked | `333` focused TASK-0258 tests; bounded local P2 control selection `77 passed` (including the `49` FD/worker subset); probe compiles but is ad-hoc; layout-only bundle preflight is covered; `security find-identity` reports `0 valid identities found`; `systemextensionsctl list` reports `0 extension(s)` | Apple-authorized Endpoint Security entitlement, real signed System Extension, user approval, authenticated Endpoint Security/kernel read-isolation evidence |
+| P3 | Review-only replay pass; local binding rechecked | Rechecked `7 passed, 43 deselected`; static authorization graph replay returns `production_capability=false` | Separate exact-SHA production rerun authorization |
+| P4 | Admission guard and synthetic-only orchestration pass | Unauthorized production invocation fails before writes; temporary synthetic path completes candidate/bundle/result assertions | One externally authorized Module-A run and terminal/publication receipts |
 | P5 | Not ready | Dated readiness audit; source and causal/VLM gates remain open | Rights-cleared production-distinct source, independent label-hidden causal evidence, per-source held-production P/R ≥ `0.85`, independent-VLM evidence |
 
 ## Current P2 platform projection
@@ -93,18 +93,22 @@ change the P2 external-authorization or P5 readiness gates.
 ## Next actions
 
 1. Continue local tests, review-only simulation, and fail-closed boundary work.
-2. Do not issue P3/P4 authority or promote P5 evidence from local artifacts.
-3. If the external gate is later pursued, obtain the authorized Team,
+2. The local P2/P3/P4 continuation receipt is
+   `docs/specs/TASK-0258-temporal-canary/local-p2-p3-p4-verification-2026-08-23.md`;
+   its synthetic P4 output is temporary diagnostic evidence only.
+3. Do not issue P3/P4 authority or promote P5 evidence from local artifacts.
+4. If the external gate is later pursued, obtain the authorized Team,
    Endpoint Security entitlement, signed System Extension, user approval, and
    authenticated read-isolation evidence listed in
    `TASK-0258-EXTERNAL-UNBLOCK-CHECKLIST.md`.
-4. For face identity, obtain rights-cleared, hash-disjoint enrollment media
+5. For face identity, obtain rights-cleared, hash-disjoint enrollment media
    and independently labeled held-out queries before making an accuracy claim.
 
 ## Source receipts
 
 - [`P0-P5-EXECUTION-PLAN.md`](P0-P5-EXECUTION-PLAN.md)
 - [`p2-local-verification-2026-08-23.md`](../specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md)
+- [`local-p2-p3-p4-verification-2026-08-23.md`](../specs/TASK-0258-temporal-canary/local-p2-p3-p4-verification-2026-08-23.md)
 - [`p3-review-only-validation-2026-08-22.md`](../specs/TASK-0258-temporal-canary/p3-review-only-validation-2026-08-22.md)
 - [`p4-admission-guard-validation-2026-08-22.md`](../specs/TASK-0258-temporal-canary/p4-admission-guard-validation-2026-08-22.md)
 - [`p5-readiness-audit-2026-08-22.md`](../specs/TASK-0258-temporal-canary/p5-readiness-audit-2026-08-22.md)

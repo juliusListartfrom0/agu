@@ -253,17 +253,17 @@ model execution or readiness transition.
       `production_capability=false`. It is useful for catching packaging
       errors before external signing, but it does not verify a signature,
       entitlement, user approval, or kernel evidence and cannot close P2.
-- [ ] Complete macOS Endpoint Security/syscall read-isolation observation.
-- [ ] Complete the OS-enforced FD review sandbox and verify worker/process
-      cleanup. The pure bootstrap now rejects arbitrary target argv, fixes the
-      request/source map to FD `202/203`, and reopens the standalone runtime
-      contract through its receipt with no-follow/canonical checks, and checks
-      inherited descriptor identity/type; this is not yet an OS/kernel
-      attestation.
-- [ ] Prove model-visible reads are logged and receipt-bound.
-      The Python `fs_usage` parser and caller-supplied verified-row builder
-      now fail closed; only an externally authenticated kernel provider may
-      mint the attestation.
+- [x] Verify the repository-local FD/Worker and diagnostic read-isolation
+      controls; the bounded selection passed `77` tests. This covers the
+      fixed `202/203` descriptor map, no-follow/canonical reopen, local
+      process cleanup, parser bounds, and policy binding.
+- [ ] Complete the OS-enforced FD review sandbox and authenticated macOS
+      Endpoint Security/syscall read-isolation observation. The local
+      bootstrap and cleanup proof is not an OS/kernel attestation.
+- [ ] Prove model-visible reads are logged and receipt-bound by an external
+      authenticated kernel provider. The Python `fs_usage` parser and
+      caller-supplied verified-row builder fail closed and cannot mint this
+      evidence.
 
 ### P3 — Explicit v2 run authorization
 
@@ -274,6 +274,10 @@ model execution or readiness transition.
       `docs/specs/TASK-0258-temporal-canary/p3-review-only-validation-2026-08-22.md`.
       The focused graph checks pass, but this is not an exact-SHA production
       authorization and does not permit P4.
+- [x] Exercise the guarded v2 orchestration with the explicit
+      `synthetic_test_only` context in a temporary directory; malformed and
+      unauthorized paths remain zero-write, and the synthetic path completes
+      only diagnostic candidate/bundle/result assertions.
 - [ ] Issue a separate exact-SHA v2 rerun authorization.
 - [ ] Keep Module B, runtime, promotion, readiness, and blind inference false.
 
@@ -284,6 +288,8 @@ model execution or readiness transition.
       `docs/specs/TASK-0258-temporal-canary/p4-admission-guard-validation-2026-08-22.md`.
       Unauthorized production invocation fails before filesystem writes; this
       is a guard audit, not a P4 run or result.
+- [x] Run the local synthetic-only end-to-end orchestration test; it creates no
+      retained production artifact and does not consume production authority.
 - [ ] Execute exactly one authorized producer/verification pipeline.
 - [ ] Publish either `verified_result_v2` or a canonical `terminal_failure_v2`.
 - [ ] Verify post-publication receipts and preserve the v1 boundary.
