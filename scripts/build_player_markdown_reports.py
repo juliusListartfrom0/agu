@@ -19,8 +19,15 @@ from urllib.error import URLError
 import cv2
 import numpy as np
 
-
-STAT_KEYS = ["points", "assists", "rebounds", "blocks", "steals"]
+STAT_INT_KEYS = [
+    "points",
+    "shot_attempts",
+    "point_candidate_count",
+    "assists",
+    "rebounds",
+    "blocks",
+    "steals",
+]
 
 
 def build_player_markdown_reports(
@@ -281,6 +288,12 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
                 "needs_review_count": 0,
                 "action_counts": Counter(),
                 "statistics": Counter(),
+                "statistics_statuses": [],
+                "statistics_methods": [],
+                "statistics_confidences": [],
+                "estimated_fields": [],
+                "candidate_fields": [],
+                "statistics_notes": [],
                 "identity_confidences": [],
                 "identity_evidence": [],
             },
@@ -293,10 +306,26 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
                 item["segments_seen"].add(segment_id)
         item["clip_count"] += int(summary.get("clip_count") or 0)
         item["needs_review_count"] += int(summary.get("needs_review_count") or 0)
-        item["action_counts"].update(summary.get("action_counts") or {})
+        action_counts = summary.get("action_counts") or {}
+        item["action_counts"].update(action_counts)
         stats = summary.get("statistics") or {}
-        for key in STAT_KEYS:
-            item["statistics"][key] += int(stats.get(key) or 0)
+        for key in STAT_INT_KEYS:
+            value = stats.get(key)
+            if value is None and key in {"shot_attempts", "point_candidate_count"}:
+                value = action_counts.get("shoot", 0)
+            item["statistics"][key] += int(value or 0)
+        status = stats.get("status")
+        if status:
+            item["statistics_statuses"].append(str(status))
+        method = stats.get("method")
+        if method:
+            item["statistics_methods"].append(str(method))
+        confidence = stats.get("confidence")
+        if isinstance(confidence, (int, float)):
+            item["statistics_confidences"].append(float(confidence))
+        _extend_unique(item["estimated_fields"], stats.get("estimated_fields") or [])
+        _extend_unique(item["candidate_fields"], stats.get("candidate_fields") or [])
+        item["statistics_notes"].extend(str(note) for note in (stats.get("notes") or []))
         confidence = summary.get("identity_confidence")
         if isinstance(confidence, (int, float)):
             item["identity_confidences"].append(float(confidence))
@@ -314,7 +343,22 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
                 "segments_seen": len(item["segments_seen"]),
                 "needs_review_count": item["needs_review_count"],
                 "action_counts": dict(item["action_counts"]),
-                "statistics": {key: int(item["statistics"][key]) for key in STAT_KEYS},
+                "statistics": {
+                    **{key: int(item["statistics"][key]) for key in STAT_INT_KEYS},
+                    "confidence": (
+                        min(item["statistics_confidences"])
+                        if item["statistics_confidences"]
+                        else 0.0
+                    ),
+                    "method": _combine_statistic_values(item["statistics_methods"], "action_proxy_v1"),
+                    "status": _combine_statistic_values(
+                        item["statistics_statuses"],
+                        "estimate_requires_confirmation",
+                    ),
+                    "estimated_fields": list(item["estimated_fields"]),
+                    "candidate_fields": list(item["candidate_fields"]),
+                    "notes": list(dict.fromkeys(item["statistics_notes"])),
+                },
                 "identity_confidence_avg": sum(confidences) / len(confidences) if confidences else 0.0,
                 "identity_evidence": item["identity_evidence"][:12],
             }
@@ -408,9 +452,16 @@ def _merge_report_player_summary(target: Dict[str, Any], source: Dict[str, Any])
 
 
 def _normalize_statistics(stats: Dict[str, Any]) -> Dict[str, Any]:
-    normalized = {key: int(stats.get(key) or 0) for key in STAT_KEYS}
+    normalized = {key: int(stats.get(key) or 0) for key in STAT_INT_KEYS}
     normalized["confidence"] = float(stats.get("confidence") or 0.0)
     normalized["method"] = str(stats.get("method") or "action_proxy_v1")
+    normalized["status"] = str(stats.get("status") or "estimate_requires_confirmation")
+    normalized["estimated_fields"] = list(
+        dict.fromkeys(str(field) for field in (stats.get("estimated_fields") or []))
+    )
+    normalized["candidate_fields"] = list(
+        dict.fromkeys(str(field) for field in (stats.get("candidate_fields") or []))
+    )
     normalized["notes"] = [str(note) for note in (stats.get("notes") or [])]
     return normalized
 
@@ -418,11 +469,37 @@ def _normalize_statistics(stats: Dict[str, Any]) -> Dict[str, Any]:
 def _merge_statistics(left: Dict[str, Any], right: Dict[str, Any]) -> Dict[str, Any]:
     left_stats = _normalize_statistics(left)
     right_stats = _normalize_statistics(right)
-    merged = {key: left_stats[key] + right_stats[key] for key in STAT_KEYS}
+    merged = {key: left_stats[key] + right_stats[key] for key in STAT_INT_KEYS}
     merged["confidence"] = max(float(left_stats.get("confidence") or 0.0), float(right_stats.get("confidence") or 0.0))
     merged["method"] = str(left_stats.get("method") or right_stats.get("method") or "action_proxy_v1")
+    merged["status"] = _combine_statistic_values(
+        [str(left_stats.get("status") or ""), str(right_stats.get("status") or "")],
+        "estimate_requires_confirmation",
+    )
+    merged["estimated_fields"] = list(
+        dict.fromkeys([*(left_stats.get("estimated_fields") or []), *(right_stats.get("estimated_fields") or [])])
+    )
+    merged["candidate_fields"] = list(
+        dict.fromkeys([*(left_stats.get("candidate_fields") or []), *(right_stats.get("candidate_fields") or [])])
+    )
     merged["notes"] = list(dict.fromkeys([*left_stats.get("notes", []), *right_stats.get("notes", [])]))
     return merged
+
+
+def _combine_statistic_values(values: Iterable[str], default: str) -> str:
+    unique = list(dict.fromkeys(value for value in values if value))
+    if not unique:
+        return default
+    if len(unique) == 1:
+        return unique[0]
+    return "mixed:" + ",".join(sorted(unique))
+
+
+def _extend_unique(target: List[str], values: Iterable[Any]) -> None:
+    for value in values:
+        item = str(value)
+        if item and item not in target:
+            target.append(item)
 
 
 def _apply_group_merge_map(grouped: Dict[str, List[Dict[str, Any]]], merge_map: Dict[str, str]) -> None:
@@ -946,10 +1023,21 @@ def _render_player_markdown(
             "| Stat | Value |",
             "| --- | ---: |",
             f"| Points | {stats['points']} |",
+            f"| Shot attempts | {stats['shot_attempts']} |",
+            f"| Point candidates | {stats['point_candidate_count']} |",
             f"| Assists | {stats['assists']} |",
             f"| Rebounds | {stats['rebounds']} |",
             f"| Blocks | {stats['blocks']} |",
             f"| Steals | {stats['steals']} |",
+            "",
+            "## Statistics Audit",
+            "",
+            f"- Statistics status: `{stats['status']}`",
+            f"- Statistics method: `{stats['method']}`",
+            f"- Statistics confidence: `{stats['confidence']:.3f}`",
+            f"- Estimated fields: `{', '.join(stats['estimated_fields']) or 'none'}`",
+            f"- Candidate fields: `{', '.join(stats['candidate_fields']) or 'none'}`",
+            f"- Notes: {'; '.join(stats['notes']) if stats['notes'] else 'none'}",
             "",
             "## Action Counts",
             "",
@@ -985,8 +1073,9 @@ def _render_index_markdown(reports: List[Dict[str, Any]], analysis: Dict[str, An
         "- Canonical roster summary: [roster-summary.md](roster-summary.md)",
         "- Green boxes mark the player crop selected from traditional tracking/embedding evidence.",
         "",
-        "| Player | Clips | Points | Assists | Rebounds | Blocks | Steals | VLM player check | Report |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+        "| Player | Clips | Points | Shot attempts | Point candidates | Assists | Rebounds | Blocks | Steals | "
+        "Stats status | VLM player check | Report |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |",
     ]
     for report in reports:
         stats = report["stats"]
@@ -994,8 +1083,10 @@ def _render_index_markdown(reports: List[Dict[str, Any]], analysis: Dict[str, An
         vlm_check = report.get("vlm_player_verification") or {}
         vlm_label = str(vlm_check.get("is_player")) if vlm_check else "not enabled"
         lines.append(
-            f"| {report['global_player_id']} | {report['clip_count']} | {stats['points']} | {stats['assists']} | "
-            f"{stats['rebounds']} | {stats['blocks']} | {stats['steals']} | {vlm_label} | [{report['global_player_id']}]({report_path}) |"
+            f"| {report['global_player_id']} | {report['clip_count']} | {stats['points']} | "
+            f"{stats['shot_attempts']} | {stats['point_candidate_count']} | {stats['assists']} | "
+            f"{stats['rebounds']} | {stats['blocks']} | {stats['steals']} | {stats['status']} | "
+            f"{vlm_label} | [{report['global_player_id']}]({report_path}) |"
         )
     return "\n".join(lines) + "\n"
 
@@ -1041,10 +1132,18 @@ def _build_roster_entries(
                 "segments_seen": int(player.get("segments_seen") or 0),
                 "needs_review_count": int(player.get("needs_review_count") or 0),
                 "points": int(stats["points"]),
+                "shot_attempts": int(stats["shot_attempts"]),
+                "point_candidate_count": int(stats["point_candidate_count"]),
                 "rebounds": int(stats["rebounds"]),
                 "assists": int(stats["assists"]),
                 "steals": int(stats["steals"]),
                 "blocks": int(stats["blocks"]),
+                "statistics_status": stats["status"],
+                "statistics_method": stats["method"],
+                "statistics_confidence": round(float(stats["confidence"]), 4),
+                "estimated_fields": list(stats["estimated_fields"]),
+                "candidate_fields": list(stats["candidate_fields"]),
+                "statistics": stats,
                 "confidence": round(min(0.99, max(0.0, float(player.get("identity_confidence_avg") or 0.0))), 4),
                 "support_score": round(support_score, 4),
                 "avg_track_coverage": round(support_metrics["avg_track_coverage"], 4),
@@ -1158,16 +1257,18 @@ def _render_roster_markdown(
         f"- Segment count: `{len(long_video.get('segments') or [])}`",
         f"- Final roster players: `{len(roster_entries)}`",
         "",
-        "| Player ID | 阵营 | 号码候选 | 得分 | 篮板 | 助攻 | 抢断 | 盖帽 | 置信度 | Clips | 报告 |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        "| Player ID | 阵营 | 号码候选 | 得分 | 出手候选 | 得分候选 | 篮板 | 助攻 | 抢断 | 盖帽 | "
+        "统计状态 | 置信度 | Clips | 报告 |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- |",
     ]
     for entry in roster_entries:
         report_link = Path(entry["report_markdown"]).name if entry.get("report_markdown") else ""
         report_cell = f"[详情]({report_link})" if report_link else "无"
         lines.append(
             f"| {entry['global_player_id']} | {entry['team_or_side']} | {entry['jersey_number_candidate']} | "
-            f"{entry['points']} | {entry['rebounds']} | {entry['assists']} | {entry['steals']} | {entry['blocks']} | "
-            f"{entry['confidence']:.2f} | {entry['clip_count']} | {report_cell} |"
+            f"{entry['points']} | {entry['shot_attempts']} | {entry['point_candidate_count']} | "
+            f"{entry['rebounds']} | {entry['assists']} | {entry['steals']} | {entry['blocks']} | "
+            f"{entry['statistics_status']} | {entry['confidence']:.2f} | {entry['clip_count']} | {report_cell} |"
         )
     lines.extend(["", "## Notes", ""])
     for entry in roster_entries:
@@ -1177,6 +1278,11 @@ def _render_roster_markdown(
         lines.append(f"- 号码候选: `{entry['jersey_number_candidate']}`")
         lines.append(f"- 合并来源: `{', '.join(entry['merged_from_global_player_ids'])}`")
         lines.append(f"- Support score: `{entry['support_score']}`")
+        lines.append(f"- 统计状态: `{entry['statistics_status']}`")
+        lines.append(
+            f"- 统计审计: 出手候选 `{entry['shot_attempts']}`，得分候选 `{entry['point_candidate_count']}`；"
+            f"待确认字段 `{', '.join(entry['candidate_fields']) or '无'}`"
+        )
         lines.append(f"- 备注: {'; '.join(entry['notes']) if entry['notes'] else '无'}")
         lines.append("")
     return "\n".join(lines) + "\n"

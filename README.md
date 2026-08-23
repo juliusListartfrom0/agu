@@ -153,6 +153,11 @@ python -m app.cli report \
   --output-dir analysis_outputs/<task_id>-report
 ```
 
+`report` 生成的每球员 Markdown、`index.md` 和 `roster-summary.json` 会同时保留
+`shot_attempts`、`point_candidate_count`、`statistics.status`、
+`estimated_fields` 与 `candidate_fields`。这些字段用于审计 action-proxy 的边界；
+它们不会把投篮动作自动升级为命中、得分或正式 box score。
+
 请求中的未知字段或不支持的 VLM 枚举值会在创建任务前返回 `422`。VLM 使用
 `vlm_mode`（`off`、`low-confidence` 或 `always`）控制；不要使用未纳入契约的
 `vlm_enabled` 字段。
@@ -805,6 +810,12 @@ python -m app.cli report \
   --video /absolute/path/to/game.mp4 \
   --output-dir analysis_outputs/<task_id>-report
 ```
+
+The generated per-player Markdown, `index.md`, and `roster-summary.json` retain
+`shot_attempts`, `point_candidate_count`, `statistics.status`,
+`estimated_fields`, and `candidate_fields`. These fields make the
+action-proxy boundary auditable; they do not promote a shooting action into a
+made shot, points, or an official box score.
 
 Unknown request fields and unsupported VLM enum values are rejected with `422`
 before a task is created. Use `vlm_mode` (`off`, `low-confidence`, or `always`)

@@ -85,6 +85,11 @@ Implemented:
 
 - `PlayerBoxScoreEstimateResponse` now includes `status`,
   `estimated_fields`, and `candidate_fields`.
+- Offline player reports now preserve `shot_attempts`,
+  `point_candidate_count`, `statistics.status`, `estimated_fields`, and
+  `candidate_fields` through the Markdown/index/roster JSON pipeline. Legacy
+  analysis JSON without the two candidate counters falls back to its
+  `shoot` action count without changing the API inference contract.
 - Existing point/assist estimates remain backward-compatible.
 - Blocks, rebounds, and steals are explicitly marked as candidate/confirmation
   fields.
@@ -92,6 +97,8 @@ Implemented:
 Architecture review:
 
 - The schema distinguishes estimates from confirmed official stats.
+- Report artifacts show both the values and their audit status, so missing event
+  confirmation cannot be mistaken for a zero or a formal statistic.
 - This keeps downstream products from mistaking `action_proxy_v1` for a final
   game book.
 

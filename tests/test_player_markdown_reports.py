@@ -58,10 +58,18 @@ def _sample_analysis() -> dict:
                     "action_counts": {"shoot": 1},
                     "statistics": {
                         "points": 2,
+                        "shot_attempts": 1,
+                        "point_candidate_count": 1,
                         "assists": 0,
                         "rebounds": 0,
                         "blocks": 0,
                         "steals": 0,
+                        "confidence": 0.35,
+                        "method": "action_proxy_v1",
+                        "status": "estimate_requires_event_confirmation",
+                        "estimated_fields": ["assists"],
+                        "candidate_fields": ["points", "rebounds", "blocks", "steals"],
+                        "notes": ["synthetic statistics require event confirmation"],
                     },
                     "identity_confidence": 0.86,
                     "identity_evidence": ["synthetic identity evidence"],
@@ -174,9 +182,23 @@ def test_build_player_markdown_reports_writes_per_player_assets(tmp_path: Path) 
     assert Path(report["screenshot"]).exists()
     assert Path(report["contact_sheet"]).exists()
     assert Path(report["video"]).exists()
+    assert report["stats"]["shot_attempts"] == 1
+    assert report["stats"]["point_candidate_count"] == 1
+    assert report["stats"]["status"] == "estimate_requires_event_confirmation"
+    assert report["stats"]["estimated_fields"] == ["assists"]
+    assert report["stats"]["candidate_fields"] == ["points", "rebounds", "blocks", "steals"]
+    assert "Statistics status" in markdown_text
+    assert "estimate_requires_event_confirmation" in markdown_text
+    assert "Shot attempts" in markdown_text
+    assert "Point candidates" in markdown_text
+    index_text = Path(summary["index_markdown"]).read_text(encoding="utf-8")
+    assert "Shot attempts" in index_text
+    assert "estimate_requires_event_confirmation" in index_text
     roster = Path(summary["roster_json"]).read_text(encoding="utf-8")
     assert "team_or_side" in roster
     assert "jersey_number_candidate" in roster
+    assert '"statistics_status": "estimate_requires_event_confirmation"' in roster
+    assert '"shot_attempts": 1' in roster
 
 
 def test_build_player_markdown_reports_filters_vlm_non_players(tmp_path: Path) -> None:
@@ -255,6 +277,7 @@ def test_build_player_markdown_reports_dedupes_similar_global_players(tmp_path: 
     assert roster_entries == 2
     roster_payload = Path(summary["roster_json"]).read_text(encoding="utf-8")
     assert "\"points\": 4" in roster_payload
+    assert "\"shot_attempts\": 2" in roster_payload
     assert "\"merged_from_global_player_ids\": [" in roster_payload
 
 

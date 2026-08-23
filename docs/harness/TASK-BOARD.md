@@ -134,6 +134,14 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > `error=null`. The new summary field is additive and does not change identity
 > thresholds or readiness gates.
 
+> Player-report statistics auditability (2026-08-23): the offline Markdown,
+> index, and roster JSON report path now preserves `shot_attempts`,
+> `point_candidate_count`, `statistics.status`, `estimated_fields`, and
+> `candidate_fields`. Legacy analysis JSON that lacks the two candidate
+> counters falls back to its `shoot` action count; this does not change API
+> inference or promote action proxies to official statistics. Focused report
+> plus CLI tests passed `10`; P2/P3/P4/P5 authority is unchanged.
+
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports
 > `--target-video-review-only`. It emits a hash-sealed anonymous manifest with

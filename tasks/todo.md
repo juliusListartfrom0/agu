@@ -2059,5 +2059,8 @@
 - [x] `identity_graph_summary` 独立输出 direct gallery match 与
   `face_gallery_anchor_propagation_v1` 数量；传播不再混入直接命中审计，相关 API/Hybrid 测试与本地服务 smoke
   通过，准确率/P5/P2/P3/P4 状态不变。
+- [x] 离线球员报告保留 `shot_attempts`、`point_candidate_count`、统计 `status`、
+  `estimated_fields` 和 `candidate_fields` 到 Markdown/index/roster JSON；旧分析 JSON 缺少两个候选计数时
+  回退到 `shoot` action count。报告测试与 CLI 相邻测试 `10 passed`，未改变推理、准确率或 P2/P3/P4/P5 状态。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。
