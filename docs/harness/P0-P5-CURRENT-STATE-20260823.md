@@ -7,7 +7,7 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2270 passed, 5 skipped, 15 warnings`.
+- Current canonical full suite: `2271 passed, 5 skipped, 15 warnings`.
 - TASK-0258 focused selection: `338 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.

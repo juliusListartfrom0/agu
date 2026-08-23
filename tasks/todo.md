@@ -2077,6 +2077,9 @@
   CLI 对旧 payload 的顶层候选回退，新增 API/合并回归覆盖。该字段仍是候选审计证据，不提升正式统计或
   P2/P3/P4/P5 状态；API 切片验证通过，完整测试保持 `2270 passed, 5 skipped, 15 warnings`；
   post-commit FastAPI Hook 任务 `06fac93eb5a5431bbd6fe1cef05dcf7b` 完成且 `error=null`。
+- [x] 增加 `AnalysisResponse.model_dump()` 的长视频候选明细 wire-contract 回归，确保
+  `statistics.event_candidate_details` 在 API 序列化后仍保留；聚焦契约/Hybrid/报告/CLI 测试 `138 passed`，
+  当前全量测试 `2271 passed, 5 skipped, 15 warnings`，不改变推理、正式统计或 P2/P3/P4/P5 状态。
 - [x] 为 `agu report` 增加可选 `--include-event-candidate-players`：在 `--max-players` 截断时优先保留盖帽/篮板/抢断候选归属轨迹，并在 `summary.json` 记录遗漏候选；新增报告回归测试，未改变推理或正式统计。
 - [x] 用新选项生成目标视频报告 `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_candidate_coverage/`：top-18 中保留全部 15 个事件候选归属轨迹，`event_candidate_players_omitted=[]`。
 - [x] 增加 `agu report --summary-only` 并生成 `analysis_outputs/local_vlm_qwen3vl2b_full_summary_report_v2/`：完整输出 504 个匿名 global-track Markdown/统计条目，不生成媒体资产，15 个事件候选归属全部保留。

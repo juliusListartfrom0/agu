@@ -211,6 +211,13 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > VLM-off smoke task `06fac93eb5a5431bbd6fe1cef05dcf7b` completed with
 > `progress=100` and `error=null`.
 
+> Wire-contract regression (2026-08-23): `AnalysisResponse.model_dump()` now
+> has explicit coverage that retains long-video
+> `statistics.event_candidate_details`. Focused contract/hybrid/report/CLI
+> selection passed `138`; the current full suite passed `2271` with `5` skips
+> and `15` warnings. This is schema serialization coverage only and changes no
+> inference or P2/P3/P4/P5 authority. Repository commit: `00f01b6`.
+
 > Per-player event-candidate audit (2026-08-23): long-video player statistics
 > now carry `statistics.event_candidate_counts` for rank-1 owner-matched local
 > tracks and `block_candidate`, `rebound_candidate`, and `steal_candidate`
