@@ -12,6 +12,11 @@ from app.analysis.schemas import (
     AnalysisRequest,
     AnalysisResponse,
     AnalysisSummaryResponse,
+    EventCandidateOwnerDetailResponse,
+    LongVideoAnalysisResponse,
+    LongVideoAuditSummaryResponse,
+    LongVideoPlayerSummaryResponse,
+    PlayerBoxScoreEstimateResponse,
     Size2D,
 )
 from app.plugins import PluginRegistry, PluginSpec
@@ -113,6 +118,70 @@ def test_analysis_response_additive_contract_defaults() -> None:
     )
     assert response.schema_version == "1.0"
     assert response.pipeline_manifest == {}
+
+
+def test_long_video_event_candidate_details_survive_wire_serialization() -> None:
+    detail = EventCandidateOwnerDetailResponse(
+        event_type="steal_candidate",
+        segment_id=2,
+        start_frame=120,
+        end_frame=144,
+        confidence=0.41,
+        method="test_candidate",
+        owner_global_player_id="player_001",
+        owner_local_player_ids=["segment_2:player_0"],
+        owner_score=0.91,
+        evidence=["rank-1 owner match"],
+    )
+    player = LongVideoPlayerSummaryResponse(
+        player_id="player_001",
+        global_player_id="player_001",
+        segments_seen=1,
+        clip_count=1,
+        action_counts={"defense": 1},
+        needs_review_count=0,
+        average_confidence=0.8,
+        statistics=PlayerBoxScoreEstimateResponse(event_candidate_details=[detail]),
+    )
+    response = AnalysisResponse(
+        video="fixture.mp4",
+        created_at_unix=0.0,
+        runtime_seconds=0.0,
+        frame_size=Size2D(width=1, height=1),
+        seq_length=16,
+        vid_stride=8,
+        vlm_mode="off",
+        ollama_model=None,
+        records=[],
+        summary=AnalysisSummaryResponse(
+            clip_count=0,
+            action_counts={},
+            needs_review_count=0,
+            source_counts={},
+        ),
+        long_video=LongVideoAnalysisResponse(
+            duration_sec=10.0,
+            fps=30.0,
+            frame_count=300,
+            segment_duration_sec=10.0,
+            segment_overlap_sec=2.0,
+            segments=[],
+            players=[player],
+            audit_summary=LongVideoAuditSummaryResponse(
+                total_segments=0,
+                passed=0,
+                warnings=0,
+                failed=0,
+                status_counts={},
+            ),
+        ),
+    )
+
+    payload = response.model_dump()
+    serialized_detail = payload["long_video"]["players"][0]["statistics"]["event_candidate_details"][0]
+    assert serialized_detail["event_type"] == "steal_candidate"
+    assert serialized_detail["owner_global_player_id"] == "player_001"
+    assert serialized_detail["start_frame"] == 120
 
 
 def test_analysis_service_dispatches_through_pipeline(monkeypatch) -> None:
