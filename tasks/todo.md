@@ -1910,8 +1910,10 @@
   不具备这次批准的时间顺序，只能作为历史诊断。
 - [x] 批准前 v1 运行完成 45/45 私有行，但最终发布前磁盘保底复验失败；仅封存不可晋级
   `terminal_failure_v1`，未留下 embeddings、retrospective、双 evaluator 或 mechanical pass。
-- [ ] 先完成独立 fresh-context implementation review，并由用户另行明确决定是否为磁盘失败新开版本；禁止删除/
-  覆盖 v1 terminal evidence，禁止进入 Module B，readiness `not_ready`、blind inference paused。
+- [x] P1 独立 fresh-context implementation review 已在 exact target `46c35e6` 封存，结果
+  `Critical=0 / Required=0 / Optional=0`；该回执关闭 P1，但不授权 P2 平台证据或生产运行。
+- [ ] v1 terminal evidence 禁止删除/覆盖；等待 P2 外部平台证据及用户另行明确是否为磁盘失败新开 versioned rerun，
+  禁止进入 Module B，readiness `not_ready`、blind inference paused。
 
 ## 2026-08-16 TASK-0259 local YOLO checkpoint resolution
 

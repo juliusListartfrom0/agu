@@ -199,7 +199,8 @@ model execution or readiness transition.
       explicitly. The unlink/recreate regression and full TASK-0258 suite pass.
       Current evidence is 318 focused TASK-0258 tests and 2,186 full-suite
       tests, with Harness/Ruff/simulation/probe checks passing. This remains
-      local review-only evidence and does not close P1 or P2.
+      local review-only evidence; P1 is now closed by the later sealed receipt,
+      while P2 remains open.
 - [x] Harden the post-review candidate replay boundary: all ten candidate
       members are path-specific schema-validated, canonical JSON/JSONL checked,
       and bound to attempt resource-log receipts/counters; verification
@@ -240,7 +241,7 @@ model execution or readiness transition.
 - [x] Refresh the repository-local P2 receipt on 2026-08-23:
       `docs/specs/TASK-0258-temporal-canary/p2-local-verification-2026-08-23.md`.
       The latest focused TASK-0258 suite is `333 passed` and the latest full
-      suite is `2254 passed, 5 skipped, 15 warnings`; the capability probe and
+      suite is `2256 passed, 5 skipped, 15 warnings`; the capability probe and
       simulation remain fail-closed with no entitlement, approval, or kernel
       attestation. The signed-artifact probe also rejects symlinked parent
       paths, and the read-only host check reports `systemextensionsctl list`

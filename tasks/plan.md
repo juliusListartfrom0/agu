@@ -2235,8 +2235,10 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
   降到约 3.42 GiB，低于 `1 GiB worst-case + 3.5 GiB reserve`，因此没有发布 embeddings/final evaluator。
   已原子封存 `terminal_failure_v1`；其旧代码 `stop_reason=determinism_failure` 是已确认的分类缺陷，
   实际来源为 disk reserve，后续代码已用 `DiskWriteBudgetError -> disk_failure` 回归修正，终局工件不覆盖。
-- [ ] 等待不同 fresh-context implementation review 与用户另行明确决定是否新开版本重跑；当前 v1 terminal
-  outcome 不可覆盖，Module B 未授权且不得进入，readiness 与 blind inference 不变。
+- [x] P1 独立 fresh-context implementation review 已在 exact target `46c35e6` 封存，结果
+  `Critical=0 / Required=0 / Optional=0`；该回执关闭 P1，但不授权 P2 平台证据或生产运行。
+- [ ] 当前 v1 terminal outcome 仍不可覆盖；继续等待 P2 外部平台证据及用户另行明确是否新开 versioned rerun，
+  Module B 未授权且不得进入，readiness 与 blind inference 不变。
 
 ## 2026-08-16 TASK-0259 local YOLO checkpoint resolution
 
