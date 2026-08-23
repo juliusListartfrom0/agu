@@ -2332,8 +2332,15 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
   一致；审批范围仅授权第一个模块规格化，`model_execution_authorized=false`。
 - [x] 起草第一个模块规格
   `docs/specs/TASK-0267-independent-vlm-closed-evidence/label-hidden-shared-evidence-plan-spec.md`，
-  只定义 model-visible plan、外部 receipt sidecar、投影算法和测试边界。
-- [ ] 等待用户/独立审查确认第一个模块规格；确认前不实现、不运行模型、不揭示 truth、不融合或改变
+  只定义 provider-visible plan、外部 receipt sidecar、投影算法和测试边界；实际 VLM 输入仍仅含
+  raw frames、fixed prompt 与 sampling contract。
+- [x] 独立 fresh-context 审查发现并记录 1 项 Critical（审批权威状态歧义）与 1 项 Required
+  （provider plan 与实际 model-input 边界混淆）；capability-map 原文未改动。
+- [x] 修订规格，明确 sealed approval artifact 是当前 Phase-0 scope receipt，并将 provider-visible plan
+  与仅含 raw frames/fixed prompt/sampling 的 model-input boundary 分离。
+- [x] 第二次独立 fresh-context 审查通过：`scope_complete=true`，Critical=0、Required=0；仅有
+  immutable capability-map 历史术语的 Optional 提醒，回执已封存。
+- [ ] 等待用户/审查方明确实现授权；在授权前不实现、不运行模型、不揭示 truth、不融合或改变
   runtime/readiness。
 
 ## 2026-08-17 TASK-0268 second-VTV adult full-game metadata audit

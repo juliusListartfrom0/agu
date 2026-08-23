@@ -11,9 +11,27 @@ authorizes this first module's specification only. It does not authorize
 implementation, model/VLM execution, truth reveal, fusion, runtime adoption,
 promotion, readiness changes, or blind inference.
 
+## Approval authority and immutable map status
+
+The capability-map file is an immutable, SHA-bound Phase-0 input. Its original
+`PROPOSED — AWAITING USER APPROVAL` header and `Pending` Phase-0 text are not
+rewritten after sealing. The current workflow authority for Phase-0 scope is
+the separately sealed approval artifact, whose `approved_files[]` entry must
+match the capability-map SHA above and whose fields must remain
+`approval_scope=capability_map_phase0_only`,
+`first_module_spec_authorized=label-hidden-shared-evidence-plan`, and
+`model_execution_authorized=false`.
+
+Thus the map's pending wording is preserved historical source text, while the
+sealed approval artifact is the current scope receipt. If the artifact is
+missing, malformed, or SHA-mismatched, the effective status returns to
+planning-only and this specification cannot authorize any action. Neither
+record supplies Apple platform authority or authorizes implementation, model
+execution, truth reveal, fusion, runtime adoption, promotion, or readiness.
+
 ## Objective
 
-Define an exact, model-visible shared evidence plan for TASK-0267. The plan is
+Define an exact, provider-visible shared evidence plan for TASK-0267. The plan is
 projected from one externally receipt-bound parent plan and contains only the
 ordered three-part event keys, frame geometry, fixed sampling/input policy,
 and explicit non-runtime declarations needed by the independent VLM and base
@@ -21,9 +39,10 @@ evidence providers.
 
 The module must make it mechanically impossible for labels, review notes,
 selection-class quotas, annotation hashes, training-manifest identity,
-evaluation metrics, or Codex runtime answers to cross the model-visible
-boundary. It must also preserve exact ordered coverage: no missing, duplicate,
-extra, reordered, or silently re-bound examples.
+evaluation metrics, or Codex runtime answers to cross either the provider
+boundary or the actual model-input boundary. It must also preserve exact
+ordered coverage: no missing, duplicate, extra, reordered, or silently
+re-bound examples.
 
 Success here means a verified shared-plan contract exists. It does not mean
 that a VLM has run, that base evidence exists, or that any metric or readiness
@@ -37,7 +56,7 @@ gate has passed.
 2. The parent plan's `examples` are the only source of event identity and
    geometry. Its `training_manifest_sha256`, annotation bindings, class
    quotas, selection metadata, fusion metrics, and review material are never
-   copied into the model-visible payload.
+   copied into the provider-visible payload or actual model input.
 3. The fixed three-part key is exactly:
    `source_video_sha256`, `candidate_bundle_sha256`, `event_id`.
 4. Parent example order is authoritative and must be preserved byte-for-byte
@@ -50,9 +69,9 @@ gate has passed.
    frozen. A self-resealed JSON file is integrity evidence only and cannot
    establish provenance.
 
-## Model-visible contract
+## Provider-visible shared-plan contract
 
-The canonical payload is a closed JSON object with schema version
+The canonical provider payload is a closed JSON object with schema version
 `agu.task0267-label-hidden-shared-evidence-plan.v2` and exactly these fields:
 
 ```text
@@ -69,7 +88,8 @@ ordered_key_projection_sha256
 artifact_sha256
 ```
 
-`input_contract` is closed and contains exactly:
+`input_contract` is provider orchestration metadata and is closed, containing
+exactly:
 
 ```text
 raw_frames_only = true
@@ -96,6 +116,18 @@ metrics, thresholds selected from held data, arbitrary extension fields, or
 any model response. `event_id` is treated as opaque and is validated only for
 safe syntax; it must not be interpreted as a label-bearing field.
 
+The provider-visible plan is not serialized into the VLM prompt or model
+input. For each example, the actual model-input boundary contains only the
+chronologically sampled raw frame bytes, the fixed prompt, and the fixed
+`max_frames`/`image_width` sampling contract. It contains none of the
+`source_video_sha256`, `candidate_bundle_sha256`, `event_id`, frame numbers,
+source FPS, paths, labels, review material, metrics, or receipt sidecar
+fields. The provider retains the ordered key as out-of-band invocation
+context and binds it to the returned prediction artifact only after the model
+call. A future base provider must apply the same separation: pixels/features
+and its independently frozen policy may cross its model boundary, but this
+JSON plan and its receipt metadata do not.
+
 `ordered_key_projection_sha256` is the SHA-256 of compact canonical UTF-8
 JSON containing the ordered three-part keys and their order only. The
 `artifact_sha256` excludes itself and is followed by one LF in the stored
@@ -104,7 +136,7 @@ UTF-8, no NaN/Infinity, and no duplicate keys.
 
 ## External receipt sidecar
 
-The model-visible payload is intentionally separate from the provenance
+The provider-visible payload is intentionally separate from the provenance
 sidecar. The sidecar schema is
 `agu.task0267-label-hidden-shared-evidence-plan-receipt.v1` and contains:
 
@@ -128,7 +160,7 @@ self-consistent but unbound sidecar.
 
 The sidecar may identify the immutable media/checkpoint registry needed by a
 future provider, but it must not expose local filesystem paths to the
-model-visible plan. A later provider may use the sidecar only after reopening
+provider-visible plan. A later provider may use the sidecar only after reopening
 and verifying the exact shared-plan and parent receipts.
 
 ## Projection and verification behavior
@@ -155,7 +187,9 @@ No step may open truth, labels, review annotations, target metrics, model
 weights, or a runtime output path. Any failure before publication is a
 no-write refusal. The module has no production capability field that can be
 set to true; downstream prediction modules must require the exact verified
-plan capability and independently frozen receipts.
+provider plan capability and independently frozen receipts. They must also
+enforce the actual model-input boundary above rather than forwarding provider
+metadata to a model.
 
 ## Project structure and future commands
 
@@ -220,9 +254,9 @@ for this module's tests.
   canonical `.venv`; validate parent receipts before projection; keep output
   label-free, non-runtime, and no-write on failure; update the matching task
   docs after implementation.
-- **Ask first:** changing the three-part key, adding a model-visible field,
-  changing canonical bytes, changing parent-plan semantics, adding a dependency,
-  or allowing a downstream prediction/model execution.
+- **Ask first:** changing the three-part key, adding a provider-visible or
+  model-input field, changing canonical bytes, changing parent-plan semantics,
+  adding a dependency, or allowing a downstream prediction/model execution.
 - **Never:** copy labels/review notes/metrics into the shared plan, rebind
   legacy predictions, self-authorize external receipts, download weights,
   reveal truth, modify v1 behavior, or promote this module to runtime.
@@ -231,7 +265,7 @@ for this module's tests.
 
 The module specification is complete when a reviewer can determine:
 
-1. The exact model-visible and receipt-only schemas;
+1. The exact provider-visible, model-input, and receipt-only schemas;
 2. The projection algorithm and no-write failure boundary;
 3. The immutable parent/input receipt requirements;
 4. The test cases proving label hiding, exact ordered coverage, and hash/path
@@ -245,9 +279,9 @@ specification. TASK-0267 remains non-runtime and readiness remains unchanged.
 ## Open questions for spec review
 
 1. Confirm whether the future provider should receive the full SHA strings in
-   each model-visible key or an opaque key projection while retaining the same
-   receipt-bound digest. The default in this draft is full SHA strings because
-   they are non-label media identities and preserve exact coverage auditability.
+   each provider-side key or an opaque key projection while retaining the same
+   receipt-bound digest. The default in this draft is full SHA strings for
+   provider-side auditability; neither form may enter the actual model input.
 2. Confirm the fixed `max_frames` and `image_width` values from the eventual
    parent plan at implementation time; this draft requires them to be copied,
    not selected or tuned by the builder.

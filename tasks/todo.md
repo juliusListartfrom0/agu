@@ -1991,7 +1991,13 @@
   `23580768847694fc0fc9b891c133c03eb58ef6c14b3a24ab9025be955d380c73` 与文件一致；审批只允许起草第一个模块规格。
 - [x] 起草 `label-hidden-shared-evidence-plan` 模块规格：
   `docs/specs/TASK-0267-independent-vlm-closed-evidence/label-hidden-shared-evidence-plan-spec.md`。
-- [ ] 审阅并批准该模块规格；批准前不实现、不运行模型、不揭示 truth、不融合或改变 runtime/readiness。
+- [x] 独立审查记录 1 项 Critical 与 1 项 Required；不修改已封存 capability-map 文件。
+- [x] 修订审批权威说明与 provider-visible/model-input 边界，审查回执为
+  `docs/specs/TASK-0267-independent-vlm-closed-evidence/label-hidden-shared-evidence-plan-review-2026-08-23.md`。
+- [x] 第二次独立 fresh-context 审查通过：`scope_complete=true`，Critical=0、Required=0；仅有
+  immutable capability-map 历史术语的 Optional 提醒，回执已封存。
+- [ ] 等待用户/审查方明确实现授权；授权前不实现、不运行模型、不揭示 truth、不融合或改变
+  runtime/readiness。
 
 ## 2026-08-17 TASK-0268 second-VTV adult full-game metadata audit
 
