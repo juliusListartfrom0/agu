@@ -241,9 +241,19 @@ class FaceNetPytorchIdentityAdapter:
         with self._lock:
             for crop in crops_bgr:
                 face_crop = self._select_face_crop(crop)
-                if face_crop is None:
+                if (
+                    face_crop is None
+                    or not isinstance(face_crop, np.ndarray)
+                    or face_crop.ndim != 3
+                    or face_crop.shape[2] != 3
+                    or face_crop.size == 0
+                ):
                     continue
-                rgb = cv2.cvtColor(cv2.resize(face_crop, (160, 160)), cv2.COLOR_BGR2RGB)
+                try:
+                    rgb = cv2.cvtColor(cv2.resize(face_crop, (160, 160)), cv2.COLOR_BGR2RGB)
+                except (cv2.error, TypeError, ValueError):
+                    LOGGER.debug("FaceNet skipped an invalid aligned face crop")
+                    continue
                 tensors.append(
                     self._torch.from_numpy(rgb).permute(2, 0, 1).float() / 127.5 - 1.0
                 )

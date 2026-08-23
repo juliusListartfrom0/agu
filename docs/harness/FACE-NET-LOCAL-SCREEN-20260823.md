@@ -327,3 +327,20 @@ calibration, and a fresh held-out cross-source benchmark.
   hash matching; the development calibration path remains independent.
 - P2 remains `blocked_external_authorization`; this work supplies no Apple
   entitlement, user approval, or kernel read-isolation attestation.
+
+## Optional-backend input hardening — 2026-08-23
+
+The FaceNet/VGGFace2 adapter now validates the aligned crop returned by the
+local YuNet path before resizing and converting it. Empty, malformed, or
+OpenCV-rejected crops are skipped fail-closed, so one bad detection cannot
+abort the surrounding analysis task. This is an input-resilience change only;
+it does not alter thresholds, gallery enrollment, identity labels, or runtime
+promotion.
+
+- Face identity regression: `11 passed` (including two invalid-crop cases).
+- Hybrid analysis regression: `104 passed`, one existing Starlette/httpx
+  deprecation warning.
+- Full repository suite: `2256 passed, 5 skipped, 15 warnings`.
+- Ruff, Python compilation, Harness, and local FastAPI curl hook passed;
+  `/health` and `/ready` returned 200 and a VLM-off task reached
+  `completed/progress=100/error=null`.

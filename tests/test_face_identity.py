@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -7,6 +8,7 @@ import pytest
 
 from app.analysis.face_identity import (
     FaceIdentityResult,
+    FaceNetPytorchIdentityAdapter,
     OpenCvSFaceIdentityAdapter,
     build_face_identity_adapter,
 )
@@ -204,3 +206,29 @@ def test_facenet_backend_is_selectable_without_changing_sface_default(monkeypatc
     assert result.kwargs["recognizer_model_path"].endswith("facenet.pt")
     assert result.kwargs["device"] == "cpu"
     assert result.kwargs["batch_size"] == 4
+
+
+def test_facenet_adapter_skips_failed_face_alignment(monkeypatch):
+    adapter = object.__new__(FaceNetPytorchIdentityAdapter)
+    adapter._lock = threading.Lock()
+    select_face_crop = MagicMock(return_value=None)
+    monkeypatch.setattr(adapter, "_select_face_crop", select_face_crop)
+
+    result = adapter.embed_player_crops([np.zeros((64, 64, 3), dtype=np.uint8)])
+
+    assert result is None
+    select_face_crop.assert_called_once()
+
+
+def test_facenet_adapter_skips_empty_aligned_face_crop(monkeypatch):
+    adapter = object.__new__(FaceNetPytorchIdentityAdapter)
+    adapter._lock = threading.Lock()
+    monkeypatch.setattr(
+        adapter,
+        "_select_face_crop",
+        MagicMock(return_value=np.empty((0, 0, 3), dtype=np.uint8)),
+    )
+
+    result = adapter.embed_player_crops([np.zeros((64, 64, 3), dtype=np.uint8)])
+
+    assert result is None

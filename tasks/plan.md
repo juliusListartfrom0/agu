@@ -2378,3 +2378,12 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
   Module B/readiness/blind inference 不变。
 - [ ] 只有 Module A mechanical pass、Module B 单独授权、payload+3 GiB disk reserve、local SHA-256、连续像素、
   内容 overlap 与 privacy/publicity 全部通过后，才可冻结为 label-hidden canary source。
+
+## 2026-08-23 TASK-0274 face identity local continuation
+
+- [x] 对可选 FaceNet/VGGFace2 适配器增加对空、非法形状和 OpenCV 拒绝的对齐 crop 校验；单个坏检测
+  fail-closed 跳过，不中断整段本地分析。
+- [x] 通过 Face identity `11 passed`、Hybrid analysis `104 passed`、完整测试 `2256 passed, 5 skipped,
+  15 warnings`、Ruff、编译、Harness 与 FastAPI local curl hook。
+- [ ] 仍需独立权利 ledger、source-disjoint roster/held-out 数据与外部权重/平台审查；不据此宣称 80% 身份准确率、
+  P5 readiness 或改变 P2/P3/P4 外部授权状态。
