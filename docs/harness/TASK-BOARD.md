@@ -151,6 +151,18 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > task hook completed successfully. This improves local inspection only and
 > does not change P2/P3/P4/P5 authority.
 
+> Per-player event-candidate audit (2026-08-23): long-video player statistics
+> now carry `statistics.event_candidate_counts` for rank-1 owner-matched local
+> tracks and `block_candidate`, `rebound_candidate`, and `steal_candidate`
+> events. The
+> field is propagated through confirmed merges, Markdown/index/roster reports,
+> and compact CLI status output; official `blocks`/`rebounds`/`steals` remain
+> unchanged until event confirmation. Hybrid analysis `107` tests, report `6`
+> tests, CLI `5` tests, and the full suite `2265` passed with `5 skipped` and
+> `15 warnings`; FastAPI task `07747b2cfd1b4ee7be72553ec0477e27` completed.
+> This is local candidate evidence only and does not change P2/P3/P4/P5
+> authority.
+
 > Target-video face candidate boundary (2026-08-23): the existing
 > `build_face_enrollment_candidates.py` path now supports
 > `--target-video-review-only`. It emits a hash-sealed anonymous manifest with

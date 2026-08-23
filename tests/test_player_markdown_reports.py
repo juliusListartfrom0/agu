@@ -69,6 +69,7 @@ def _sample_analysis() -> dict:
                         "status": "estimate_requires_event_confirmation",
                         "estimated_fields": ["assists"],
                         "candidate_fields": ["points", "rebounds", "blocks", "steals"],
+                        "event_candidate_counts": {"steal_candidate": 1},
                         "notes": ["synthetic statistics require event confirmation"],
                     },
                     "identity_confidence": 0.86,
@@ -187,8 +188,10 @@ def test_build_player_markdown_reports_writes_per_player_assets(tmp_path: Path) 
     assert report["stats"]["status"] == "estimate_requires_event_confirmation"
     assert report["stats"]["estimated_fields"] == ["assists"]
     assert report["stats"]["candidate_fields"] == ["points", "rebounds", "blocks", "steals"]
+    assert report["stats"]["event_candidate_counts"] == {"steal_candidate": 1}
     assert "Statistics status" in markdown_text
     assert "estimate_requires_event_confirmation" in markdown_text
+    assert "steal_candidate" in markdown_text
     assert "Shot attempts" in markdown_text
     assert "Point candidates" in markdown_text
     index_text = Path(summary["index_markdown"]).read_text(encoding="utf-8")
@@ -198,6 +201,7 @@ def test_build_player_markdown_reports_writes_per_player_assets(tmp_path: Path) 
     assert "team_or_side" in roster
     assert "jersey_number_candidate" in roster
     assert '"statistics_status": "estimate_requires_event_confirmation"' in roster
+    assert '"event_candidate_counts": {' in roster
     assert '"shot_attempts": 1' in roster
 
 

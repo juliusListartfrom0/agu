@@ -157,6 +157,8 @@ python -m app.cli report \
 `shot_attempts`、`point_candidate_count`、`statistics.status`、
 `estimated_fields` 与 `candidate_fields`。这些字段用于审计 action-proxy 的边界；
 它们不会把投篮动作自动升级为命中、得分或正式 box score。
+`statistics.event_candidate_counts` 另外记录按球员归属的篮板/盖帽/抢断候选，
+但它只是事件归属证据，可能在局部轨迹间重叠，不会改变正式统计字段。
 
 `status` 默认输出紧凑摘要，其中 `players[]` 会列出每位球员的身份候选、动作计数、
 审查计数和统计审计字段；`merged_players[]` 单独表示已确认合并视图。CLI 不输出原始
@@ -820,6 +822,9 @@ The generated per-player Markdown, `index.md`, and `roster-summary.json` retain
 `estimated_fields`, and `candidate_fields`. These fields make the
 action-proxy boundary auditable; they do not promote a shooting action into a
 made shot, points, or an official box score.
+`statistics.event_candidate_counts` separately records per-player block,
+rebound, and steal candidates; it is actor-attribution evidence only, may
+overlap across local tracks, and does not change official statistic fields.
 
 Unknown request fields and unsupported VLM enum values are rejected with `422`
 before a task is created. Use `vlm_mode` (`off`, `low-confidence`, or `always`)

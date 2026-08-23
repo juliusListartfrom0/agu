@@ -7,7 +7,7 @@ boundary between local diagnostics and externally authenticated proof.
 
 ## Fresh local recheck — 2026-08-23
 
-- Current canonical full suite: `2264 passed, 5 skipped, 15 warnings`.
+- Current canonical full suite: `2265 passed, 5 skipped, 15 warnings`.
 - TASK-0258 focused selection: `338 passed`.
 - P3 review-only replay: `7 passed, 43 deselected`.
 - P4 guarded pipeline: `1 passed`.
@@ -22,6 +22,11 @@ boundary between local diagnostics and externally authenticated proof.
   including identity candidates, action counts, and explicit statistic audit
   markers; raw records and VLM responses remain excluded. This is local
   inspection support and does not alter any platform or readiness gate.
+- `statistics.event_candidate_counts` now carries rank-1 owner-matched local
+  track block/rebound/steal candidates through the API result, confirmed merge
+  view, offline reports, and CLI summary. It is explicitly candidate-only
+  evidence and may overlap across local tracks; official statistic fields
+  remain confirmation-gated.
 - Capability probe remains `blocked_external_authorization`; no platform or
   production authority changed.
 - The acceptance report now emits a non-authorizing `real_validation_preflight`:
@@ -98,7 +103,7 @@ as a direct gallery match.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `1.94
+The current read-only memory check reports aggregate Codex RSS of about `2.1
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
@@ -124,8 +129,9 @@ contract only; it does not create player identity, VLM, P2, or P5 evidence.
 The subsequent local service hook also verified the same health/ready contract,
 rejected an unknown `vlm_enabled` field with HTTP 422, and completed task
 `890b3efcc5264617a06a0d1cf2f0c0e1` with the canonical VLM-off request. The
-CLI-only player summary change was covered separately by `11` focused
-report/CLI tests and does not change the API response schema.
+subsequent service hook task `07747b2cfd1b4ee7be72553ec0477e27` also completed;
+its result exposed `event_candidate_counts` for every serialized player
+summary (empty maps are retained when no candidate is attributable).
 
 ## API contract boundary — 2026-08-23
 

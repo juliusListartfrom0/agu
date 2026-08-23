@@ -293,6 +293,7 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
                 "statistics_confidences": [],
                 "estimated_fields": [],
                 "candidate_fields": [],
+                "event_candidate_counts": Counter(),
                 "statistics_notes": [],
                 "identity_confidences": [],
                 "identity_evidence": [],
@@ -325,6 +326,8 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
             item["statistics_confidences"].append(float(confidence))
         _extend_unique(item["estimated_fields"], stats.get("estimated_fields") or [])
         _extend_unique(item["candidate_fields"], stats.get("candidate_fields") or [])
+        for event_type, count in (stats.get("event_candidate_counts") or {}).items():
+            item["event_candidate_counts"][str(event_type)] += int(count or 0)
         item["statistics_notes"].extend(str(note) for note in (stats.get("notes") or []))
         confidence = summary.get("identity_confidence")
         if isinstance(confidence, (int, float)):
@@ -357,6 +360,7 @@ def _aggregate_global_players(player_summaries: Iterable[Dict[str, Any]]) -> Lis
                     ),
                     "estimated_fields": list(item["estimated_fields"]),
                     "candidate_fields": list(item["candidate_fields"]),
+                    "event_candidate_counts": dict(sorted(item["event_candidate_counts"].items())),
                     "notes": list(dict.fromkeys(item["statistics_notes"])),
                 },
                 "identity_confidence_avg": sum(confidences) / len(confidences) if confidences else 0.0,
@@ -462,6 +466,11 @@ def _normalize_statistics(stats: Dict[str, Any]) -> Dict[str, Any]:
     normalized["candidate_fields"] = list(
         dict.fromkeys(str(field) for field in (stats.get("candidate_fields") or []))
     )
+    normalized["event_candidate_counts"] = {
+        str(event_type): int(count or 0)
+        for event_type, count in sorted((stats.get("event_candidate_counts") or {}).items())
+        if int(count or 0) > 0
+    }
     normalized["notes"] = [str(note) for note in (stats.get("notes") or [])]
     return normalized
 
@@ -482,6 +491,9 @@ def _merge_statistics(left: Dict[str, Any], right: Dict[str, Any]) -> Dict[str, 
     merged["candidate_fields"] = list(
         dict.fromkeys([*(left_stats.get("candidate_fields") or []), *(right_stats.get("candidate_fields") or [])])
     )
+    event_candidate_counts = Counter(left_stats.get("event_candidate_counts") or {})
+    event_candidate_counts.update(right_stats.get("event_candidate_counts") or {})
+    merged["event_candidate_counts"] = dict(sorted(event_candidate_counts.items()))
     merged["notes"] = list(dict.fromkeys([*left_stats.get("notes", []), *right_stats.get("notes", [])]))
     return merged
 
@@ -1037,6 +1049,7 @@ def _render_player_markdown(
             f"- Statistics confidence: `{stats['confidence']:.3f}`",
             f"- Estimated fields: `{', '.join(stats['estimated_fields']) or 'none'}`",
             f"- Candidate fields: `{', '.join(stats['candidate_fields']) or 'none'}`",
+            f"- Event candidate counts: `{', '.join(f'{event_type}={count}' for event_type, count in stats['event_candidate_counts'].items()) or 'none'}`",
             f"- Notes: {'; '.join(stats['notes']) if stats['notes'] else 'none'}",
             "",
             "## Action Counts",
@@ -1143,6 +1156,7 @@ def _build_roster_entries(
                 "statistics_confidence": round(float(stats["confidence"]), 4),
                 "estimated_fields": list(stats["estimated_fields"]),
                 "candidate_fields": list(stats["candidate_fields"]),
+                "event_candidate_counts": dict(stats["event_candidate_counts"]),
                 "statistics": stats,
                 "confidence": round(min(0.99, max(0.0, float(player.get("identity_confidence_avg") or 0.0))), 4),
                 "support_score": round(support_score, 4),
@@ -1282,6 +1296,9 @@ def _render_roster_markdown(
         lines.append(
             f"- 统计审计: 出手候选 `{entry['shot_attempts']}`，得分候选 `{entry['point_candidate_count']}`；"
             f"待确认字段 `{', '.join(entry['candidate_fields']) or '无'}`"
+        )
+        lines.append(
+            f"- 事件候选: `{', '.join(f'{event_type}={count}' for event_type, count in entry['statistics'].get('event_candidate_counts', {}).items()) or '无'}`"
         )
         lines.append(f"- 备注: {'; '.join(entry['notes']) if entry['notes'] else '无'}")
         lines.append("")

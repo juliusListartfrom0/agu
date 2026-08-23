@@ -370,6 +370,10 @@ field. `shoot` clips are exposed as `shot_attempts` and
 `point_candidate_count`; points remain candidate evidence until a made-shot,
 free-throw, or scoreboard-linked scoring event is confirmed. Blocks, rebounds,
 and steals remain candidate fields until event confirmation is available.
+`statistics.event_candidate_counts` separately records event-owner candidates
+such as `block_candidate`, `rebound_candidate`, and `steal_candidate`. These
+counts are attribution evidence only, may overlap across local tracks, and do
+not change the official statistic fields.
 
 `result.long_video.scoreboard_summary` is populated when
 `scoreboard_audit=true` (enabled by CLI `accurate` and `vlm-full` presets). It

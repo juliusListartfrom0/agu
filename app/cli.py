@@ -119,6 +119,7 @@ def _compact_player_summaries(players: list[Any]) -> list[dict[str, Any]]:
                     "status": statistics.get("status"),
                     "estimated_fields": statistics.get("estimated_fields") or [],
                     "candidate_fields": statistics.get("candidate_fields") or [],
+                    "event_candidate_counts": statistics.get("event_candidate_counts") or {},
                     "notes": statistics.get("notes") or [],
                 },
             }

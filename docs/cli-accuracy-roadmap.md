@@ -88,6 +88,9 @@ Implemented:
 
 - `PlayerBoxScoreEstimateResponse` now includes `status`,
   `estimated_fields`, and `candidate_fields`.
+- It also carries `event_candidate_counts` as a separate actor-attribution
+  audit view for block/rebound/steal candidates; these counts remain distinct
+  from official box-score fields and may overlap across local tracks.
 - Offline player reports now preserve `shot_attempts`,
   `point_candidate_count`, `statistics.status`, `estimated_fields`, and
   `candidate_fields` through the Markdown/index/roster JSON pipeline. Legacy

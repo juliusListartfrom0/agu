@@ -737,10 +737,6 @@ class AnalysisService:
             *request.confirmed_identity_merges,
             *vlm_identity_merges,
         ]
-        merged_player_summaries = self._build_confirmed_merged_player_summaries(
-            player_summaries=player_summaries,
-            confirmed_merges=confirmed_identity_merges,
-        )
         merged_records = [
             record.model_copy(
                 update={
@@ -757,6 +753,11 @@ class AnalysisService:
                 for segment in segment_outputs
                 if segment.vlm_audit is not None
             },
+        )
+        player_summaries = self._attach_event_candidate_counts(player_summaries, event_candidates)
+        merged_player_summaries = self._build_confirmed_merged_player_summaries(
+            player_summaries=player_summaries,
+            confirmed_merges=confirmed_identity_merges,
         )
         self._emit_progress(progress_callback, 96)
 
@@ -1092,9 +1093,11 @@ class AnalysisService:
             total_reviews = 0
             confidence_weighted_sum = 0.0
             identity_evidence: List[str] = []
+            event_candidate_counts: Counter[str] = Counter()
 
             for summary in matched:
                 actions.update(summary.action_counts)
+                event_candidate_counts.update(summary.statistics.event_candidate_counts)
                 total_clips += int(summary.clip_count)
                 total_reviews += int(summary.needs_review_count)
                 confidence_weighted_sum += float(summary.average_confidence) * int(summary.clip_count)
@@ -1127,7 +1130,10 @@ class AnalysisService:
                     action_counts=dict(actions),
                     needs_review_count=total_reviews,
                     average_confidence=average_confidence,
-                    statistics=self._estimate_player_statistics(actions),
+                    statistics=self._estimate_player_statistics(
+                        actions,
+                        event_candidate_counts=event_candidate_counts,
+                    ),
                     merged_from_global_player_ids=unique_requested_ids,
                     merge_confidence=float(merge.confidence),
                     merge_evidence=merge_evidence,
@@ -3770,7 +3776,73 @@ class AnalysisService:
             )
         return candidates[:200]
 
-    def _estimate_player_statistics(self, action_counts: Counter[str]) -> PlayerBoxScoreEstimateResponse:
+    def _attach_event_candidate_counts(
+        self,
+        player_summaries: List[LongVideoPlayerSummaryResponse],
+        event_candidates: List[EventCandidateResponse],
+    ) -> List[LongVideoPlayerSummaryResponse]:
+        """Attach candidate-only event counts to rank-1 owner-matched local tracks."""
+        summaries_by_local_id = {summary.player_id: summary for summary in player_summaries}
+        summaries_by_global_id: Dict[str, List[str]] = defaultdict(list)
+        for summary in player_summaries:
+            if summary.global_player_id:
+                summaries_by_global_id[summary.global_player_id].append(summary.player_id)
+
+        counts_by_local_id: Dict[str, Counter[str]] = defaultdict(Counter)
+        for event in event_candidates:
+            local_ids: List[str] = []
+            primary_owner = next(
+                (
+                    owner
+                    for owner in event.owner_candidates
+                    if owner.rank == 1 and owner.global_player_id == event.player_id
+                ),
+                None,
+            )
+            if primary_owner is not None:
+                local_ids = [
+                    local_id
+                    for local_id in primary_owner.local_player_ids
+                    if local_id in summaries_by_local_id
+                ]
+            if not local_ids and event.player_id in summaries_by_local_id:
+                local_ids = [event.player_id]
+            if not local_ids and event.player_id:
+                global_matches = summaries_by_global_id.get(event.player_id, [])
+                if len(global_matches) == 1:
+                    local_ids = global_matches
+            for local_id in local_ids:
+                counts_by_local_id[local_id][event.event_type] += 1
+
+        updated: List[LongVideoPlayerSummaryResponse] = []
+        for summary in player_summaries:
+            event_counts = dict(sorted(counts_by_local_id[summary.player_id].items()))
+            if not event_counts:
+                updated.append(summary)
+                continue
+            notes = [
+                *summary.statistics.notes,
+                "event_candidate_counts are actor-attribution candidates, not official statistics; counts may overlap across local tracks",
+            ]
+            updated.append(
+                summary.model_copy(
+                    update={
+                        "statistics": summary.statistics.model_copy(
+                            update={
+                                "event_candidate_counts": event_counts,
+                                "notes": list(dict.fromkeys(notes)),
+                            }
+                        )
+                    }
+                )
+            )
+        return updated
+
+    def _estimate_player_statistics(
+        self,
+        action_counts: Counter[str],
+        event_candidate_counts: Optional[Counter[str]] = None,
+    ) -> PlayerBoxScoreEstimateResponse:
         """Estimate basic basketball box-score fields from action labels.
 
         The current model predicts actions rather than made-shot, possession, or ball-event
@@ -3781,6 +3853,11 @@ class AnalysisService:
         block_candidates = int(action_counts.get("block", 0))
         rebounds = int(action_counts.get("rebound", 0))
         steals = int(action_counts.get("steal", 0))
+        candidate_events = {
+            str(event_type): int(count)
+            for event_type, count in sorted((event_candidate_counts or {}).items())
+            if int(count) > 0
+        }
         notes = [
             "shoot actions are shot-attempt or shooting-motion candidates; made/missed outcomes are not detected yet",
             "points remain 0 until a made-shot, free throw, or scoreboard-linked scoring event is confirmed",
@@ -3795,6 +3872,10 @@ class AnalysisService:
             notes.append("rebounds require missed-shot and next-possession confirmation")
         if steals == 0:
             notes.append("steals require possession-change and ball-touch confirmation")
+        if candidate_events:
+            notes.append(
+                "event_candidate_counts are actor-attribution candidates and do not change official statistic fields"
+            )
         return PlayerBoxScoreEstimateResponse(
             points=0,
             shot_attempts=shots,
@@ -3807,6 +3888,7 @@ class AnalysisService:
             status="estimate_requires_event_confirmation",
             estimated_fields=["assists"],
             candidate_fields=["points", "rebounds", "blocks", "steals"],
+            event_candidate_counts=candidate_events,
             notes=notes,
         )
 

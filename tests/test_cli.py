@@ -115,6 +115,7 @@ def test_status_compact_summary_includes_player_identity_and_statistics(monkeypa
                                 "status": "candidate",
                                 "estimated_fields": ["points"],
                                 "candidate_fields": ["shot_attempts"],
+                                "event_candidate_counts": {"rebound_candidate": 1},
                             },
                         }
                     ],
@@ -136,6 +137,7 @@ def test_status_compact_summary_includes_player_identity_and_statistics(monkeypa
     assert player["statistics"]["point_candidate_count"] == 1
     assert player["statistics"]["status"] == "candidate"
     assert player["statistics"]["candidate_fields"] == ["shot_attempts"]
+    assert player["statistics"]["event_candidate_counts"] == {"rebound_candidate": 1}
     assert "records" not in output
     assert "raw_response" not in output
 

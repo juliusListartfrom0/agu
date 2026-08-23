@@ -103,6 +103,7 @@ class PlayerBoxScoreEstimateResponse(BaseModel):
     status: str = "estimate_requires_confirmation"
     estimated_fields: List[str] = Field(default_factory=list)
     candidate_fields: List[str] = Field(default_factory=list)
+    event_candidate_counts: Dict[str, int] = Field(default_factory=dict)
     notes: List[str] = Field(default_factory=list)
 
 

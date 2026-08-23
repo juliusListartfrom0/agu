@@ -15,12 +15,15 @@ from app.analysis.schemas import (
     AnalysisRecordResponse,
     AnalysisRequest,
     ConfirmedIdentityMergeResponse,
+    EventCandidateResponse,
+    EventOwnerCandidateResponse,
     FinalDecisionResponse,
     IdentityDuplicateCandidateResponse,
     JerseyNumberCandidateResponse,
     LongVideoPlayerSummaryResponse,
     ModelPrediction,
     MotionFeatures,
+    PlayerBoxScoreEstimateResponse,
     PlayerIdentityFeatureResponse,
     ScoreboardCheckpointResponse,
     VLMDecisionResponse,
@@ -322,6 +325,57 @@ class HybridAnalysisTest(unittest.TestCase):
         self.assertEqual(rebound.owner_candidates[0].rank, 1)
         self.assertGreaterEqual(rebound.owner_candidates[0].score, rebound.owner_candidates[-1].score)
 
+    def test_event_candidate_counts_attach_to_local_player_statistics(self):
+        service = self.make_service()
+        summaries = [
+            LongVideoPlayerSummaryResponse(
+                player_id="segment_0:player_1",
+                global_player_id="player_001",
+                segments_seen=1,
+                clip_count=3,
+                action_counts={"dribble": 2},
+                needs_review_count=0,
+                average_confidence=0.8,
+            ),
+            LongVideoPlayerSummaryResponse(
+                player_id="segment_0:player_2",
+                global_player_id="player_002",
+                segments_seen=1,
+                clip_count=2,
+                action_counts={"defense": 2},
+                needs_review_count=0,
+                average_confidence=0.7,
+            ),
+        ]
+        candidate = EventCandidateResponse(
+            event_type="steal_candidate",
+            player_id="player_001",
+            segment_id=0,
+            start_frame=10,
+            end_frame=30,
+            confidence=0.3,
+            method="test_candidate",
+            owner_candidates=[
+                EventOwnerCandidateResponse(
+                    global_player_id="player_001",
+                    local_player_ids=["segment_0:player_1"],
+                    rank=1,
+                    score=0.9,
+                    clip_count=2,
+                    action_match_count=1,
+                    avg_confidence=0.8,
+                    nearest_frame_gap=2,
+                )
+            ],
+        )
+
+        updated = service._attach_event_candidate_counts(summaries, [candidate])
+
+        self.assertEqual(updated[0].statistics.event_candidate_counts, {"steal_candidate": 1})
+        self.assertEqual(updated[1].statistics.event_candidate_counts, {})
+        self.assertEqual(updated[0].statistics.steals, 0)
+        self.assertIn("event_candidate_counts", updated[0].statistics.notes[-1])
+
     def test_single_low_confidence_block_does_not_become_event_candidate(self):
         service = self.make_service()
         records = [
@@ -390,6 +444,9 @@ class HybridAnalysisTest(unittest.TestCase):
                 action_counts={"shoot": 2, "pass": 1, "rebound": 1},
                 needs_review_count=1,
                 average_confidence=0.7,
+                statistics=PlayerBoxScoreEstimateResponse(
+                    event_candidate_counts={"rebound_candidate": 1}
+                ),
             ),
             LongVideoPlayerSummaryResponse(
                 player_id="segment_2:player_6",
@@ -402,6 +459,9 @@ class HybridAnalysisTest(unittest.TestCase):
                 action_counts={"steal": 1, "block": 1, "shoot": 1},
                 needs_review_count=0,
                 average_confidence=0.8,
+                statistics=PlayerBoxScoreEstimateResponse(
+                    event_candidate_counts={"block_candidate": 1}
+                ),
             ),
         ]
         merged = service._build_confirmed_merged_player_summaries(
@@ -429,6 +489,10 @@ class HybridAnalysisTest(unittest.TestCase):
         self.assertEqual(merged[0].statistics.rebounds, 1)
         self.assertEqual(merged[0].statistics.steals, 1)
         self.assertEqual(merged[0].statistics.blocks, 0)
+        self.assertEqual(
+            merged[0].statistics.event_candidate_counts,
+            {"block_candidate": 1, "rebound_candidate": 1},
+        )
         self.assertIn("review contact sheet confirmed same player", merged[0].merge_evidence)
 
     def test_vlm_identity_merge_decision_can_confirm_candidate(self):
