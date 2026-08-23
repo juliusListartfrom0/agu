@@ -206,7 +206,10 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 > the same bounded `statistics.event_candidate_details` field, and confirmed
 > merged-player summaries aggregate it. The CLI projection remains as a
 > compatibility fallback for older result payloads; candidate details remain
-> audit evidence and do not become official blocks, rebounds, or steals.
+> audit evidence and do not become official blocks, rebounds, or steals. The
+> post-commit FastAPI Hook also returned `/health=200`, `/ready=200`, and a
+> VLM-off smoke task `06fac93eb5a5431bbd6fe1cef05dcf7b` completed with
+> `progress=100` and `error=null`.
 
 > Per-player event-candidate audit (2026-08-23): long-video player statistics
 > now carry `statistics.event_candidate_counts` for rank-1 owner-matched local

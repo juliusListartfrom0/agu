@@ -15,8 +15,8 @@ boundary between local diagnostics and externally authenticated proof.
 - Unified local acceptance report: `local_acceptance_passed=true`,
   `evidence_class=local_acceptance_only`, command-set SHA
   `7110fc188083d3c173b36ada18c180f427ccfcd25b83ad61a09a5f244981ee21`.
-- FastAPI hook: `/health=200`, `/ready=200`; latest task
-  `890b3efcc5264617a06a0d1cf2f0c0e1` completed with `progress=100` and
+- FastAPI hook: `/health=200`, `/ready=200`; latest post-commit task
+  `06fac93eb5a5431bbd6fe1cef05dcf7b` completed with `progress=100` and
   `error=null`.
 - CLI status now exposes bounded `players[]` and `merged_players[]` summaries,
   including identity candidates, action counts, and explicit statistic audit
