@@ -64,6 +64,10 @@ Artifacts:
 - `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_candidate_coverage/`
   — bounded top-18 report generated with event-candidate coverage enabled; all
   `15` event-candidate owners were retained and none were omitted.
+- `analysis_outputs/local_vlm_qwen3vl2b_full_summary_report_v2/` —
+  `--summary-only` full anonymous-track report: `504` unique global IDs,
+  `504` Markdown/statistics entries, no media asset directory, and all `15`
+  event-candidate owners retained.
 
 This run is useful for local pipeline and auditability validation only. It does
 not satisfy the independent held-out accuracy gate, does not create Endpoint

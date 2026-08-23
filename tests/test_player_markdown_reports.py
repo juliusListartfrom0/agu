@@ -244,6 +244,27 @@ def test_build_player_markdown_reports_can_keep_event_candidate_outside_top_n(tm
     assert summary["event_candidate_players_omitted"] == []
 
 
+def test_build_player_markdown_reports_summary_only_skips_media_assets(tmp_path: Path) -> None:
+    video_path = tmp_path / "sample.mp4"
+    _write_sample_video(video_path)
+
+    summary = build_player_markdown_reports(
+        analysis=_sample_analysis(),
+        video_path=str(video_path),
+        output_dir=str(tmp_path / "reports"),
+        summary_only=True,
+    )
+
+    assert summary["summary_only"] is True
+    assert summary["player_count"] == 1
+    report = summary["reports"][0]
+    assert Path(report["markdown"]).exists()
+    assert report["screenshot"] is None
+    assert report["contact_sheet"] is None
+    assert report["video"] is None
+    assert not (tmp_path / "reports" / "assets").exists()
+
+
 def test_build_player_markdown_reports_filters_vlm_non_players(tmp_path: Path) -> None:
     video_path = tmp_path / "sample.mp4"
     _write_sample_video(video_path)

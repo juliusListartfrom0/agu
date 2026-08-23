@@ -167,6 +167,8 @@ python -m app.cli report \
 `status` 默认输出紧凑摘要，其中 `players[]` 会列出每位球员的身份候选、动作计数、
 审查计数和统计审计字段；`merged_players[]` 单独表示已确认合并视图。CLI 不输出原始
 `records[]` 或 VLM 原始响应，便于直接查看结果并保持输出可控。
+需要查看完整匿名 global-track 统计时，可省略 `--max-players` 并加入
+`--summary-only`；该模式只写 Markdown/roster JSON，不提取截图、contact sheet 或证据视频。
 
 请求中的未知字段或不支持的 VLM 枚举值会在创建任务前返回 `422`。VLM 使用
 `vlm_mode`（`off`、`low-confidence` 或 `always`）控制；不要使用未纳入契约的

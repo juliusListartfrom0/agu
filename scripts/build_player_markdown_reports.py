@@ -36,6 +36,7 @@ def build_player_markdown_reports(
     output_dir: str,
     max_players: Optional[int] = None,
     include_event_candidate_players: bool = False,
+    summary_only: bool = False,
     min_roster_score: float = 0.0,
     crops_per_player: int = 8,
     video_fps: float = 2.0,
@@ -56,7 +57,8 @@ def build_player_markdown_reports(
     output_root = Path(output_dir)
     assets_dir = output_root / "assets"
     output_root.mkdir(parents=True, exist_ok=True)
-    assets_dir.mkdir(parents=True, exist_ok=True)
+    if not summary_only:
+        assets_dir.mkdir(parents=True, exist_ok=True)
 
     long_video = analysis.get("long_video") or {}
     player_summaries = long_video.get("merged_players") or long_video.get("players") or []
@@ -136,12 +138,17 @@ def build_player_markdown_reports(
         global_id = player["global_player_id"]
         safe_id = _safe_slug(global_id)
         player_assets_dir = assets_dir / safe_id
-        player_assets_dir.mkdir(parents=True, exist_ok=True)
+        if not summary_only:
+            player_assets_dir.mkdir(parents=True, exist_ok=True)
 
-        crop_evidence = _extract_player_crops(
-            video_path=video_path,
-            features=grouped_features.get(global_id, []),
-            max_crops=max(1, int(crops_per_player)),
+        crop_evidence = (
+            _extract_player_crops(
+                video_path=video_path,
+                features=grouped_features.get(global_id, []),
+                max_crops=max(1, int(crops_per_player)),
+            )
+            if (not summary_only or vlm_player_filter)
+            else []
         )
         crops = [item["image"] for item in crop_evidence]
         prepared_reports.append(
@@ -269,6 +276,7 @@ def build_player_markdown_reports(
         "roster_score_filtered_players": dropped_for_score,
         "include_event_candidate_players": bool(include_event_candidate_players),
         "event_candidate_players_omitted": event_candidate_players_omitted,
+        "summary_only": bool(summary_only),
         "dedupe": dedupe_summary,
         "vlm_player_filter": bool(vlm_player_filter),
         "require_vlm_player": bool(require_vlm_player),
@@ -1475,6 +1483,7 @@ def main() -> None:
     parser.add_argument("--output-dir", required=True, help="Directory where Markdown reports and assets are written.")
     parser.add_argument("--max-players", type=int, default=None, help="Optional cap for generated player reports.")
     parser.add_argument("--include-event-candidate-players", action="store_true", help="When capped, retain players with block/rebound/steal event candidates in the report roster.")
+    parser.add_argument("--summary-only", action="store_true", help="Write full player Markdown/statistics summaries without extracting or writing screenshot/contact-sheet/video assets.")
     parser.add_argument("--min-roster-score", type=float, default=0.0, help="Optional minimum support score for a player to remain in the curated roster output.")
     parser.add_argument("--crops-per-player", type=int, default=8, help="Maximum player crops per report.")
     parser.add_argument("--video-fps", type=float, default=2.0, help="FPS for generated evidence videos.")
@@ -1498,6 +1507,7 @@ def main() -> None:
         output_dir=args.output_dir,
         max_players=args.max_players,
         include_event_candidate_players=args.include_event_candidate_players,
+        summary_only=args.summary_only,
         min_roster_score=args.min_roster_score,
         crops_per_player=args.crops_per_player,
         video_fps=args.video_fps,

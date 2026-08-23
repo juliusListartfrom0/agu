@@ -2070,5 +2070,6 @@
 - [x] 对全视频结果的 top-8 身份重复候选执行本地 `qwen3-vl:2b` 离线复核：8 个响应中 7 个可解析、1 个非 JSON、0 个通过 `is_same_player=true`/`0.78` 合并门槛；修正非 JSON 响应错误标记为 `available=true` 的审计 bug，新增回归测试，Hybrid `108 passed`、完整测试 `2266 passed, 5 skipped, 15 warnings`。未改变匿名身份、准确率或 P2/P3/P4/P5 状态。
 - [x] 为 `agu report` 增加可选 `--include-event-candidate-players`：在 `--max-players` 截断时优先保留盖帽/篮板/抢断候选归属轨迹，并在 `summary.json` 记录遗漏候选；新增报告回归测试，未改变推理或正式统计。
 - [x] 用新选项生成目标视频报告 `analysis_outputs/local_vlm_qwen3vl2b_event_audit_report_candidate_coverage/`：top-18 中保留全部 15 个事件候选归属轨迹，`event_candidate_players_omitted=[]`。
+- [x] 增加 `agu report --summary-only` 并生成 `analysis_outputs/local_vlm_qwen3vl2b_full_summary_report_v2/`：完整输出 504 个匿名 global-track Markdown/统计条目，不生成媒体资产，15 个事件候选归属全部保留。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。

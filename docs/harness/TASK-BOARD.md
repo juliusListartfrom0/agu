@@ -41,6 +41,13 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 ## In Progress
 
+> Full anonymous-track summary report (2026-08-23): `agu report --summary-only`
+> now writes statistics-only Markdown and roster JSON without extracting media
+> assets. Applied to the target video, it generated `504` unique global-track
+> entries, retained all `15` event-candidate owners, and created no assets
+> directory. These IDs remain anonymous global tracks; no real player names,
+> identity accuracy, or official box-score claims were added.
+
 > Bounded report candidate coverage (2026-08-23): `agu report` and the report
 > builder now accept `--include-event-candidate-players`. With a report cap,
 > the option replaces lower-priority non-candidate entries with event-candidate

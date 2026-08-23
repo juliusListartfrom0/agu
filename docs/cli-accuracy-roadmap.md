@@ -100,6 +100,9 @@ Implemented:
   `--include-event-candidate-players` option keeps block/rebound/steal
   candidate owners in the bounded roster where capacity allows and records
   any omitted candidate IDs in `summary.json`.
+- `--summary-only` writes full player Markdown/statistics summaries without
+  extracting media assets, making a full anonymous-track audit practical for
+  long videos while keeping identity and official-statistic boundaries explicit.
 - Existing point/assist estimates remain backward-compatible.
 - Blocks, rebounds, and steals are explicitly marked as candidate/confirmation
   fields.
