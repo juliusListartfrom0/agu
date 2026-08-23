@@ -137,7 +137,7 @@ as a direct gallery match.
 
 ## Memory guard
 
-The current read-only memory check reports aggregate Codex RSS of about `1.5
+The current read-only memory check reports aggregate Codex RSS of about `1.9
 GiB`, below the `8 GiB` intervention threshold. Continue using bounded command
 outputs and avoid duplicate sessions. If the aggregate crosses `8 GiB`, pause
 development, reduce/archive oversized sessions or restart Codex, then rerun the
