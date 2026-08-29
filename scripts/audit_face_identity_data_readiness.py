@@ -71,6 +71,12 @@ def load_face_identity_data_readiness_report(path: str | Path) -> dict[str, Any]
     """Load and validate a hash-sealed passing readiness report."""
 
     payload = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    return parse_face_identity_data_readiness_report(payload)
+
+
+def parse_face_identity_data_readiness_report(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate an already loaded hash-sealed passing readiness report."""
+
     if not isinstance(payload, dict):
         raise ValueError("face identity readiness report must be a JSON object")
     if payload.get("schema_version") != READINESS_SCHEMA or payload.get("ready") is not True:
