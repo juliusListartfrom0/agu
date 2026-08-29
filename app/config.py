@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     face_identity_device: str = "cpu"
     face_identity_batch_size: int = 8
     face_gallery_path: str = ""
+    face_gallery_roster_path: str = ""
+    face_gallery_allow_single_image_bootstrap: bool = False
     face_gallery_similarity_threshold: float = 0.45
     face_gallery_minimum_margin: float = 0.08
     face_enrolled_minimum_quality: float = 0.65

@@ -377,6 +377,7 @@ class PossessionTransitionResponse(BaseModel):
 class LongVideoPlayerSummaryResponse(BaseModel):
     player_id: str
     global_player_id: Optional[str] = None
+    registered_display_name: Optional[str] = None
     identity_confidence: float = 0.0
     identity_method: str = "segment_local"
     identity_evidence: List[str] = Field(default_factory=list)
@@ -424,6 +425,7 @@ class PlayerIdentityFeatureResponse(BaseModel):
     sampled_boxes: List[Dict[str, float]] = Field(default_factory=list)
     jersey_number_candidates: List[JerseyNumberCandidateResponse] = Field(default_factory=list)
     gallery_person_id: Optional[str] = None
+    gallery_display_name: Optional[str] = None
     gallery_team_id: Optional[str] = None
     gallery_jersey_number: Optional[str] = None
     gallery_confidence: float = 0.0

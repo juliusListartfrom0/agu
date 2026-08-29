@@ -38,6 +38,8 @@ class FaceIdentityAdapter(Protocol):
 
     def embed_player_crops(self, crops_bgr: Sequence[np.ndarray]) -> Optional[FaceIdentityResult]: ...
 
+    def embed_single_face_crop(self, crop_bgr: np.ndarray) -> Optional[FaceIdentityResult]: ...
+
 
 class OpenCvSFaceIdentityAdapter:
     """Local YuNet face detection and SFace recognition adapter."""
@@ -91,6 +93,34 @@ class OpenCvSFaceIdentityAdapter:
             prototype_embeddings=tuple(item[0] for item in prototypes),
             prototype_qualities=tuple(item[1] for item in prototypes),
             prototype_sample_counts=tuple(item[2] for item in prototypes),
+        )
+
+    def embed_single_face_crop(self, crop_bgr: np.ndarray) -> Optional[FaceIdentityResult]:
+        """Embed one explicitly annotated face for a bootstrap gallery.
+
+        A single enrollment crop has no cross-view consistency evidence.  It is
+        therefore represented with quality ``0.0`` and is only usable by the
+        explicit single-image bootstrap mode; runtime query tracks still need
+        multiple consistent face observations.
+        """
+
+        with self._lock:
+            faces = self._detect_faces(
+                crop_bgr,
+                minimum_face_size=8,
+                require_upper_player_region=False,
+            )
+        if not faces:
+            return None
+        embedding = max(faces, key=lambda item: item.confidence).embedding
+        return FaceIdentityResult(
+            embedding=embedding,
+            model_id=self.model_id,
+            sample_count=1,
+            quality=0.0,
+            prototype_embeddings=(embedding,),
+            prototype_qualities=(0.0,),
+            prototype_sample_counts=(1,),
         )
 
     def detect_frame_faces(
@@ -281,6 +311,28 @@ class FaceNetPytorchIdentityAdapter:
             prototype_embeddings=tuple(item[0] for item in prototypes),
             prototype_qualities=tuple(item[1] for item in prototypes),
             prototype_sample_counts=tuple(item[2] for item in prototypes),
+        )
+
+    def embed_single_face_crop(self, crop_bgr: np.ndarray) -> Optional[FaceIdentityResult]:
+        face_crop = self._select_face_crop(crop_bgr)
+        if face_crop is None:
+            return None
+        try:
+            rgb = cv2.cvtColor(cv2.resize(face_crop, (160, 160)), cv2.COLOR_BGR2RGB)
+        except (cv2.error, TypeError, ValueError):
+            return None
+        tensor = self._torch.from_numpy(rgb).permute(2, 0, 1).float() / 127.5 - 1.0
+        with self._lock, self._torch.inference_mode():
+            embedding = self._model(tensor.unsqueeze(0).to(self._device))[0].detach().cpu().numpy()
+        embedding = _l2_normalize(embedding.astype(np.float32))
+        return FaceIdentityResult(
+            embedding=embedding,
+            model_id=self.model_id,
+            sample_count=1,
+            quality=0.0,
+            prototype_embeddings=(embedding,),
+            prototype_qualities=(0.0,),
+            prototype_sample_counts=(1,),
         )
 
     def _select_face_crop(self, player_crop: np.ndarray) -> Optional[np.ndarray]:

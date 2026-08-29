@@ -12,6 +12,7 @@ import numpy as np
 
 SCHEMA_VERSION = "agu.face-gallery.v1"
 JERSEY_ANNOTATION_SCHEMA_VERSION = "agu.face-jersey-annotation.v1"
+ENROLLMENT_MODES = {"multi_sample", "single_image_bootstrap"}
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,13 @@ class FaceGallery:
     entries: tuple[FaceGalleryEntry, ...]
     source_manifest_sha256: str
     gallery_sha256: str
+    enrollment_mode: str = "multi_sample"
+    review_only: bool = False
+    benchmark_disjoint: bool = True
+    source_role: str = "benchmark_disjoint_identity_enrollment"
+    runtime_consumable: bool = True
+    base_gallery_sha256: str | None = None
+    review_video_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -69,7 +77,15 @@ def load_face_gallery(path: str | Path) -> FaceGallery:
 def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
     if payload.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("unsupported face gallery schema")
-    if payload.get("benchmark_disjoint") is not True:
+    benchmark_disjoint = payload.get("benchmark_disjoint") is True
+    review_only = payload.get("review_only") is True
+    source_role = str(payload.get("source_role") or "").strip()
+    runtime_consumable = payload.get("runtime_consumable") is not False
+    if not benchmark_disjoint and not (
+        review_only
+        and source_role == "target_video_review_only"
+        and runtime_consumable is False
+    ):
         raise ValueError("face gallery must be explicitly benchmark-disjoint")
     claimed_sha256 = str(payload.get("gallery_sha256") or "")
     expected_sha256 = _canonical_sha256({**dict(payload), "gallery_sha256": ""})
@@ -81,6 +97,10 @@ def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
     source_manifest_sha256 = str(payload.get("source_manifest_sha256") or "").strip()
     if not source_manifest_sha256:
         raise ValueError("face gallery source manifest hash is required")
+    enrollment_mode = str(payload.get("enrollment_mode") or "multi_sample").strip().lower()
+    if enrollment_mode not in ENROLLMENT_MODES:
+        raise ValueError("unsupported face gallery enrollment mode")
+    minimum_sample_count = 1 if enrollment_mode == "single_image_bootstrap" else 2
 
     entries: list[FaceGalleryEntry] = []
     dimensions: set[int] = set()
@@ -99,7 +119,7 @@ def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
         sample_count = int(raw.get("sample_count") or 0)
         quality = float(raw.get("quality") or 0.0)
         jersey_number = _normalize_jersey_number(raw.get("jersey_number"), person_id=person_id)
-        if sample_count < 2 or not 0.0 <= quality <= 1.0:
+        if sample_count < minimum_sample_count or not 0.0 <= quality <= 1.0:
             raise ValueError(f"invalid face gallery evidence for {person_id}")
         sample_hashes = tuple(
             str(value).strip().lower() for value in (raw.get("sample_sha256") or [])
@@ -134,7 +154,7 @@ def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
                 or prototype_norm < 0.99
                 or prototype_norm > 1.01
                 or not 0.0 <= prototype_quality <= 1.0
-                or prototype_support < 2
+                or prototype_support < minimum_sample_count
             ):
                 raise ValueError(f"invalid face prototype evidence for {person_id}")
         entries.append(
@@ -160,6 +180,21 @@ def parse_face_gallery(payload: Mapping[str, Any]) -> FaceGallery:
         entries=tuple(entries),
         source_manifest_sha256=source_manifest_sha256,
         gallery_sha256=claimed_sha256,
+        enrollment_mode=enrollment_mode,
+        review_only=review_only,
+        benchmark_disjoint=benchmark_disjoint,
+        source_role=source_role or "benchmark_disjoint_identity_enrollment",
+        runtime_consumable=runtime_consumable,
+        base_gallery_sha256=(
+            str(payload["base_gallery_sha256"]).strip().lower()
+            if payload.get("base_gallery_sha256")
+            else None
+        ),
+        review_video_sha256=(
+            str(payload["review_video_sha256"]).strip().lower()
+            if payload.get("review_video_sha256")
+            else None
+        ),
     )
 
 
@@ -218,6 +253,80 @@ def match_face_gallery(
         confidence=max(0.0, min(1.0, best_score)),
         runner_up_confidence=max(-1.0, min(1.0, runner_up)),
         gallery_sha256=gallery.gallery_sha256,
+    )
+
+
+def update_feature_bank_prototypes(
+    existing_prototypes: Sequence[Sequence[float]],
+    existing_qualities: Sequence[float],
+    new_embedding: Sequence[float] | np.ndarray,
+    new_quality: float,
+    *,
+    max_prototypes: int = 5,
+    similarity_threshold_upper: float = 0.88,
+    minimum_quality: float = 0.60,
+) -> tuple[tuple[tuple[float, ...], ...], tuple[float, ...]]:
+    """Update a person's feature bank prototypes preserving multi-view diversity.
+
+    Args:
+        existing_prototypes: Current list of L2-normalized 1D feature vectors.
+        existing_qualities: Quality scores corresponding to each prototype.
+        new_embedding: Candidate embedding vector to add.
+        new_quality: Quality score of the candidate embedding.
+        max_prototypes: Maximum number of prototypes to retain per person (default 5).
+        similarity_threshold_upper: If cosine similarity to an existing prototype is >= this,
+            the candidate is considered redundant (same view) and only replaces the existing
+            prototype if new_quality is strictly higher.
+        minimum_quality: Minimum quality required to consider adding to feature bank.
+
+    Returns:
+        Updated tuple of (prototypes, qualities).
+    """
+    if new_quality < minimum_quality:
+        return (
+            tuple(tuple(float(v) for v in p) for p in existing_prototypes),
+            tuple(float(q) for q in existing_qualities),
+        )
+
+    cand = np.asarray(new_embedding, dtype=np.float32)
+    norm = float(np.linalg.norm(cand))
+    if norm <= 0.0 or not np.all(np.isfinite(cand)):
+        return (
+            tuple(tuple(float(v) for v in p) for p in existing_prototypes),
+            tuple(float(q) for q in existing_qualities),
+        )
+    cand = cand / norm
+
+    protos = [np.asarray(p, dtype=np.float32) for p in existing_prototypes]
+    quals = [float(q) for q in existing_qualities]
+
+    if not protos:
+        return ((tuple(float(v) for v in cand),), (float(new_quality),))
+
+    # Compute similarities to all existing prototypes
+    sims = [float(cand @ p) for p in protos]
+    max_sim_idx = int(np.argmax(sims))
+    max_sim = sims[max_sim_idx]
+
+    if max_sim >= similarity_threshold_upper:
+        # Redundant view: replace existing prototype only if candidate has higher quality
+        if new_quality > quals[max_sim_idx]:
+            protos[max_sim_idx] = cand
+            quals[max_sim_idx] = float(new_quality)
+    else:
+        # Novel view: append or replace lowest quality if full
+        if len(protos) < max_prototypes:
+            protos.append(cand)
+            quals.append(float(new_quality))
+        else:
+            min_q_idx = int(np.argmin(quals))
+            if new_quality > quals[min_q_idx]:
+                protos[min_q_idx] = cand
+                quals[min_q_idx] = float(new_quality)
+
+    return (
+        tuple(tuple(float(v) for v in p) for p in protos),
+        tuple(float(q) for q in quals),
     )
 
 

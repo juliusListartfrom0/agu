@@ -16,6 +16,8 @@ import torch
 from app.analysis.event_owner import build_event_owner_candidates
 from app.analysis.face_gallery import FaceGallery, load_face_gallery, match_face_gallery
 from app.analysis.face_identity import FaceIdentityAdapter, build_face_identity_adapter
+from app.analysis.face_privacy import redact_face_identity_log_message
+from app.analysis.face_roster import FaceDisplayRoster, load_face_display_roster
 from app.analysis.fusion import apply_temporal_smoothing, fuse_decision, should_call_vlm, summarize_records
 from app.analysis.identity_embedding import BaseIdentityEmbedder, build_identity_embedder
 from app.analysis.inference import predict_player_clips
@@ -76,6 +78,8 @@ class AnalysisService:
         self._face_identity_adapter: Optional[FaceIdentityAdapter] = None
         self._face_gallery_key: Optional[tuple[str, int, int, int]] = None
         self._face_gallery: Optional[FaceGallery] = None
+        self._face_roster_key: Optional[tuple[str, int, int, int]] = None
+        self._face_roster: Optional[FaceDisplayRoster] = None
         self._face_cascade: Optional[cv2.CascadeClassifier] = None
         self._scoreboard_ocr_reader: Optional[RapidOCRScoreboardReader] = None
         self._scoreboard_ocr_key: Optional[tuple[str, float]] = None
@@ -94,7 +98,7 @@ class AnalysisService:
 
     def _log_progress(self, message: str) -> None:
         if self.settings.progress_log:
-            LOGGER.info(message)
+            LOGGER.info(redact_face_identity_log_message(message))
 
     def _resolve_r2plus1d_device(self, request: AnalysisRequest) -> torch.device:
         preference = request.r2plus1d_device or self.settings.r2plus1d_device or "auto"
@@ -701,10 +705,20 @@ class AnalysisService:
             player_summaries,
             player_identity_features,
         )
+        registered_display_names = {
+            identity_map[player_id]: feature.gallery_display_name
+            for player_id, feature in player_identity_features.items()
+            if identity_map.get(player_id)
+            and feature.gallery_person_id
+            and feature.gallery_display_name
+        }
         player_summaries = [
             summary.model_copy(
                 update={
                     "global_player_id": identity_map.get(summary.player_id),
+                    "registered_display_name": registered_display_names.get(
+                        identity_map.get(summary.player_id, "")
+                    ),
                     "identity_confidence": identity_confidences.get(summary.player_id, 0.0),
                     "identity_method": (
                         "face_gallery_direct_v1"
@@ -2787,6 +2801,41 @@ class AnalysisService:
             self._face_gallery_key = key
         return self._face_gallery
 
+    def _get_face_roster(self, face_gallery: Optional[FaceGallery] = None) -> Optional[FaceDisplayRoster]:
+        """Load the optional hash-bound person_id to display-name mapping."""
+
+        configured = getattr(self.settings, "face_gallery_roster_path", "")
+        configured_path = configured.strip() if isinstance(configured, str) else ""
+        if not configured_path:
+            self._face_roster_key = None
+            self._face_roster = None
+            return None
+
+        roster_path = Path(configured_path).expanduser()
+        try:
+            stat = roster_path.stat()
+        except OSError as exc:
+            raise ValueError(f"configured face roster is unavailable: {roster_path}") from exc
+        key = (
+            str(roster_path.resolve()),
+            int(stat.st_mtime_ns),
+            int(stat.st_size),
+            int(stat.st_ino),
+        )
+        if self._face_roster_key != key:
+            try:
+                roster = load_face_display_roster(roster_path)
+            except (OSError, ValueError, TypeError) as exc:
+                raise ValueError(f"configured face roster is invalid: {roster_path}") from exc
+            if face_gallery is not None and roster.source_manifest_sha256 != face_gallery.source_manifest_sha256:
+                raise ValueError("configured face roster does not match face gallery source manifest")
+            self._face_roster = roster
+            self._face_roster_key = key
+        elif face_gallery is not None and self._face_roster is not None:
+            if self._face_roster.source_manifest_sha256 != face_gallery.source_manifest_sha256:
+                raise ValueError("configured face roster does not match face gallery source manifest")
+        return self._face_roster
+
     def _apply_face_gallery_matches(
         self,
         player_identity_features: Dict[str, PlayerIdentityFeatureResponse],
@@ -2801,9 +2850,14 @@ class AnalysisService:
         if face_gallery is None:
             return player_identity_features
 
+        roster = self._get_face_roster(face_gallery)
+        review_only = face_gallery.review_only
+        single_image_bootstrap = face_gallery.enrollment_mode == "single_image_bootstrap"
+        bootstrap_enabled = getattr(self.settings, "face_gallery_allow_single_image_bootstrap", False) is True
         minimum_quality = float(getattr(self.settings, "face_enrolled_minimum_quality", 0.65))
         similarity_threshold = float(getattr(self.settings, "face_gallery_similarity_threshold", 0.45))
         minimum_margin = float(getattr(self.settings, "face_gallery_minimum_margin", 0.08))
+        minimum_entry_quality = 0.0 if single_image_bootstrap else minimum_quality
         claimed_by_segment: Dict[tuple[Optional[int], str], str] = {}
         matched_features: Dict[str, PlayerIdentityFeatureResponse] = {}
 
@@ -2811,6 +2865,27 @@ class AnalysisService:
             feature = player_identity_features[local_player_id]
             if not feature.face_embedding or not feature.face_embedding_model:
                 matched_features[local_player_id] = feature
+                continue
+            if review_only and not single_image_bootstrap:
+                matched_features[local_player_id] = feature.model_copy(
+                    update={
+                        "gallery_match_status": "rejected_review_only",
+                        "gallery_match_reason": (
+                            "face gallery is marked review_only and cannot be used for runtime identity"
+                        ),
+                    }
+                )
+                continue
+            if single_image_bootstrap and not bootstrap_enabled:
+                matched_features[local_player_id] = feature.model_copy(
+                    update={
+                        "gallery_match_status": "rejected_bootstrap_disabled",
+                        "gallery_match_reason": (
+                            "single-image bootstrap gallery requires "
+                            "face_gallery_allow_single_image_bootstrap=true"
+                        ),
+                    }
+                )
                 continue
             if feature.face_sample_count < 2 or feature.face_embedding_quality < minimum_quality:
                 matched_features[local_player_id] = feature.model_copy(
@@ -2839,7 +2914,7 @@ class AnalysisService:
                 model_id=feature.face_embedding_model,
                 similarity_threshold=similarity_threshold,
                 minimum_margin=minimum_margin,
-                minimum_entry_quality=minimum_quality,
+                minimum_entry_quality=minimum_entry_quality,
             )
             if match is None:
                 matched_features[local_player_id] = feature.model_copy(
@@ -2867,6 +2942,7 @@ class AnalysisService:
             matched_features[local_player_id] = feature.model_copy(
                 update={
                     "gallery_person_id": match.person_id,
+                    "gallery_display_name": roster.get(match.person_id) if roster else None,
                     "gallery_team_id": match.team_id,
                     "gallery_jersey_number": match.jersey_number,
                     "gallery_confidence": match.confidence,
