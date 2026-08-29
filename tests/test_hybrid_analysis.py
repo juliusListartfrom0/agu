@@ -11,6 +11,7 @@ import torch
 
 from app.analysis.identity_embedding import SidecarHsvHistogramEmbedder, build_identity_embedder
 from app.analysis.face_gallery import seal_face_gallery_payload
+from app.analysis.face_roster import seal_face_display_roster_payload
 from app.analysis.schemas import (
     AnalysisRecordResponse,
     AnalysisRequest,
@@ -808,6 +809,161 @@ class HybridAnalysisTest(unittest.TestCase):
         self.assertTrue(matched["segment_0:player_1"].gallery_sha256)
         self.assertEqual(matched["segment_0:player_2"].gallery_match_status, "rejected_quality")
         self.assertIsNone(matched["segment_0:player_2"].gallery_person_id)
+
+    def test_single_image_bootstrap_requires_opt_in_and_resolves_display_name(self):
+        service = self.make_service()
+        service.settings.face_gallery_allow_single_image_bootstrap = False
+        with tempfile.TemporaryDirectory() as temp_dir:
+            gallery_path = Path(temp_dir) / "gallery.json"
+            roster_path = Path(temp_dir) / "roster.json"
+            gallery_payload = seal_face_gallery_payload(
+                {
+                    "model_id": "sface-test",
+                    "source_manifest_sha256": "a" * 64,
+                    "benchmark_disjoint": True,
+                    "enrollment_mode": "single_image_bootstrap",
+                    "entries": [
+                        {
+                            "person_id": "face-001",
+                            "embedding": [1.0, 0.0],
+                            "sample_count": 1,
+                            "quality": 0.0,
+                            "sample_sha256": ["b" * 64],
+                            "prototype_qualities": [0.0],
+                            "prototype_sample_counts": [1],
+                        }
+                    ],
+                }
+            )
+            roster_payload = seal_face_display_roster_payload(
+                {
+                    "source_manifest_sha256": "a" * 64,
+                    "persons": [{"person_id": "face-001", "display_name": "Alice"}],
+                }
+            )
+            gallery_path.write_text(json.dumps(gallery_payload), encoding="utf-8")
+            roster_path.write_text(json.dumps(roster_payload), encoding="utf-8")
+            service.settings.face_gallery_path = str(gallery_path)
+            service.settings.face_gallery_roster_path = str(roster_path)
+            features = {
+                "segment_0:player_1": PlayerIdentityFeatureResponse(
+                    player=1,
+                    segment_id=0,
+                    local_player_id="segment_0:player_1",
+                    start_frame=0,
+                    end_frame=20,
+                    face_embedding=[1.0, 0.0],
+                    face_embedding_model="sface-test",
+                    face_sample_count=3,
+                    face_embedding_quality=0.80,
+                )
+            }
+
+            disabled = service._apply_face_gallery_matches(features, service._get_face_gallery())
+            self.assertEqual(
+                disabled["segment_0:player_1"].gallery_match_status,
+                "rejected_bootstrap_disabled",
+            )
+
+            service.settings.face_gallery_allow_single_image_bootstrap = True
+            enabled = service._apply_face_gallery_matches(features, service._get_face_gallery())
+
+        self.assertEqual(enabled["segment_0:player_1"].gallery_person_id, "face-001")
+        self.assertEqual(enabled["segment_0:player_1"].gallery_display_name, "Alice")
+
+    def test_review_only_gallery_never_assigns_runtime_identity(self):
+        service = self.make_service()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            gallery_path = Path(temp_dir) / "gallery.json"
+            gallery_path.write_text(
+                json.dumps(
+                    seal_face_gallery_payload(
+                        {
+                            "model_id": "sface-test",
+                            "source_manifest_sha256": "a" * 64,
+                            "benchmark_disjoint": True,
+                            "review_only": True,
+                            "entries": [
+                                {
+                                    "person_id": "face-001",
+                                    "embedding": [1.0, 0.0],
+                                    "sample_count": 2,
+                                    "quality": 0.9,
+                                }
+                            ],
+                        }
+                    )
+                ),
+                encoding="utf-8",
+            )
+            service.settings.face_gallery_path = str(gallery_path)
+            features = {
+                "segment_0:player_1": PlayerIdentityFeatureResponse(
+                    player=1,
+                    segment_id=0,
+                    local_player_id="segment_0:player_1",
+                    start_frame=0,
+                    end_frame=20,
+                    face_embedding=[1.0, 0.0],
+                    face_embedding_model="sface-test",
+                    face_sample_count=3,
+                    face_embedding_quality=0.80,
+                )
+            }
+
+            matched = service._apply_face_gallery_matches(features, service._get_face_gallery())
+
+        self.assertEqual(matched["segment_0:player_1"].gallery_match_status, "rejected_review_only")
+        self.assertIsNone(matched["segment_0:player_1"].gallery_person_id)
+
+    def test_review_only_bootstrap_remains_explicit_diagnostic_opt_in(self):
+        service = self.make_service()
+        service.settings.face_gallery_allow_single_image_bootstrap = True
+        with tempfile.TemporaryDirectory() as temp_dir:
+            gallery_path = Path(temp_dir) / "gallery.json"
+            gallery_path.write_text(
+                json.dumps(
+                    seal_face_gallery_payload(
+                        {
+                            "model_id": "sface-test",
+                            "source_manifest_sha256": "a" * 64,
+                            "benchmark_disjoint": True,
+                            "enrollment_mode": "single_image_bootstrap",
+                            "review_only": True,
+                            "entries": [
+                                {
+                                    "person_id": "face-001",
+                                    "embedding": [1.0, 0.0],
+                                    "sample_count": 1,
+                                    "quality": 0.0,
+                                    "sample_sha256": ["b" * 64],
+                                    "prototype_qualities": [0.0],
+                                    "prototype_sample_counts": [1],
+                                }
+                            ],
+                        }
+                    )
+                ),
+                encoding="utf-8",
+            )
+            service.settings.face_gallery_path = str(gallery_path)
+            features = {
+                "segment_0:player_1": PlayerIdentityFeatureResponse(
+                    player=1,
+                    segment_id=0,
+                    local_player_id="segment_0:player_1",
+                    start_frame=0,
+                    end_frame=20,
+                    face_embedding=[1.0, 0.0],
+                    face_embedding_model="sface-test",
+                    face_sample_count=3,
+                    face_embedding_quality=0.80,
+                )
+            }
+
+            matched = service._apply_face_gallery_matches(features, service._get_face_gallery())
+
+        self.assertEqual(matched["segment_0:player_1"].gallery_person_id, "face-001")
 
     def test_face_gallery_collision_is_rejected_for_same_segment(self):
         service = self.make_service()

@@ -10,6 +10,7 @@ from app.analysis.face_gallery import (
     parse_face_gallery,
     seal_face_gallery_payload,
     seal_face_jersey_annotation_payload,
+    update_feature_bank_prototypes,
 )
 
 
@@ -52,6 +53,109 @@ def test_face_gallery_matches_with_threshold_and_margin() -> None:
     assert match is not None
     assert match.person_id == "black-player-01"
     assert match.confidence > 0.99
+
+
+def test_single_image_bootstrap_gallery_requires_explicit_mode_and_allows_one_sample() -> None:
+    payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": "manifest",
+            "benchmark_disjoint": True,
+            "enrollment_mode": "single_image_bootstrap",
+            "entries": [
+                {
+                    "person_id": "bootstrap-player",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 1,
+                    "quality": 0.0,
+                    "sample_sha256": ["a" * 64],
+                    "prototype_qualities": [0.0],
+                    "prototype_sample_counts": [1],
+                }
+            ],
+        }
+    )
+
+    gallery = parse_face_gallery(payload)
+
+    assert gallery.enrollment_mode == "single_image_bootstrap"
+    assert match_face_gallery(
+        gallery,
+        [1.0, 0.0],
+        model_id="sface-test",
+        similarity_threshold=0.90,
+        minimum_entry_quality=0.0,
+    ) is not None
+
+
+def test_face_gallery_preserves_review_only_boundary() -> None:
+    payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": "manifest",
+            "benchmark_disjoint": True,
+            "review_only": True,
+            "entries": [
+                {
+                    "person_id": "review-player",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 2,
+                    "quality": 0.9,
+                }
+            ],
+        }
+    )
+
+    assert parse_face_gallery(payload).review_only is True
+
+
+def test_target_video_review_gallery_may_load_only_as_non_runtime_review_asset() -> None:
+    payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": "manifest",
+            "benchmark_disjoint": False,
+            "source_role": "target_video_review_only",
+            "runtime_consumable": False,
+            "review_only": True,
+            "entries": [
+                {
+                    "person_id": "review-player",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 2,
+                    "quality": 0.9,
+                }
+            ],
+        }
+    )
+
+    gallery = parse_face_gallery(payload)
+
+    assert gallery.review_only is True
+    assert gallery.benchmark_disjoint is False
+    assert gallery.runtime_consumable is False
+    assert gallery.source_role == "target_video_review_only"
+
+
+def test_standard_gallery_still_requires_two_samples() -> None:
+    payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": "manifest",
+            "benchmark_disjoint": True,
+            "entries": [
+                {
+                    "person_id": "one-sample",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 1,
+                    "quality": 0.0,
+                }
+            ],
+        }
+    )
+
+    with pytest.raises(ValueError, match="invalid face gallery evidence"):
+        parse_face_gallery(payload)
 
 
 def test_face_gallery_match_preserves_optional_enrollment_jersey_number() -> None:
@@ -349,3 +453,42 @@ def test_face_gallery_coverage_accepts_complete_unique_roster() -> None:
     assert assessment.coverage == 1.0
     with pytest.raises(ValueError, match="must be unique"):
         assess_face_gallery_coverage(_gallery(), ["black-player-01", "black-player-01"])
+
+
+def test_update_feature_bank_prototypes_diversity_and_quality() -> None:
+    # 1. Start empty, add first candidate
+    protos, quals = update_feature_bank_prototypes(
+        [], [], [1.0, 0.0], new_quality=0.85, minimum_quality=0.60
+    )
+    assert len(protos) == 1
+    assert quals == (0.85,)
+    assert pytest.approx(protos[0][0]) == 1.0
+
+    # 2. Candidate with low quality (<0.60) is ignored
+    protos2, quals2 = update_feature_bank_prototypes(
+        protos, quals, [0.0, 1.0], new_quality=0.45, minimum_quality=0.60
+    )
+    assert len(protos2) == 1
+    assert quals2 == (0.85,)
+
+    # 3. Novel angle (cos sim = 0.0 < 0.88) is added
+    protos3, quals3 = update_feature_bank_prototypes(
+        protos, quals, [0.0, 1.0], new_quality=0.90, max_prototypes=2
+    )
+    assert len(protos3) == 2
+    assert quals3 == (0.85, 0.90)
+
+    # 4. Redundant angle (cos sim > 0.88) with lower quality is not updated
+    protos4, quals4 = update_feature_bank_prototypes(
+        protos3, quals3, [0.99, 0.05], new_quality=0.75, similarity_threshold_upper=0.88
+    )
+    assert len(protos4) == 2
+    assert quals4 == (0.85, 0.90)
+
+    # 5. Redundant angle with higher quality replaces existing
+    protos5, quals5 = update_feature_bank_prototypes(
+        protos3, quals3, [0.99, 0.05], new_quality=0.95, similarity_threshold_upper=0.88
+    )
+    assert len(protos5) == 2
+    assert quals5 == (0.95, 0.90)
+
