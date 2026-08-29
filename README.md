@@ -338,6 +338,83 @@ python -m scripts.evaluate_official_bundle \
 配置 `BASKETBALL_FACE_GALLERY_PATH` 后，分段长视频 `/analysis/run` 会在
 全部片段特征收集完成后执行哈希封存的人脸图库匹配。只有达到配置的人脸模型采样数、质量、相似度和 margin 门槛的直接匹配才会得到注册
 `global_player_id`；同片段冲突、模型不一致和未匹配轨迹会保持匿名，不能通过身体 ReID 或连续性继承注册身份。
+如果需要返回姓名，另配置与 gallery 同源 manifest hash 绑定的
+`BASKETBALL_FACE_GALLERY_ROSTER_PATH`。单张合影可以通过
+`--single-image-bootstrap` 生成 review-only 初始库，但必须显式设置
+`BASKETBALL_FACE_GALLERY_ALLOW_SINGLE_IMAGE_BOOTSTRAP=true` 才会启用；它不
+放宽视频查询的至少两个稳定人脸样本门槛，也不能替代独立多视角登记和
+20 known/20 unknown 的准确率验收。
+
+严格首轮后，如需人工查看被拒识轨迹的候选姓名，可运行离线复核报告：
+`.venv/bin/python scripts/build_face_gallery_candidate_review.py`。该报告只
+输出匿名轨迹的候选相似度、时间段、采样框和拒识原因，始终标记为
+`review_only=true`，不会修改运行时 gallery 或自动绑定身份。
+人工逐条填写决策模板后，可用
+`.venv/bin/python scripts/seal_face_gallery_candidate_decisions.py` 封存
+确认/拒绝/未决结果；该封存结果仍是 `target_video_review_only`，不会直接
+成为正式 enrollment 或 held-out 评估数据。
+当人工决策已经完整封存后，可用
+`.venv/bin/python scripts/build_face_gallery_from_review_decisions.py` 生成
+版本化的目标视频 review-only gallery。该命令会校验首轮 gallery、候选复核、
+决策清单、roster、视频路径和模型 ID 的 hash 绑定，只提取 `confirmed` 观察，
+并要求每个输出球员至少有两个可靠目标视频样本；`rejected`/`unresolved`、
+未找到人脸或样本不足的条目保持不入库。产物固定为
+`benchmark_disjoint=false`、`review_only=true`、`runtime_consumable=false`，
+可用于离线二遍诊断证据，但不能直接开启生产身份识别，也不能作为 held-out
+准确率数据。目标视频 gallery 不覆盖首轮 gallery；正式发布仍需独立多视角登记、
+rights/consent ledger 和 held-out 门禁。
+
+示例（模型文件仍必须是本机已有的 YuNet/SFace ONNX）：
+
+```bash
+.venv/bin/python scripts/build_face_gallery_from_review_decisions.py \
+  --base-gallery analysis_outputs/task0274/face-gallery.json \
+  --candidate-review analysis_outputs/task0274/candidate-review.json \
+  --decisions analysis_outputs/task0274/candidate-decisions.sealed.json \
+  --roster analysis_outputs/task0274/face-display-roster.json \
+  --video "/Users/ppt/Movies/2026-07-04 150151.mov" \
+  --detector-model /absolute/path/to/face_detection_yunet.onnx \
+  --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
+  --output analysis_outputs/task0274/face-gallery-review-v2.json
+```
+
+生成 review gallery 后，可用首轮缓存特征执行离线二遍诊断，不必重新跑
+视频检测：
+
+```bash
+.venv/bin/python scripts/run_face_gallery_review_second_pass.py \
+  --analysis-status analysis_outputs/task0274/first-pass-status.json \
+  --review-gallery analysis_outputs/task0274/face-gallery-review-v2.json \
+  --roster analysis_outputs/task0274/face-display-roster.json \
+  --video "/Users/ppt/Movies/2026-07-04 150151.mov" \
+  --output analysis_outputs/task0274/second-pass-review-report.json
+```
+
+该报告只输出姓名、时间段、匹配置信度和拒识原因，不包含人脸 embedding；
+它是 review-only 诊断凭证，不能替代正式的独立 held-out 评估。
+
+如果需要逐条查看目标视频画面，可生成完全离线的静态复核包：
+`.venv/bin/python scripts/build_face_gallery_review_pack.py`。打开输出目录
+中的 `index.html`，审核后下载决策 JSON，再交给上述 hash 封存命令；该页面
+不发起外部网络请求，也不会自动写入 gallery。输出同时包含
+`manifest.webmanifest` 和 `service-worker.js`，可在本地 HTTP 服务下安装为
+离线 PWA。默认只监听本机；如需手机在可信局域网查看，运行：
+
+```bash
+.venv/bin/python scripts/serve_face_gallery_review_pack.py \
+  --pack-dir analysis_outputs/task0274/review-pack \
+  --host 0.0.0.0 --port 8766 --allow-lan
+```
+
+手机访问运行机器的局域网 IP；该服务无鉴权，只能在可信私网使用。长视频降采样跟踪时，复核包会使用
+候选记录中的全局时间戳重新定位源视频帧，避免采样序号造成框位偏移。
+
+人脸源图、crop、gallery、复核包、结果和日志的保留/删除/日志脱敏规则由
+`agu.face-identity-retention-policy.v1` 统一描述。先从
+`docs/specs/TASK-0274-face-identity-delivery-plan/retention-policy.template.json`
+封存，再运行 `scripts.audit_face_identity_retention_policy.py`；模板默认是
+`proposed`，需要业务负责人确认后才可改为 `active`。校验和封存脚本只生成审计
+凭证，不会删除文件，也不等同于已取得人脸数据授权。
 
 `facenet_pytorch` 仅是显式 opt-in 的本地实验后端，不属于 AGU 基础依赖，AGU
 不会自动下载或再分发其 Python 包/权重；启用前必须单独审核包和权重许可，并用
@@ -425,7 +502,22 @@ python -m scripts.check_face_gallery_coverage \
   --roster /absolute/path/to/active_roster.json \
   --minimum-coverage 0.95 \
   --output analysis_outputs/game/face_gallery_coverage.json
+
+# 7. Final release gate: independent enrollment/held-out sources, completed
+# rights/label attestation, and an accepted held-out evaluation are required.
+.venv/bin/python -m scripts.audit_face_gallery_release_gate \
+  --gallery analysis_outputs/game/face_gallery_with_jersey.json \
+  --roster /absolute/path/to/face-display-roster.json \
+  --readiness-report analysis_outputs/game/face_identity_data_readiness.json \
+  --evaluation-report analysis_outputs/game/face_gallery_evaluation.json \
+  --output analysis_outputs/game/face_gallery_release_gate.json
 ```
+
+The release-gate command exits non-zero and keeps
+`runtime_promotion_allowed=false` until every check passes. Its receipt is an
+audit artifact; it does not mutate a gallery or enable the API. In particular,
+the current single-image bootstrap and any target-video-derived review asset
+must remain review-only.
 
 拿到与验收比赛隔离的已标注查询集后，使用哈希绑定的离线评估器量化人脸识别门禁：
 
@@ -1019,6 +1111,10 @@ direct matches from the configured face model that pass sample-count, quality, s
 gates receive a registered `global_player_id`; collisions, model mismatches,
 and unmatched tracks remain anonymous and cannot inherit a registered identity
 through body ReID or continuity.
+A multi-sample asset carrying `review_only=true` is rejected for runtime
+identity; the single-image bootstrap remains available only as an explicit
+diagnostic opt-in and cannot be made production-consumable by configuration
+alone.
 
 `facenet_pytorch` is an explicit local research opt-in, not an AGU base
 dependency. AGU does not download or redistribute its package or weights;
@@ -1080,21 +1176,37 @@ python -m scripts.approve_face_enrollment_candidates \
   --decisions /absolute/path/to/decisions.json \
   --output analysis_outputs/faces/approved.json
 
-# 3. Build a reusable multi-prototype face gallery
+# 3. Convert a user-annotated group photo into a hash-bound face list and local name roster
+.venv/bin/python -m scripts.build_annotated_face_list_from_image \
+  --annotations /absolute/path/to/annotated-roster-image.json \
+  --output-manifest analysis_outputs/faces/annotated-face-list.json \
+  --output-roster analysis_outputs/faces/face-display-roster.json \
+  --crop-dir analysis_outputs/faces/crops
+
+# A single annotated image is an explicit review-only bootstrap. It is not a
+# substitute for independent multi-view enrollment samples.
+.venv/bin/python -m scripts.build_face_gallery \
+  --manifest analysis_outputs/faces/annotated-face-list.json \
+  --detector-model /absolute/path/to/face_detection_yunet.onnx \
+  --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
+  --single-image-bootstrap \
+  --output analysis_outputs/game/face_gallery_bootstrap.json
+
+# 4. Build a reusable multi-prototype face gallery
 python -m scripts.build_face_gallery \
   --manifest analysis_outputs/faces/approved.json \
   --detector-model /absolute/path/to/face_detection_yunet.onnx \
   --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
   --output analysis_outputs/game/face_gallery.json
 
-# 4. Optional: attach benchmark-disjoint person/team/number enrollment labels
+# 5. Optional: attach benchmark-disjoint person/team/number enrollment labels
 # The agu.face-jersey-annotation.v1 input must be hash sealed and contain no event/stat answers
 python -m scripts.attach_face_jersey_annotations \
   --face-gallery analysis_outputs/game/face_gallery.json \
   --jersey-annotations /absolute/path/to/face_jersey_annotations.json \
   --output analysis_outputs/game/face_gallery_with_jersey.json
 
-# 5. Require roster coverage before opening benchmark footage
+# 6. Require roster coverage before opening benchmark footage
 python -m scripts.check_face_gallery_coverage \
   --gallery analysis_outputs/game/face_gallery_with_jersey.json \
   --roster /absolute/path/to/active_roster.json \

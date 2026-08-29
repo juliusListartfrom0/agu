@@ -1,0 +1,88 @@
+{
+  "schema_version": "agu.face-identity-retention-policy.v1",
+  "policy_status": "proposed",
+  "scope": "face_identity_analysis",
+  "policy_sha256": "",
+  "records": [
+    {
+      "artifact_class": "enrollment_source",
+      "retention_days": 30,
+      "deletion_path": "analysis_outputs/face_identity/enrollment_source",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": true
+    },
+    {
+      "artifact_class": "target_video",
+      "retention_days": 7,
+      "deletion_path": "analysis_outputs/face_identity/target_video",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": true
+    },
+    {
+      "artifact_class": "heldout_query",
+      "retention_days": 30,
+      "deletion_path": "analysis_outputs/face_identity/heldout_query",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": true
+    },
+    {
+      "artifact_class": "face_crops",
+      "retention_days": 7,
+      "deletion_path": "analysis_outputs/face_identity/face_crops",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": true
+    },
+    {
+      "artifact_class": "face_gallery",
+      "retention_days": 180,
+      "deletion_path": "model_checkpoints/face_identity",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": true
+    },
+    {
+      "artifact_class": "review_pack",
+      "retention_days": 30,
+      "deletion_path": "analysis_outputs/face_identity/review_pack",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": true
+    },
+    {
+      "artifact_class": "analysis_results",
+      "retention_days": 180,
+      "deletion_path": "analysis_outputs/face_identity/analysis_results",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": false
+    },
+    {
+      "artifact_class": "logs",
+      "retention_days": 14,
+      "deletion_path": "analysis_outputs/face_identity/logs",
+      "deletion_strategy": "move_to_trash_then_purge",
+      "deletion_receipt_required": true,
+      "contains_biometric_data": false
+    }
+  ],
+  "log_redaction": {
+    "mode": "drop_or_hash",
+    "identity_reference": "pseudonymous_person_id_only",
+    "forbidden_fields": [
+      "face_embedding",
+      "face_embeddings",
+      "face_crop",
+      "face_crops",
+      "display_name",
+      "gallery_display_name",
+      "source_path",
+      "source_paths",
+      "source_media"
+    ],
+    "source_paths": "redact_basename_and_parent_path"
+  }
+}

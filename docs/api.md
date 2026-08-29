@@ -211,10 +211,11 @@ the optional local `torchreid` package and weights are available, with
 | `face_sample_count` | integer | Number of sampled player crops with a usable frontal face |
 | `face_embedding_quality` | number | Quality score for the retained face cluster; low-quality tracks remain anonymous |
 | `gallery_person_id` | string or null | Registered person ID from a direct hash-sealed face-gallery match; never inferred from body appearance |
+| `gallery_display_name` | string or null | Local display name resolved from the separately hash-sealed face roster; absent when no roster is configured |
 | `gallery_team_id` / `gallery_jersey_number` | string or null | Optional roster metadata carried from the matched gallery entry |
 | `gallery_confidence` / `gallery_runner_up_confidence` | number | Best and runner-up gallery cosine scores |
 | `gallery_sha256` | string or null | Hash of the gallery artifact used for a direct match |
-| `gallery_match_status` | string | `matched`, `rejected_quality`, `rejected_threshold`, `rejected_model_mismatch`, `rejected_collision`, or `not_evaluated` |
+| `gallery_match_status` | string | `matched`, `rejected_quality`, `rejected_threshold`, `rejected_model_mismatch`, `rejected_collision`, `rejected_bootstrap_disabled`, `rejected_review_only`, or `not_evaluated` |
 | `gallery_match_reason` | string | Fail-closed explanation for the gallery decision |
 | `track_coverage` | number | Fraction of sampled frames with usable boxes |
 | `method` | string | Feature extraction method |
@@ -267,6 +268,60 @@ Face identity is configured at service level with `BASKETBALL_FACE_IDENTITY_BACK
 The segmented long-video `/analysis/run` route and the offline official
 identity path can load a sealed `agu.face-gallery.v1` asset configured by
 `BASKETBALL_FACE_GALLERY_PATH`.
+The optional `BASKETBALL_FACE_GALLERY_ROSTER_PATH` points to a separate
+hash-sealed `agu.face-display-roster.v1` mapping; its source manifest hash must
+match the gallery before display names are returned. A gallery built from one
+annotated group photo must declare `enrollment_mode=single_image_bootstrap` and
+is rejected at runtime unless `BASKETBALL_FACE_GALLERY_ALLOW_SINGLE_IMAGE_BOOTSTRAP=true`
+is explicitly enabled. Bootstrap entries have no multi-view quality evidence;
+the video query track still needs at least two consistent face samples and the
+normal query quality gate. Such runs are review-only until independent
+multi-view enrollment and held-out evaluation pass.
+More generally, a multi-sample gallery with `review_only=true` is rejected for
+runtime identity assignment. The single-image bootstrap remains an explicit
+diagnostic opt-in only; neither mode can be promoted through configuration
+alone. Rejected multi-sample review galleries receive
+`gallery_match_status=rejected_review_only`.
+
+For manual follow-up after a strict run, the offline
+`scripts.build_face_gallery_candidate_review` command can rank candidate
+gallery people for tracks that were rejected by the runtime quality or
+similarity gates. Its output contains only review metadata (candidate scores,
+time ranges, sampled boxes, and rejection reasons), is marked
+`review_only=true`, and is not consumed by the runtime API.
+Human decisions for that queue can be sealed with
+`scripts.seal_face_gallery_candidate_decisions`. The command requires an
+exhaustive decision for every diagnostic observation and a valid local roster;
+confirmed person IDs are still emitted as `target_video_review_only` with
+`runtime_consumable=false`, so they cannot silently become a production gallery
+or a held-out benchmark.
+To inspect the corresponding target-video frames locally, run
+`scripts.build_face_gallery_review_pack`. It writes a static `index.html` and
+bounded context/player crops, with no external network request and no runtime gallery
+mutation. The pack also writes a web manifest and service worker for offline
+PWA review after local serving. `scripts.serve_face_gallery_review_pack` binds
+to `127.0.0.1` by default; a non-loopback bind requires explicit
+`--allow-lan`, and the unauthenticated server is only appropriate for a trusted
+private network. For long-video downsampled tracking, it resolves each evidence frame
+from the persisted global `time_sec` rather than treating a sampled-stream
+index as a source frame. The downloaded decisions must still pass the
+hash-bound sealing command; the page never assigns an identity by itself.
+After an exhaustive decision manifest is sealed, use
+`scripts.build_face_gallery_from_review_decisions` to build a versioned
+target-video review gallery. The command binds the base gallery, candidate
+review, decision manifest, roster, video hash, and face model; it consumes only
+`confirmed` observations and requires at least two reliable samples per output
+person. The resulting `agu.face-gallery.v1` is explicitly
+`benchmark_disjoint=false`, `source_role=target_video_review_only`,
+`runtime_consumable=false`, and `review_only=true`. It can be loaded as an
+offline diagnostic artifact, but the service rejects it for runtime identity
+assignment; it cannot replace independent enrollment or held-out evaluation.
+After that gallery exists, `scripts.run_face_gallery_review_second_pass` can
+re-match the cached first-pass face embeddings and emit a bounded report of
+display names, time intervals, confidence, and rejection reasons. It binds the
+first-pass base-gallery hash and exact review-video SHA, strips embeddings from
+the report, and remains `diagnostic_only=true`, `review_only=true`, and
+`runtime_consumable=false`; it does not rerun or mutate the runtime service.
 Matching uses `BASKETBALL_FACE_GALLERY_SIMILARITY_THRESHOLD` (default `0.45`)
 and `BASKETBALL_FACE_GALLERY_MINIMUM_MARGIN` (default `0.08`). Registered identity
 assignment also requires `BASKETBALL_FACE_ENROLLED_MINIMUM_QUALITY` (default
@@ -334,6 +389,23 @@ rejected. Its output is explicitly `calibration_only=true` and
 runtime defaults automatically. The final held-out evaluation must freeze the selected development
 parameters before labels are opened. The underlying calibration function also requires an explicit
 `evaluation_split="development"` argument, so direct library callers cannot omit the split boundary.
+
+Before production promotion, run
+`scripts.audit_face_gallery_release_gate` with the multi-sample gallery, the
+hash-bound display roster, the passing data-readiness report, and the accepted
+held-out evaluation report. The command checks review-only state, source and
+roster binding, complete quality coverage, rights/readiness binding, and the
+20-known/20-unknown evaluation thresholds. It emits
+`agu.face-gallery-release-gate.v1`; the receipt is audit-only and does not
+mutate or enable a service. Until it reports `release_eligible=true`, the
+runtime boundary remains review-only.
+
+Face-data retention and operational log redaction use the separate
+`agu.face-identity-retention-policy.v1` contract. It covers source media, crops,
+galleries, review packs, results, and logs with bounded retention days, safe
+relative deletion paths, deletion receipts, and forbidden raw face/name/path
+fields. The repository template is `proposed` until an owner activates it;
+policy validation does not delete files or certify consent.
 
 `result.long_video.segments[]` contains segment-level summary and VLM audit status:
 

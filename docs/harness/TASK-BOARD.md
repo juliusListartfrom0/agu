@@ -41,6 +41,14 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 ## In Progress
 
+> Multi-view Face Quality & Feature Bank implementation (2026-08-29): implemented
+> lightweight Face Quality Assessment (FQA) in `app/analysis/face_quality.py` with
+> sharpness, scale, and landmark-based pose scoring. Added diversity-preserving
+> `update_feature_bank_prototypes` to `app/analysis/face_gallery.py` preventing
+> angle redundancy while supporting multi-view feature bank expansion. Focused face
+> and hybrid tests passed `199/199`. Verified local FastAPI service health,
+> ready, and async task execution on `examples/adam.mp4`.
+
 > Event-candidate detail audit (2026-08-23): the report builder now preserves
 > candidate event type, frame range, segment, confidence, rank-1 owner score,
 > status, and evidence in per-player Markdown and roster JSON. The target-video

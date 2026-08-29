@@ -1,0 +1,24 @@
+{
+  "schema_version": "agu.face-identity-rights-ledger.v1",
+  "template_status": "pending_user_attestation",
+  "ledger_sha256": "",
+  "records": [
+    {
+      "role": "enrollment",
+      "source_manifest_sha256": "<fill-with-independent-enrollment-source-manifest-sha256>",
+      "rights_cleared": false,
+      "rights_basis": "<fill-with-signed-consent-or-permission-reference>",
+      "identity_labels_verified": false,
+      "label_provenance": "<fill-with-independent_reviewer-or-approved-equivalent>"
+    },
+    {
+      "role": "heldout",
+      "source_manifest_sha256": "<fill-with-independent-heldout-source-manifest-sha256>",
+      "rights_cleared": false,
+      "rights_basis": "<fill-with-signed-consent-or-permission-reference>",
+      "identity_labels_verified": false,
+      "label_provenance": "<fill-with-independent_reviewer-or-approved-equivalent>",
+      "labels_sealed_before_inference": false
+    }
+  ]
+}
