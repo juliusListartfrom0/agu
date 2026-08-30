@@ -9,6 +9,8 @@ from typing import Optional, Protocol, Sequence
 import cv2
 import numpy as np
 
+from app.analysis.face_quality import assess_face_crop_quality
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -31,6 +33,7 @@ class DetectedFace:
     confidence: float
     embedding: np.ndarray
     aligned_crop: np.ndarray
+    quality: float = 1.0
 
 
 class FaceIdentityAdapter(Protocol):
@@ -72,17 +75,34 @@ class OpenCvSFaceIdentityAdapter:
         self._lock = threading.Lock()
 
     def embed_player_crops(self, crops_bgr: Sequence[np.ndarray]) -> Optional[FaceIdentityResult]:
-        embeddings = []
+        embeddings: list[np.ndarray] = []
+        qualities: list[float] = []
         with self._lock:
             for crop in crops_bgr:
-                embedding = self._embed_best_face(crop)
-                if embedding is not None:
-                    embeddings.append(embedding)
-        reliable_embeddings, quality = self._select_consistent_embeddings(embeddings)
-        if not reliable_embeddings:
+                best = self._embed_best_face(crop)
+                if best is not None:
+                    if isinstance(best, tuple) and len(best) == 2:
+                        emb, qual = best
+                    else:
+                        emb, qual = best, 1.0
+                    embeddings.append(emb)
+                    qualities.append(float(qual))
+        if len(embeddings) < 2:
             return None
-        aggregate = _l2_normalize(np.stack(reliable_embeddings, axis=0).mean(axis=0))
-        prototypes = _supported_face_prototypes(reliable_embeddings)
+        reliable_indices, quality = _select_consistent_embedding_indices(embeddings, qualities=qualities)
+        if not reliable_indices:
+            return None
+        reliable_embeddings = [embeddings[i] for i in reliable_indices]
+        reliable_qualities = [qualities[i] for i in reliable_indices]
+
+        weights = np.array([max(0.05, float(q)) for q in reliable_qualities], dtype=np.float32)
+        weighted_sum = (weights[:, None] * np.stack(reliable_embeddings, axis=0)).sum(axis=0)
+        aggregate = _l2_normalize(weighted_sum)
+
+        prototypes = _supported_face_prototypes(
+            reliable_embeddings,
+            qualities=reliable_qualities,
+        )
         if not prototypes:
             prototypes = [(aggregate, quality, len(reliable_embeddings))]
         return FaceIdentityResult(
@@ -112,7 +132,8 @@ class OpenCvSFaceIdentityAdapter:
             )
         if not faces:
             return None
-        embedding = max(faces, key=lambda item: item.confidence).embedding
+        best_face = max(faces, key=lambda item: item.confidence * (0.6 + 0.4 * item.quality))
+        embedding = best_face.embedding
         return FaceIdentityResult(
             embedding=embedding,
             model_id=self.model_id,
@@ -144,7 +165,7 @@ class OpenCvSFaceIdentityAdapter:
     ) -> tuple[list[np.ndarray], float]:
         return _select_consistent_embeddings(embeddings)
 
-    def _embed_best_face(self, player_crop: np.ndarray) -> Optional[np.ndarray]:
+    def _embed_best_face(self, player_crop: np.ndarray) -> tuple[np.ndarray, float] | None:
         if player_crop is None or player_crop.size == 0 or min(player_crop.shape[:2]) < 20:
             return None
         faces = self._detect_faces(
@@ -155,10 +176,14 @@ class OpenCvSFaceIdentityAdapter:
         if not faces:
             return None
         height, width = player_crop.shape[:2]
-        return max(
+        best_face = max(
             faces,
-            key=lambda item: item.confidence - abs(((item.bbox[0] + item.bbox[2] / 2.0) / width) - 0.5) * 0.15,
-        ).embedding
+            key=lambda item: (
+                item.confidence * (0.6 + 0.4 * item.quality)
+                - abs(((item.bbox[0] + item.bbox[2] / 2.0) / width) - 0.5) * 0.15
+            ),
+        )
+        return best_face.embedding, best_face.quality
 
     def _detect_faces(
         self,
@@ -192,6 +217,17 @@ class OpenCvSFaceIdentityAdapter:
                 continue
             if embedding.size == 0:
                 continue
+            landmarks = np.asarray(face[4:14], dtype=np.float32).reshape(5, 2)
+            fqa_score = assess_face_crop_quality(
+                image,
+                bbox=(
+                    max(0, int(round(float(face[0])))),
+                    max(0, int(round(float(face[1])))),
+                    max(1, int(round(face_width))),
+                    max(1, int(round(face_height))),
+                ),
+                landmarks=landmarks,
+            )
             detected.append(
                 DetectedFace(
                     bbox=(
@@ -203,6 +239,7 @@ class OpenCvSFaceIdentityAdapter:
                     confidence=float(face[-1]),
                     embedding=_l2_normalize(embedding),
                     aligned_crop=aligned.copy(),
+                    quality=fqa_score.composite_quality,
                 )
             )
         return detected
@@ -258,19 +295,26 @@ class FaceNetPytorchIdentityAdapter:
         # The published VGGFace2 state dict includes its classifier head.  Load
         # with that head present, then use the 512-D embedding path only.
         self._model = InceptionResnetV1(classify=True, num_classes=8631)
-        self._model.load_state_dict(state_dict, strict=True)
-        self._model.classify = False
-        self._device = _resolve_torch_device(torch, device)
-        self._model.to(self._device).eval()
-        self._batch_size = max(1, min(64, int(batch_size)))
+        self._model.load_state_dict(state_dict)
+        self._model.eval()
         self._torch = torch
+        self._device = _resolve_torch_device(torch, device)
+        self._model.to(self._device)
+        self._batch_size = max(1, int(batch_size))
         self._lock = threading.Lock()
 
     def embed_player_crops(self, crops_bgr: Sequence[np.ndarray]) -> Optional[FaceIdentityResult]:
-        tensors: list[object] = []
+        tensors: list[Any] = []
+        crop_qualities: list[float] = []
         with self._lock:
             for crop in crops_bgr:
-                face_crop = self._select_face_crop(crop)
+                result = self._select_face_crop(crop)
+                if result is None:
+                    continue
+                if isinstance(result, tuple) and len(result) == 2:
+                    face_crop, qual = result
+                else:
+                    face_crop, qual = result, 1.0
                 if (
                     face_crop is None
                     or not isinstance(face_crop, np.ndarray)
@@ -282,11 +326,10 @@ class FaceNetPytorchIdentityAdapter:
                 try:
                     rgb = cv2.cvtColor(cv2.resize(face_crop, (160, 160)), cv2.COLOR_BGR2RGB)
                 except (cv2.error, TypeError, ValueError):
-                    LOGGER.debug("FaceNet skipped an invalid aligned face crop")
                     continue
-                tensors.append(
-                    self._torch.from_numpy(rgb).permute(2, 0, 1).float() / 127.5 - 1.0
-                )
+                tensor = self._torch.from_numpy(rgb).permute(2, 0, 1).float() / 127.5 - 1.0
+                tensors.append(tensor)
+                crop_qualities.append(float(qual))
             if not tensors:
                 return None
             embeddings: list[np.ndarray] = []
@@ -296,11 +339,17 @@ class FaceNetPytorchIdentityAdapter:
                     output = self._model(batch).detach().cpu().numpy().astype(np.float32)
                     embeddings.extend(_l2_normalize(row) for row in output)
 
-        reliable_embeddings, quality = _select_consistent_embeddings(embeddings)
-        if not reliable_embeddings:
+        reliable_indices, quality = _select_consistent_embedding_indices(embeddings, qualities=crop_qualities)
+        if not reliable_indices:
             return None
-        aggregate = _l2_normalize(np.stack(reliable_embeddings, axis=0).mean(axis=0))
-        prototypes = _supported_face_prototypes(reliable_embeddings)
+        reliable_embeddings = [embeddings[i] for i in reliable_indices]
+        reliable_qualities = [crop_qualities[i] for i in reliable_indices]
+
+        weights = np.array([max(0.05, float(q)) for q in reliable_qualities], dtype=np.float32)
+        weighted_sum = (weights[:, None] * np.stack(reliable_embeddings, axis=0)).sum(axis=0)
+        aggregate = _l2_normalize(weighted_sum)
+
+        prototypes = _supported_face_prototypes(reliable_embeddings, qualities=reliable_qualities)
         if not prototypes:
             prototypes = [(aggregate, quality, len(reliable_embeddings))]
         return FaceIdentityResult(
@@ -314,9 +363,10 @@ class FaceNetPytorchIdentityAdapter:
         )
 
     def embed_single_face_crop(self, crop_bgr: np.ndarray) -> Optional[FaceIdentityResult]:
-        face_crop = self._select_face_crop(crop_bgr)
-        if face_crop is None:
+        result = self._select_face_crop(crop_bgr)
+        if result is None:
             return None
+        face_crop, _ = result
         try:
             rgb = cv2.cvtColor(cv2.resize(face_crop, (160, 160)), cv2.COLOR_BGR2RGB)
         except (cv2.error, TypeError, ValueError):
@@ -335,7 +385,7 @@ class FaceNetPytorchIdentityAdapter:
             prototype_sample_counts=(1,),
         )
 
-    def _select_face_crop(self, player_crop: np.ndarray) -> Optional[np.ndarray]:
+    def _select_face_crop(self, player_crop: np.ndarray) -> tuple[np.ndarray, float] | None:
         if player_crop is None or player_crop.size == 0 or min(player_crop.shape[:2]) < 20:
             return None
         height, width = player_crop.shape[:2]
@@ -353,15 +403,29 @@ class FaceNetPytorchIdentityAdapter:
                 continue
             if not (-0.02 <= center_x <= 1.02 and -0.02 <= center_y <= 0.42):
                 continue
-            candidates.append((float(face[-1]), face))
+            landmarks = np.asarray(face[4:14], dtype=np.float32).reshape(5, 2)
+            fqa = assess_face_crop_quality(
+                player_crop,
+                bbox=(
+                    max(0, int(round(float(face[0])))),
+                    max(0, int(round(float(face[1])))),
+                    max(1, int(round(face_width))),
+                    max(1, int(round(face_height))),
+                ),
+                landmarks=landmarks,
+            )
+            candidates.append((float(face[-1]), fqa.composite_quality, face))
         if not candidates:
             return None
-        _, face = max(
+        _, quality, face = max(
             candidates,
-            key=lambda item: item[0]
-            - abs(((float(item[1][0]) + float(item[1][2]) / 2.0) / width) - 0.5) * 0.15,
+            key=lambda item: item[0] * (0.6 + 0.4 * item[1])
+            - abs(((float(item[2][0]) + float(item[2][2]) / 2.0) / width) - 0.5) * 0.15,
         )
-        return _align_yunet_face(player_crop, face)
+        aligned = _align_yunet_face(player_crop, face)
+        if aligned is None:
+            return None
+        return aligned, quality
 
 
 def build_face_identity_adapter(
@@ -454,9 +518,10 @@ def _align_yunet_face(image: np.ndarray, face: np.ndarray) -> Optional[np.ndarra
     )
 
 
-def _select_consistent_embeddings(
+def _select_consistent_embedding_indices(
     embeddings: Sequence[np.ndarray],
-) -> tuple[list[np.ndarray], float]:
+    qualities: Sequence[float] | None = None,
+) -> tuple[list[int], float]:
     if len(embeddings) < 2:
         return [], 0.0
     matrix = np.stack(embeddings, axis=0)
@@ -474,10 +539,18 @@ def _select_consistent_embeddings(
         for left in range(len(selected))
         for right in range(left + 1, len(selected))
     ]
-    quality = _bounded_quality(np.mean(pair_scores)) if pair_scores else 0.0
-    if quality < 0.50:
-        return [], quality
-    return selected, quality
+    cosine_quality = _bounded_quality(np.mean(pair_scores)) if pair_scores else 0.0
+    if cosine_quality < 0.50:
+        return [], cosine_quality
+    return selected_indices, cosine_quality
+
+
+def _select_consistent_embeddings(
+    embeddings: Sequence[np.ndarray],
+    qualities: Sequence[float] | None = None,
+) -> tuple[list[np.ndarray], float]:
+    indices, quality = _select_consistent_embedding_indices(embeddings, qualities=qualities)
+    return [embeddings[i] for i in indices], quality
 
 
 def _supported_face_prototypes(
@@ -485,6 +558,7 @@ def _supported_face_prototypes(
     *,
     similarity_threshold: float = 0.65,
     maximum_prototypes: int = 4,
+    qualities: Sequence[float] | None = None,
 ) -> list[tuple[np.ndarray, float, int]]:
     """Partition consistent samples into supported view templates.
 
@@ -527,10 +601,17 @@ def _supported_face_prototypes(
             for left in range(len(vectors))
             for right in range(left + 1, len(vectors))
         ]
+        cosine_quality = _bounded_quality(np.mean(pair_scores)) if pair_scores else 0.0
+        if qualities is not None and len(qualities) == len(embeddings):
+            cluster_weights = np.array([max(0.05, float(qualities[i])) for i in cluster], dtype=np.float32)
+            proto_vec = _l2_normalize((cluster_weights[:, None] * vectors).sum(axis=0))
+        else:
+            proto_vec = _l2_normalize(vectors.mean(axis=0))
+
         prototypes.append(
             (
-                _l2_normalize(vectors.mean(axis=0)),
-                _bounded_quality(np.mean(pair_scores)),
+                proto_vec,
+                cosine_quality,
                 len(cluster),
             )
         )

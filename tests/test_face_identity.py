@@ -232,3 +232,43 @@ def test_facenet_adapter_skips_empty_aligned_face_crop(monkeypatch):
     result = adapter.embed_player_crops([np.zeros((64, 64, 3), dtype=np.uint8)])
 
     assert result is None
+
+
+def test_sface_quality_weighted_embedding_favors_high_quality_crop(tmp_path):
+    detector_model = tmp_path / "yunet.onnx"
+    recognizer_model = tmp_path / "sface.onnx"
+    detector_model.touch()
+    recognizer_model.touch()
+
+    detector = MagicMock()
+    # Return valid face detection
+    detector.detect.return_value = (
+        None,
+        np.array(
+            [[10.0, 10.0, 32.0, 32.0, 15.0, 15.0, 25.0, 15.0, 20.0, 22.0, 16.0, 28.0, 24.0, 28.0, 0.95]],
+            dtype=np.float32,
+        ),
+    )
+    recognizer = MagicMock()
+    recognizer.alignCrop.side_effect = lambda crop, face: crop
+    # Vector 1: [1.0, 0.0], Vector 2: [0.8, 0.6] (cos sim = 0.8)
+    recognizer.feature.side_effect = [
+        np.array([[1.0, 0.0]], dtype=np.float32),
+        np.array([[0.8, 0.6]], dtype=np.float32),
+    ]
+
+    with (
+        patch("app.analysis.face_identity.cv2.FaceDetectorYN.create", return_value=detector),
+        patch("app.analysis.face_identity.cv2.FaceRecognizerSF.create", return_value=recognizer),
+    ):
+        adapter = OpenCvSFaceIdentityAdapter(str(detector_model), str(recognizer_model))
+        # Pass 1 high resolution sharp crop (100x100 texture) and 1 flat blur crop (100x100 constant)
+        sharp_crop = np.random.randint(0, 256, (100, 100, 3), dtype=np.uint8)
+        blur_crop = np.full((100, 100, 3), 128, dtype=np.uint8)
+        result = adapter.embed_player_crops([sharp_crop, blur_crop])
+
+    assert result is not None
+    assert result.sample_count == 2
+    # Result embedding is closer to Vector 1 [1.0, 0.0] than unweighted average
+    assert result.embedding[0] > 0.90
+    assert result.embedding[1] < 0.40

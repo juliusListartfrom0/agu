@@ -972,3 +972,66 @@ def test_face_gallery_calibration_cli_writes_development_only_result(
     query_path.write_text(json.dumps(_complete_query_artifact()), encoding="utf-8")
     with pytest.raises(ValueError, match="requires evaluation_split=development"):
         calibrate_face_gallery_main()
+
+
+def test_evaluate_face_gallery_queries_with_prototype_support() -> None:
+    gallery = parse_face_gallery(
+        seal_face_gallery_payload(
+            {
+                "model_id": "sface-test",
+                "source_manifest_sha256": "a" * 64,
+                "benchmark_disjoint": True,
+                "entries": [
+                    {
+                        "person_id": "player-01",
+                        "embedding": [1.0, 0.0],
+                        "sample_count": 4,
+                        "quality": 0.90,
+                        "sample_sha256": ["a" * 64, "b" * 64, "c" * 64, "d" * 64],
+                        "prototypes": [[1.0, 0.0], [0.0, 1.0]],
+                        "prototype_qualities": [0.90, 0.90],
+                        "prototype_sample_counts": [2, 2],
+                    },
+                ],
+            }
+        )
+    )
+
+    artifact = seal_face_gallery_query_payload(
+        {
+            "model_id": "sface-test",
+            "gallery_sha256": gallery.gallery_sha256,
+            "query_manifest_sha256": "query-manifest",
+            "source_manifest_sha256": "b" * 64,
+            "evaluation_split": "heldout",
+            "benchmark_disjoint": True,
+            "queries": [
+                {
+                    "query_id": "query-01",
+                    "expected_person_id": "player-01",
+                    "embedding": [0.707, 0.707],
+                    "prototypes": [[0.05, 0.99]],
+                    "sample_count": 2,
+                    "quality": 0.85,
+                }
+            ],
+        }
+    )
+    parsed = parse_face_gallery_query_payload(artifact, gallery=gallery)
+    assert len(parsed.queries[0].prototypes) == 1
+
+    report = evaluate_face_gallery_queries(
+        gallery,
+        parsed.queries,
+        similarity_threshold=0.90,
+        minimum_margin=0.00,
+        minimum_entry_quality=0.60,
+        minimum_query_quality=0.60,
+        minimum_known_recall=0.0,
+        maximum_false_accept_rate=1.0,
+        minimum_known_queries=1,
+        minimum_unknown_queries=1,
+        minimum_known_queries_per_person=1,
+    )
+    assert report["queries"][0]["evaluation_status"] == "correct"
+    assert report["metrics"]["correct_match_count"] == 1

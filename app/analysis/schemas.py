@@ -417,6 +417,7 @@ class PlayerIdentityFeatureResponse(BaseModel):
     embedding_model: str = "sidecar_hsv_hist_embedding_v1"
     embedding_dim: int = 0
     face_embedding: List[float] = Field(default_factory=list)
+    face_prototype_embeddings: List[List[float]] = Field(default_factory=list)
     face_embedding_model: Optional[str] = None
     face_sample_count: int = 0
     face_embedding_quality: float = 0.0

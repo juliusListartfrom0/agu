@@ -29,6 +29,7 @@ class FaceGalleryQuery:
     sample_count: int
     quality: float
     team_id: str | None = None
+    prototypes: tuple[tuple[float, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -223,12 +224,17 @@ def build_face_gallery_query_payload(
         norm = float(np.linalg.norm(embedding))
         if norm < 0.99 or norm > 1.01:
             raise ValueError(f"query embedding for {entry.query_id} must be L2 normalized")
+        prototype_embeddings = tuple(
+            tuple(float(v) for v in proto)
+            for proto in getattr(result, "prototype_embeddings", ())
+        )
         queries.append(
             {
                 "query_id": entry.query_id,
                 "expected_person_id": entry.expected_person_id,
                 "team_id": entry.team_id,
                 "embedding": [float(value) for value in embedding.tolist()],
+                "prototypes": [list(proto) for proto in prototype_embeddings] if prototype_embeddings else [],
                 "sample_count": sample_count,
                 "quality": quality,
                 "model_id": result_model_id,
@@ -315,6 +321,11 @@ def parse_face_gallery_query_payload(
         quality = float(raw.get("quality") or 0.0)
         if sample_count < 1 or not 0.0 <= quality <= 1.0:
             raise ValueError(f"invalid query evidence for {query_id}")
+        prototypes = tuple(
+            tuple(float(v) for v in proto)
+            for proto in raw.get("prototypes") or []
+            if isinstance(proto, (list, tuple)) and len(proto) == vector.size
+        )
         queries.append(
             FaceGalleryQuery(
                 query_id=query_id,
@@ -324,6 +335,7 @@ def parse_face_gallery_query_payload(
                 sample_count=sample_count,
                 quality=quality,
                 team_id=str(raw.get("team_id") or "").strip() or None,
+                prototypes=prototypes,
             )
         )
     if not queries:
@@ -380,6 +392,7 @@ def evaluate_face_gallery_queries(
                 similarity_threshold=similarity_threshold,
                 minimum_margin=minimum_margin,
                 minimum_entry_quality=minimum_entry_quality,
+                query_prototypes=query.prototypes or None,
             )
             match_status = "matched" if match is not None else "rejected_threshold"
 
