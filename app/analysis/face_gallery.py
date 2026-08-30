@@ -207,6 +207,7 @@ def match_face_gallery(
     similarity_threshold: float = 0.45,
     minimum_margin: float = 0.08,
     minimum_entry_quality: float = 0.0,
+    query_prototypes: Sequence[Sequence[float] | np.ndarray] | None = None,
 ) -> FaceGalleryMatch | None:
     if model_id != gallery.model_id:
         raise ValueError("face gallery and query embedding models do not match")
@@ -223,6 +224,16 @@ def match_face_gallery(
     if norm <= 0.0:
         return None
     query = query / norm
+
+    query_vectors = [query]
+    if query_prototypes is not None:
+        for proto in query_prototypes:
+            p_arr = np.asarray(proto, dtype=np.float32)
+            if p_arr.ndim == 1 and p_arr.size == query.size:
+                p_norm = float(np.linalg.norm(p_arr))
+                if p_norm > 0.0:
+                    query_vectors.append(p_arr / p_norm)
+
     compatible = [
         entry
         for entry in gallery.entries
@@ -232,7 +243,11 @@ def match_face_gallery(
     scores = sorted(
         (
             (
-                max(float(query @ np.asarray(prototype, dtype=np.float32)) for prototype in entry.prototypes),
+                max(
+                    float(q @ np.asarray(prototype, dtype=np.float32))
+                    for q in query_vectors
+                    for prototype in entry.prototypes
+                ),
                 entry,
             )
             for entry in compatible

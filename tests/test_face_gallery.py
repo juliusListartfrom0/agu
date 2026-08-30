@@ -492,3 +492,37 @@ def test_update_feature_bank_prototypes_diversity_and_quality() -> None:
     assert len(protos5) == 2
     assert quals5 == (0.95, 0.90)
 
+
+def test_face_gallery_matches_with_multi_query_prototypes() -> None:
+    payload = seal_face_gallery_payload(
+        {
+            "model_id": "sface-test",
+            "source_manifest_sha256": "manifest",
+            "benchmark_disjoint": True,
+            "entries": [
+                {
+                    "person_id": "multi-proto-player",
+                    "embedding": [1.0, 0.0],
+                    "sample_count": 4,
+                    "quality": 0.85,
+                    "sample_sha256": ["a" * 64, "b" * 64, "c" * 64, "d" * 64],
+                    "prototypes": [[1.0, 0.0], [0.0, 1.0]],
+                    "prototype_qualities": [0.85, 0.88],
+                    "prototype_sample_counts": [2, 2],
+                }
+            ],
+        }
+    )
+    gallery = parse_face_gallery(payload)
+
+    match = match_face_gallery(
+        gallery,
+        [0.707, 0.707],
+        model_id="sface-test",
+        query_prototypes=[[0.05, 0.99]],
+        similarity_threshold=0.90,
+    )
+    assert match is not None
+    assert match.person_id == "multi-proto-player"
+    assert match.confidence > 0.98
+

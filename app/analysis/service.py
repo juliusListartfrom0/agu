@@ -2648,6 +2648,11 @@ class AnalysisService:
                         if face_embedding_result is not None
                         else []
                     ),
+                    face_prototype_embeddings=(
+                        [[float(v) for v in proto] for proto in face_identity_result.prototype_embeddings]
+                        if face_identity_result is not None and face_identity_result.prototype_embeddings
+                        else []
+                    ),
                     face_embedding_model=(
                         face_identity_result.model_id
                         if face_identity_result is not None
@@ -2915,6 +2920,7 @@ class AnalysisService:
                 similarity_threshold=similarity_threshold,
                 minimum_margin=minimum_margin,
                 minimum_entry_quality=minimum_entry_quality,
+                query_prototypes=feature.face_prototype_embeddings if feature.face_prototype_embeddings else None,
             )
             if match is None:
                 matched_features[local_player_id] = feature.model_copy(
