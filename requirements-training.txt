@@ -1,7 +1,2 @@
--r requirements-service.txt
-pandas
-matplotlib
-scipy
-scikit-image
-vidaug
-joblib
+# Compatibility entry point; use `uv sync --locked --extra training --extra service`.
+-e .[service,training]

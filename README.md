@@ -100,14 +100,14 @@ Ultralytics 的 AGPL/商业许可需要部署方自行确认。仓库不绑定�
 
 ### 5. 快速开始
 
-AGU 本地开发与服务固定使用 Python 3.11 的 `.venv`。模型权重、数据集和比赛视频不包含在仓库中。
+AGU 本地开发与服务固定使用 Python 3.12 的 `.venv`。模型权重、数据集和比赛视频不包含在仓库中。
 
 ```bash
 git clone <repository-url>
 cd agu
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv sync --locked --all-extras
 cp .env.example .env
 ```
 
@@ -868,14 +868,14 @@ currently a candidate proposer only and has not passed the 0.85 precision gate.
 
 ### 5. Quick start
 
-AGU local development and services use the Python 3.11 `.venv` exclusively. Model weights, datasets, and game footage are not included.
+AGU local development and services use the Python 3.12 `.venv` exclusively. Model weights, datasets, and game footage are not included.
 
 ```bash
 git clone <repository-url>
 cd agu
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv sync --locked --all-extras
 cp .env.example .env
 ```
 

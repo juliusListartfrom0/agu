@@ -249,6 +249,11 @@ def test_extractor_rehashes_every_source_after_decode_failure(
 
     for name, value in temporal_module.TEMPORAL_ENVIRONMENT_CONTRACT["process_environment"].items():
         monkeypatch.setenv(name, value)
+    monkeypatch.setattr(
+        temporal_module,
+        "observe_temporal_environment_contract",
+        lambda: temporal_module.TEMPORAL_ENVIRONMENT_CONTRACT,
+    )
     plan, _artifact_sha256, _file_sha256, payload = _verified_plan(tmp_path)
     source_paths = tuple(tmp_path / receipt["filename"] for receipt in payload["task0257_receipts"]["source_videos"])
     for path in source_paths:

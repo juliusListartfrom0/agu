@@ -287,7 +287,7 @@ def test_harwood_raw_manifest_rejects_missing_changed_and_extra_jpegs(tmp_path: 
     for row in raw_manifest["frames"]:
         destination = raw_root / row["relative_path"]
         destination.parent.mkdir(parents=True, exist_ok=True)
-        os.link(source_root / row["relative_path"], destination)
+        shutil.copyfile(source_root / row["relative_path"], destination)
 
     verifier_kwargs = {
         "manifest_path": tmp_path / "raw_frames_manifest.json",
@@ -302,7 +302,7 @@ def test_harwood_raw_manifest_rejects_missing_changed_and_extra_jpegs(tmp_path: 
     first_copy.unlink()
     with pytest.raises(ValueError, match="missing|aliased"):
         _verify_harwood_raw_manifest(raw_manifest, **verifier_kwargs)
-    os.link(first_source, first_copy)
+    shutil.copyfile(first_source, first_copy)
 
     first_copy.unlink()
     shutil.copyfile(first_source, first_copy)
@@ -313,7 +313,7 @@ def test_harwood_raw_manifest_rejects_missing_changed_and_extra_jpegs(tmp_path: 
     with pytest.raises(ValueError, match="receipt mismatch"):
         _verify_harwood_raw_manifest(raw_manifest, **verifier_kwargs)
     first_copy.unlink()
-    os.link(first_source, first_copy)
+    shutil.copyfile(first_source, first_copy)
 
     extra = raw_root / "unexpected.jpg"
     extra.write_bytes(b"extra JPEG")

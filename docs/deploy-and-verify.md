@@ -14,9 +14,9 @@
 ### 1. 环境准备
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv sync --locked --all-extras
 cp .env.example .env
 ```
 

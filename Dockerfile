@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -16,11 +16,11 @@ RUN apt-get update \
         libxext6 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements-service.txt ./requirements-service.txt
+COPY pyproject.toml README.md LICENSE requirements-service.txt ./
+COPY app ./app
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements-service.txt
 
-COPY app ./app
 COPY utils ./utils
 COPY examples ./examples
 COPY scripts ./scripts

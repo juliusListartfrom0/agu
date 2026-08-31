@@ -1,13 +1,3 @@
-fastapi
-uvicorn[standard]
-pydantic-settings
-torch
-torchvision
-opencv-contrib-python-headless
-ultralytics
-scikit-learn
-tqdm
-easydict
-numpy
-Pillow
-ffmpeg-python
+# Compatibility entry point; use `uv sync --locked --extra service` for AGU's
+# reproducible local environment.
+-e .[service]
