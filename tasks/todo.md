@@ -2085,3 +2085,9 @@
 - [x] 增加 `agu report --summary-only` 并生成 `analysis_outputs/local_vlm_qwen3vl2b_full_summary_report_v2/`：完整输出 504 个匿名 global-track Markdown/统计条目，不生成媒体资产，15 个事件候选归属全部保留。
 - [ ] 等待 rights-cleared 独立 enrollment/held-out 数据和模型/权利审查；不改变身份准确率、P5 readiness 或 P2/P3/P4
   外部授权状态。
+
+## 2026-09-06：无 Apple 路线执行入口
+
+用户已允许重拟后续计划。新增任务、依赖和验收项统一维护于
+[TASK-0276 todo](../docs/specs/TASK-0276-noapple-evidence-plan/todo.md)，此处只做导航，
+不重复维护完成状态。原任务和 sealed 证据不覆盖，新 P2N–P5N 尚未通过。

@@ -1,0 +1,93 @@
+# TASK-0276 无 Apple 验收路线实施清单
+
+状态：方向获准，方案完成后交付；下列实现任务均未完成。
+契约以 [计划](../../harness/P0-P5-NOAPPLE-PLAN-20260906.md)与
+[ADR-001](../../decisions/001-noapple-evidence-route.md)为准。规模 S=1–2 文件，M=3–5 文件；
+文件名为拟议路径。不覆盖已有 TASK-0258 实现和 sealed 数据。
+
+## T1（P2N，M）：策略及威胁模型
+
+- [ ] 定义 `noapple-v1` schema、角色与独立性、旧新策略互斥；缺证据 fail closed。
+- [ ] 给出正常/缺失/错 hash/错误策略 fixture；旧 v2 不接受新报告。
+- [ ] 验证：新增 `tests/test_noapple_policy.py` + 现有 TASK-0258 gate 回归。
+
+依赖：无；拟改 `app/analysis/evidence_policy.py`、上述测试和策略说明。
+
+## T2（P2N，M）：真实 runner 可行性
+
+- [ ] 由已指定的 runner 管理员确认 Linux/VM 资源和使用范围，冻结 Podman/镜像版本。
+- [ ] 禁止宽泛宿主挂载；从 Linux VM 与容器两层验证实际配置，并实测读取秘密 canary
+  失败、网络拒绝、控制 socket 不可达、非特权运行和超限终止。
+- [ ] 验证：拟建 `scripts/probe_noapple_runner.py` 在真实 runner 执行；
+  配套 `tests/test_noapple_runner.py`，mock 结果不能替代实机记录。
+
+依赖：T1；拟改 runner adapter、probe、测试、隔离配置（M）。
+任何实测失败即停止正式路线，不用普通子进程 fallback。
+
+## Checkpoint A
+
+- [ ] T1/T2 通过；独立评审接受威胁模型和实测覆盖，明确无内核全量认证声明。
+
+## T3（P2N/P3N，M）：独立数据交接
+
+- [ ] 数据保管人确认角色、合法来源、train/dev/enrollment/held-out 划分和真值封存。
+- [ ] 检查同场次、近重复、片段重叠、答案元数据；worker 输入没有真值和开发记录。
+- [ ] 验证：拟建 manifest 验证器及 `tests/test_noapple_data_manifest.py`；
+  真实交接检查报告独立于合成 fixtures，最低支持量不足必须拒绝正式验收。
+
+依赖：T1；可与 T2 并行。拟改 data manifest 模块、测试、无敏感样本模板（M）。
+
+## T4（P3N，M）：冻结协议与一次授权
+
+- [ ] 冻结计划列明的代码/模型/阈值/来源/样本量/资源/真值承诺，独立复核签收。
+- [ ] 每份授权绑定唯一 run ID；worker 无法签发、修改或重复消费授权。
+- [ ] 验证：拟建 `tests/test_noapple_run_authorization.py`，覆盖重放、并发、
+  过期/撤销、漏字段和 hash 漂移；随后审查精确实现 SHA，Critical=0/Required=0。
+
+依赖：T2/T3、Checkpoint A；拟改新授权模块、测试、授权模板（M）。
+
+## Checkpoint B
+
+- [ ] P2N/P3N 全部证据齐备；独立人员明确批准某一次运行，不能从本计划推断授权。
+
+## T5（P4N，M）：无标签预测与封存
+
+- [ ] 通过新 adapter 执行一次无标签预测；外部 runner 绑定输入、输出、资源和退出状态。
+- [ ] 防覆盖、并发、超时、取消与子进程残留；失败亦有不可覆盖终态且不得重用 run ID。
+- [ ] 验证：拟建 `tests/test_noapple_prediction_run.py`，先合成端到端，再按精确授权
+  执行真实数据；正式结果必须先封存，评分器才能开放真值。
+
+依赖：T4、Checkpoint B；拟改新 orchestration、测试、发布 helper（M）。
+
+## T6（P5N，M）：独立评分门禁
+
+- [ ] 按冻结规则输出逐来源事件 P/R、计数/置信区间，≥0.85/0.85 才通过；
+  身份保留 ≥0.80 recall、≤0.05 FAR 和样本门禁，指标不混用。
+- [ ] 覆盖空分母、拒识、重复事件、部分视频丢失、污染/泄漏来源、平均值掩盖失败等反例。
+- [ ] 验证：新增 `tests/test_noapple_scoring.py`，复用现有
+  `tests/test_evaluation.py`、`tests/test_face_gallery_evaluation.py`；独立评分者重算真实结果。
+
+依赖：T3/T5；拟改新评分 adapter、测试、报告模板（M）。
+
+## T7（P5N，M）：独立 VLM 闭环
+
+- [ ] 单独冻结模型许可、权重、prompt、clip、schema 和覆盖协议，不给人工标签或候选答案。
+- [ ] 封存原始输出、失败/拒识和冲突；独立人工完成裁决，不以模型投票替代真值。
+- [ ] 验证：拟建 `tests/test_noapple_vlm_review.py`，覆盖输入污染/坏 JSON/资源失败；
+  按独立批准的协议运行真实审计，未完成不能跳过门禁。
+
+依赖：T3/T4；协议准备可并行，正式执行必须授权。拟改 VLM audit adapter、测试、协议（M）。
+
+## T8（P5N，M）：总验收与发布回归
+
+- [ ] 聚合 P2N–P5N、数据权利、独立审查和 VLM；缺一保持未通过，旧门禁仍不可被伪造。
+- [ ] 绑定最终制品 SHA、回滚点和发布者批准，API/v3/CLI/错误恢复兼容。
+- [ ] 验证：全量 pytest、Harness、锁依赖、实际 Linux runner、FastAPI
+  `/health`、`/ready`、任务提交及完成；独立评审最终报告后才能发布。
+
+依赖：T6/T7；拟改总 gate、回归测试、最终验收记录（M）。配置/README/API 如需变更另拆一批。
+
+## 完成判断
+
+- [ ] 工程可运行、隔离实测、独立数据、逐来源准确率、独立 VLM、发布批准分别有证据。
+- [ ] 计划文本、合成测试、单次视频完成或历史 P1 审查均不等于整个项目完成。

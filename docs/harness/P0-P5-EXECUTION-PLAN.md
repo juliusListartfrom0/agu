@@ -1,5 +1,10 @@
 # AGU P0–P5 Execution Plan
 
+> 2026-09-06 navigation update: the user authorized a no-Apple replan.
+> Future delivery planning is in [P2N–P5N / noapple-v1](P0-P5-NOAPPLE-PLAN-20260906.md).
+> The historical phase requirements and unchecked gates below are preserved;
+> the new plan is not an Endpoint Security attestation or a completion receipt.
+
 This plan tracks the user-authorized sequence for TASK-0258 and the broader
 AGU readiness gates. Each phase is isolated on a short-lived `codex/agu-pN`
 branch, verified before commit, pushed to `origin`, merged into `main`, and

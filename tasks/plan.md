@@ -2409,3 +2409,11 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
   FastAPI smoke 与回归测试通过，未改变身份阈值、准确率或 P2/P3/P4/P5 状态。
 - [ ] 仍需独立权利 ledger、source-disjoint roster/held-out 数据与外部权重/平台审查；不据此宣称 80% 身份准确率、
   P5 readiness 或改变 P2/P3/P4 外部授权状态。
+
+## 2026-09-06：用户授权重拟无 Apple 路线
+
+本文件前述未完成任务和历史证据保留。后续同一 P0–P5 目标的替代路线见
+[noapple-v1 计划](../docs/harness/P0-P5-NOAPPLE-PLAN-20260906.md)及
+[ADR-001](../docs/decisions/001-noapple-evidence-route.md)。独立数据、逐来源
+P/R ≥0.85、身份独立验收和独立 VLM 不取消；新策略不冒充旧平台门禁通过。
+实现清单唯一维护于 [TASK-0276 todo](../docs/specs/TASK-0276-noapple-evidence-plan/todo.md)。

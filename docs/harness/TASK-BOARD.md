@@ -17,6 +17,22 @@ Update this file when a task uses the full workflow, changes public behavior, or
 
 ## Active P0–P5 execution
 
+**2026-09-06 direction update:** the user authorized replanning without Apple
+Developer authorization/signing while retaining independent data and accuracy
+gates. The proposed follow-on route is
+[P2N–P5N / noapple-v1](P0-P5-NOAPPLE-PLAN-20260906.md), with
+[ADR-001](../decisions/001-noapple-evidence-route.md) and the
+[TASK-0276 implementation checklist](../specs/TASK-0276-noapple-evidence-plan/todo.md).
+This is W2 planning, not completed implementation. Linux isolation, independent
+truth custody, exact-run authorization, per-source event P/R ≥0.85, separate
+identity gates, and independent VLM remain required. No VM or data run was
+started. Historical P1 only covers its sealed SHA; all legacy gates below retain
+their original meaning. Wiki context: `agu-current-state`, the Stage 1 roadmap,
+and the Python migration log. Documentation-only verification uses Harness;
+no runtime/API/config code changed, so a new curl hook is not applicable.
+
+### Historical TASK-0258 route
+
 The user-authorized sequence is tracked in
 [`docs/harness/P0-P5-EXECUTION-PLAN.md`](P0-P5-EXECUTION-PLAN.md). P1 is now
 closed by the sealed independent fresh-context review receipt; the historical
