@@ -17,7 +17,8 @@
   Linux 镜像在自己的项目根创建 `.venv`，不复制 Mac 二进制环境，不引入 Rust/BFF。
 - 本文件最初交付规划；后续 T1 已实现的字段见
   [策略契约](../specs/TASK-0276-noapple-evidence-plan/t1-policy-contract.md)。
-  其余新命令、运行器、授权和评分文件仍属拟建，不代表当前 API 已支持。
+  后续已增加 [T2 合成资源探针](../specs/TASK-0276-noapple-evidence-plan/t2-resource-probe.md)。
+  正式运行器、授权和评分文件仍属拟建，不代表当前 API 已支持。
 
 ## 2. 新旧阶段对应
 
@@ -49,7 +50,8 @@ Podman 的只读根、网络模式、capabilities、seccomp 和 no-new-privilege
 宽泛共享，并检查实际挂载，不可只看容器命令。
 见 [Machine 初始化文档](https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html)。
 
-当前 shell 未找到 `podman`、`colima`、`limactl`。本轮未安装、拉取镜像或创建 VM。
+最初规划时 shell 未找到 `podman`、`colima`、`limactl`，当轮未安装 VM。
+后续用户授权创建本机 VM；实际状态见 T2 记录，不回写最初规划为当时已可用。
 
 ## 4. P2N：隔离与信任模型
 

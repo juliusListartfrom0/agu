@@ -21,12 +21,15 @@
 基础设施进展：用户授权在指定 1 TB 外置盘创建 `agu-eval` Linux VM；
 已完成安装与受限容器基础冒烟，见 [本机 VM 记录](t2-local-vm-setup.md)。
 这不完成以下独立角色确认、镜像冻结和完整攻击/资源探针验收。
+资源子项已新增 `scripts/probe_noapple_runner.py` 和 `tests/test_noapple_runner.py`，
+覆盖基线、OOM、PID、tmpfs 和超时；见 [资源探针记录](t2-resource-probe.md)。
+VM canary/输入/FD/symlink 等覆盖与正式 adapter 仍缺，因此完整 T2 不勾选。
 
 - [ ] 由已指定的 runner 管理员确认 Linux/VM 资源和使用范围，冻结 Podman/镜像版本。
 - [ ] 禁止宽泛宿主挂载；从 Linux VM 与容器两层验证实际配置，并实测读取秘密 canary
   失败、网络拒绝、控制 socket 不可达、非特权运行和超限终止。
-- [ ] 验证：拟建 `scripts/probe_noapple_runner.py` 在真实 runner 执行；
-  配套 `tests/test_noapple_runner.py`，mock 结果不能替代实机记录。
+- [ ] 验证：扩展 `scripts/probe_noapple_runner.py` 在真实 runner 执行完整隔离检查；
+  配套 `tests/test_noapple_runner.py`，mock 和资源子项不能替代全部实机记录。
 
 依赖：T1；拟改 runner adapter、probe、测试、隔离配置（M）。
 任何实测失败即停止正式路线，不用普通子进程 fallback。

@@ -53,6 +53,15 @@ Initial boot failure was preserved and the empty VM rebuilt; no business data
 was deleted. Complete attack/resource probes, role appointment, independent
 review and image freeze remain open. This is not T2 completion or a data run.
 
+T2 resource-probe increment: added an opt-in, image-ID-bound synthetic CLI with
+baseline/OOM/PID/tmpfs/timeout checks and ownership-checked cleanup. The final
+real VM run passed all five cases; 168 focused and 2486 full-suite tests passed
+(5 existing skips). See [resource probe receipt](../specs/TASK-0276-noapple-evidence-plan/t2-resource-probe.md).
+Settings/.env.example/README/API are synchronized; no analysis behavior, v3 or
+dependency changes. Report flags remain `production_capability=false` and
+`p2n_ready=false`; host/input canary, FD/symlink attacks and independent review
+remain outstanding. No legacy gate was weakened or independent role invented.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in

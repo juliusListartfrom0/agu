@@ -704,6 +704,15 @@ python -m scripts.train_shot_validity_r2plus1d \
 
 完整变量、默认值和注释以 [`.env.example`](.env.example) 为准。不要提交 `.env`、密钥、个人绝对路径、比赛数据、模型权重或生成结果。
 
+无 Apple 路线的离线合成资源探针使用
+`BASKETBALL_EVAL_PROBE_PODMAN_EXECUTABLE`（可信 Podman/本机 profile 封装的绝对路径）、
+`BASKETBALL_EVAL_PROBE_IMAGE_ID`（已加载、经管理员核验的 `sha256:<64位小写hex>`
+BusyBox/Alpine 兼容镜像 ID），以及可选的 `BASKETBALL_EVAL_PROBE_REPORT_PATH`
+（父目录须存在，报告仅创建新文件，不覆盖）。三项默认空；前两项缺失拒绝执行。
+设置后运行 `.venv/bin/python -m scripts.probe_noapple_runner`；不自动拉取镜像。
+报告只反映容器资源限制，不能证明 VM 挂载/标签隔离、人员独立或正式验收通过，
+也不会接入 `/analysis/run`。详见 [T2 资源探针](docs/specs/TASK-0276-noapple-evidence-plan/t2-resource-probe.md)。
+
 ### 11. 模型训练与 v3 契约
 
 通用动作模型可使用：

@@ -679,4 +679,8 @@ burst, cross-anchor, monotonic-score, and clock consistency reconciliation.
 - `video_path` must be visible to the AGU process/container.
 - By default `video_path` must be under the AGU working directory. Set `BASKETBALL_ALLOWED_VIDEO_ROOTS` to a comma-separated list of additional trusted video directories.
 - AGU writes JSON output to `BASKETBALL_OUTPUT_DIR`.
+- Offline `scripts.probe_noapple_runner` uses `BASKETBALL_EVAL_PROBE_PODMAN_EXECUTABLE`,
+  `BASKETBALL_EVAL_PROBE_IMAGE_ID` and optional `BASKETBALL_EVAL_PROBE_REPORT_PATH`.
+  These disabled-by-default settings are not analysis request fields and do not
+  authorize inference; the synthetic resource report is not an admission receipt.
 - AGU writes annotated video output to `BASKETBALL_VIDEO_OUTPUT_DIR` when `generate_video=true`.

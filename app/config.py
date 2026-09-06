@@ -122,6 +122,11 @@ class Settings(BaseSettings):
     video_output_dir: str = "output_videos"
     allowed_video_roots: str = ""
 
+    # --- Offline synthetic OCI resource probe (never authorizes inference) ---
+    eval_probe_podman_executable: str = ""
+    eval_probe_image_id: str = ""
+    eval_probe_report_path: str = ""
+
     # --- Server ---
     host: str = "127.0.0.1"
     port: int = 8765
