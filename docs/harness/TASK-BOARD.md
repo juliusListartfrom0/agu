@@ -36,6 +36,15 @@ checks and completed FastAPI curl smoke. The definition parser is not wired
 into the analysis API and cannot authenticate personnel, verify referenced
 evidence, approve a run or change production readiness.
 
+T3 partial implementation (2026-09-06): the custodian-side declaration parser
+checks frozen-policy binding, declared split leakage/interval overlap, required
+production coverage and declared identity support. See
+[T3 contract/template](../specs/TASK-0276-noapple-evidence-plan/t3-data-manifest-contract.md).
+136 focused tests and 2436 full-suite tests passed (5 existing skips). Actual
+rights, media/roster binding, near duplicates and answer-metadata review remain
+unverified; T3 is not complete. T2 awaits a chosen Linux environment and named
+independent roles; no VM was installed or formal data run authorized.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in

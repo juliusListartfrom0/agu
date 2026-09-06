@@ -1,0 +1,45 @@
+{
+  "schema_version": "agu.noapple-data-manifest.v1",
+  "evidence_class": "data_manifest_declaration_only",
+  "policy_sha256": "",
+  "custodian_id": "",
+  "truth_commitment_sha256": "",
+  "dedup_review_sha256": "",
+  "rights_ledger_sha256": "",
+  "required_productions": [],
+  "assets": [
+    {
+      "asset_id": "replace-enrollment-asset-id",
+      "split": "enrollment",
+      "media_kind": "image",
+      "source_id": "",
+      "production_id": "",
+      "session_id": "",
+      "near_duplicate_group": "",
+      "original_source_sha256": "",
+      "content_sha256": "",
+      "rights_record_sha256": "",
+      "start_ms": null,
+      "end_ms": null
+    },
+    {
+      "asset_id": "replace-heldout-asset-id",
+      "split": "heldout",
+      "media_kind": "video",
+      "source_id": "",
+      "production_id": "",
+      "session_id": "",
+      "near_duplicate_group": "",
+      "original_source_sha256": "",
+      "content_sha256": "",
+      "rights_record_sha256": "",
+      "start_ms": 0,
+      "end_ms": 0
+    }
+  ],
+  "identity_support": {
+    "known_queries": 0,
+    "unknown_queries": 0,
+    "per_person": []
+  }
+}
