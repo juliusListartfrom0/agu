@@ -27,8 +27,8 @@ T1's non-authorizing policy definition is now implemented; see
 [its contract and verification](../specs/TASK-0276-noapple-evidence-plan/t1-policy-contract.md).
 T2–T8 and all real phase gates remain open. Linux isolation, independent
 truth custody, exact-run authorization, per-source event P/R ≥0.85, separate
-identity gates, and independent VLM remain required. No VM or data run was
-started. Historical P1 only covers its sealed SHA; all legacy gates below retain
+identity gates, and independent VLM remain required. At the T1 checkpoint no VM
+or data run had started. Historical P1 only covers its sealed SHA; all legacy gates below retain
 their original meaning. Wiki context: `agu-current-state`, the Stage 1 roadmap,
 and the Python migration log. T1 verification: 100 focused policy/legacy-gate
 tests, 2390 full-suite passes with 5 existing skips, Ruff/mypy/locked-dependency
@@ -42,8 +42,16 @@ production coverage and declared identity support. See
 [T3 contract/template](../specs/TASK-0276-noapple-evidence-plan/t3-data-manifest-contract.md).
 136 focused tests and 2436 full-suite tests passed (5 existing skips). Actual
 rights, media/roster binding, near duplicates and answer-metadata review remain
-unverified; T3 is not complete. T2 awaits a chosen Linux environment and named
-independent roles; no VM was installed or formal data run authorized.
+unverified; T3 is not complete. At that checkpoint T2 awaited a Linux environment
+and independent roles; no formal data run was authorized.
+
+T2 infrastructure update (2026-09-06): the user authorized a local VM on the
+1 TB external disk. Podman 6.1.1 and `agu-eval` (2 CPU, 4 GiB RAM, 80 GiB sparse
+disk, no host shares) are installed; guest SSH and a restricted synthetic
+container passed. See [setup and boundary record](../specs/TASK-0276-noapple-evidence-plan/t2-local-vm-setup.md).
+Initial boot failure was preserved and the empty VM rebuilt; no business data
+was deleted. Complete attack/resource probes, role appointment, independent
+review and image freeze remain open. This is not T2 completion or a data run.
 
 ### Historical TASK-0258 route
 
