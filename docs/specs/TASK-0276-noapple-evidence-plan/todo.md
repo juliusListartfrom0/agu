@@ -1,15 +1,18 @@
 # TASK-0276 无 Apple 验收路线实施清单
 
-状态：方向获准，方案完成后交付；下列实现任务均未完成。
+状态：T1 定义层已实现并通过本地回归；T2–T8 及所有正式阶段门禁仍未完成。
 契约以 [计划](../../harness/P0-P5-NOAPPLE-PLAN-20260906.md)与
 [ADR-001](../../decisions/001-noapple-evidence-route.md)为准。规模 S=1–2 文件，M=3–5 文件；
 文件名为拟议路径。不覆盖已有 TASK-0258 实现和 sealed 数据。
 
 ## T1（P2N，M）：策略及威胁模型
 
-- [ ] 定义 `noapple-v1` schema、角色与独立性、旧新策略互斥；缺证据 fail closed。
-- [ ] 给出正常/缺失/错 hash/错误策略 fixture；旧 v2 不接受新报告。
-- [ ] 验证：新增 `tests/test_noapple_policy.py` + 现有 TASK-0258 gate 回归。
+- [x] 定义 `noapple-v1` schema、角色声明分离、旧新策略互斥；必填引用缺失拒绝解析。
+- [x] 给出正常/缺失/错 hash/错误策略 fixture；旧 v2 不接受新定义。
+- [x] 验证：新增 `tests/test_noapple_policy.py` + 现有 TASK-0258 gate 回归。
+
+证据：[T1 契约与验证](t1-policy-contract.md)。这里只验证定义和字节绑定，
+没有验证引用证据真实性或人员身份，不发放任何生产权限；实际独立性留在 T3/T4。
 
 依赖：无；拟改 `app/analysis/evidence_policy.py`、上述测试和策略说明。
 

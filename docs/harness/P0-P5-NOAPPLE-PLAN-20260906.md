@@ -1,6 +1,6 @@
 # AGU 无 Apple 授权依赖后续计划（noapple-v1）
 
-日期：2026-09-06。状态：**方案已重拟，P2N–P5N 尚未实现或验收**。
+日期：2026-09-06。状态：**T1 定义层已实现；P2N–P5N 尚未通过验收**。
 用户授权：允许重拟无 Apple 授权依赖路线，同时保留独立数据和准确率验收要求。
 决策依据：[ADR-001](../decisions/001-noapple-evidence-route.md)。
 任务唯一执行清单：[TASK-0276 todo](../specs/TASK-0276-noapple-evidence-plan/todo.md)。
@@ -15,7 +15,9 @@
   系统扩展或原生 App 签名；不要求关闭 SIP 或提升 Mac 安全权限。
 - AGU 仍是 Python/FastAPI 分析组件；本机唯一 `.venv` 使用 Python 3.12。
   Linux 镜像在自己的项目根创建 `.venv`，不复制 Mac 二进制环境，不引入 Rust/BFF。
-- 本次只交付计划。所有新策略字段、命令和文件均属拟建，不代表当前 API 已支持。
+- 本文件最初交付规划；后续 T1 已实现的字段见
+  [策略契约](../specs/TASK-0276-noapple-evidence-plan/t1-policy-contract.md)。
+  其余新命令、运行器、授权和评分文件仍属拟建，不代表当前 API 已支持。
 
 ## 2. 新旧阶段对应
 
@@ -157,6 +159,6 @@ Wiki 上下文：`agu-current-state`、`agu-roadmap-and-stage1-face-identity-202
 
 - Harness 结构检查和 `git diff --check` 通过；三个新增文档的七个相对链接可解析。
 - 仅规划/导航变更，未改 README/API/config/runtime；不重复完整 pytest 或服务 curl。
-  这不是对新 Linux runner 的验证，T1–T8 仍未勾选。
+  该规划轮次没有验证新 Linux runner；实现状态以任务清单为准。
 - Wiki hook 已更新当前状态、导航和日志；lint 仍有原有的两项未知标签错误与八项警告，
   无关页面未整改，不将 Wiki lint 描述为通过。

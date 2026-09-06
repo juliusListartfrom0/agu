@@ -23,13 +23,18 @@ gates. The proposed follow-on route is
 [P2N–P5N / noapple-v1](P0-P5-NOAPPLE-PLAN-20260906.md), with
 [ADR-001](../decisions/001-noapple-evidence-route.md) and the
 [TASK-0276 implementation checklist](../specs/TASK-0276-noapple-evidence-plan/todo.md).
-This is W2 planning, not completed implementation. Linux isolation, independent
+T1's non-authorizing policy definition is now implemented; see
+[its contract and verification](../specs/TASK-0276-noapple-evidence-plan/t1-policy-contract.md).
+T2–T8 and all real phase gates remain open. Linux isolation, independent
 truth custody, exact-run authorization, per-source event P/R ≥0.85, separate
 identity gates, and independent VLM remain required. No VM or data run was
 started. Historical P1 only covers its sealed SHA; all legacy gates below retain
 their original meaning. Wiki context: `agu-current-state`, the Stage 1 roadmap,
-and the Python migration log. Documentation-only verification uses Harness;
-no runtime/API/config code changed, so a new curl hook is not applicable.
+and the Python migration log. T1 verification: 100 focused policy/legacy-gate
+tests, 2390 full-suite passes with 5 existing skips, Ruff/mypy/locked-dependency
+checks and completed FastAPI curl smoke. The definition parser is not wired
+into the analysis API and cannot authenticate personnel, verify referenced
+evidence, approve a run or change production readiness.
 
 ### Historical TASK-0258 route
 
