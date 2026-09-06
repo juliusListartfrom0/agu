@@ -66,3 +66,39 @@ rewritten to claim they ran under Python 3.12.
 The post-development Wiki hook was executed. Wiki lint still reports two pre-existing tag
 taxonomy errors and eight warnings in unrelated active/raw pages; no unrelated wiki content
 was rewritten as part of this migration.
+
+## 2026-09-06 automation follow-up
+
+The service CI still installed only `service,dev` into the runner's global Python,
+while the harness requires `.venv/bin/python`. A clean runner therefore lacked
+the canonical environment and the full optional/test dependency set. Corrected
+the service job to read `.python-version`, use pinned uv 0.10.12, install with
+`uv sync --locked --all-extras`, and execute every verification command with
+`.venv/bin/python`. The framework compatibility matrix remains unchanged.
+The setup action is pinned to the commit documented in the
+[official uv GitHub Actions guide](https://docs.astral.sh/uv/guides/integration/github/).
+
+Added `tests/test_ci_environment.py` to guard the interpreter source, locked extras
+installation order, and canonical verification commands. The regression failed
+before the workflow correction and passed afterward; the focused CI/harness run
+reported `4 passed`. The new test also passes the full configured Ruff rules.
+
+Follow-up verification passed:
+
+- Python 3.12.12; locked sync check: 176 resolved / 138 installed packages,
+  no changes required; `pip check`: no broken requirements.
+- `pip_audit`: no known vulnerabilities; unpublished local package not auditable.
+- `.venv/bin/python scripts/verify_harness.py --run-tests`: passed (this wrapper
+  suppresses successful pytest output, so no new exact test count is claimed).
+- Open-source smoke, CLI/plugins/public benchmark, CI Ruff gate, and selected
+  three-file mypy gate: passed.
+- FastAPI `/health` and `/ready`: HTTP 200. The VLM-off, 60-frame example task
+  completed at 100%, `error=null`, 44 records, schema 1.0, three completed pipeline
+  stages, and zero plugin discovery errors. The temporary service was stopped.
+
+Context source: the pre-development Wiki hook read `agu-current-state` and the
+existing migration log. This is local environment/automation validation, not a
+new recognition-accuracy, production-data, or independent-evidence acceptance.
+No Apple Developer authorization or signing is required by this migration.
+Remote GitHub Actions has not been dispatched, and a clean Ubuntu installation
+has not been executed here; remote runner success remains unverified.
