@@ -1,5 +1,7 @@
 """Synthetic resource probes cannot issue evidence admission or run authority."""
 
+import json
+import subprocess
 import sys
 
 import pytest
@@ -255,3 +257,235 @@ def test_command_failure_is_not_suppressed():
     result = run_command([sys.executable, "-c", "print('synthetic'); raise SystemExit(7)"])
     assert result.returncode == 7
     assert result.stdout.strip() == "synthetic"
+
+
+@pytest.fixture
+def uncertain_backend(monkeypatch):
+    import scripts.probe_noapple_runner as module
+
+    state = {"version": "6.1.1", "commands": []}
+
+    def execute(args, **kwargs):
+        state["commands"].append(args[1:])
+        if args[1] == "info":
+            data = {
+                "host": {"os": "linux", "cgroupVersion": "v2", "security": {"rootless": True, "seccompEnabled": True}}
+            }
+        elif args[1] == "version":
+            data = {side: {"Version": state["version"]} for side in ("Client", "Server")}
+        elif args[1] == "create":
+            # The remote operation may still commit after the local client has gone.
+            raise ProbeError("command timeout")
+        elif args[1:3] == ["container", "exists"]:
+            return subprocess.CompletedProcess(args, 1, "")
+        else:
+            pytest.fail(f"unexpected command: {args}")
+        return subprocess.CompletedProcess(args, 0, json.dumps(data))
+
+    monkeypatch.setattr(module, "run_command", execute)
+    return state
+
+
+def test_uncertain_creation_never_certifies_cleanup_from_a_single_absence(uncertain_backend):
+    result = probe(
+        Settings(_env_file=None, eval_probe_podman_executable=sys.executable, eval_probe_image_id="sha256:" + "a" * 64)
+    )
+    assert result["status"] == "failed"
+    case = result["cases"][0]
+    assert case["cleanup_verified"] is False
+    assert case["operator_reconciliation_required"] is True
+    assert case["container_name"].endswith(result["probe_id"] + "-baseline")
+
+
+@pytest.mark.parametrize("version", [None, "", True, 6, [], {}, "not-a-version", "6.1.1\n"])
+def test_malformed_equal_versions_fail_before_container_creation(uncertain_backend, version):
+    uncertain_backend["version"] = version
+    result = probe(
+        Settings(_env_file=None, eval_probe_podman_executable=sys.executable, eval_probe_image_id="sha256:" + "a" * 64)
+    )
+    assert result["status"] == "failed"
+    assert result["cases"] == []
+    assert not any(command[0] == "create" for command in uncertain_backend["commands"])
+
+
+@pytest.mark.parametrize("first_signal", ["start", "cleanup", "cleanup_entry"])
+def test_sigterm_unwinds_probe_and_repeated_signals_do_not_interrupt_cleanup(inspection, first_signal):
+    code = r"""
+import contextlib, inspect, json, os, signal, subprocess, sys, types
+import scripts.probe_noapple_runner as m
+from app.config import Settings
+data = json.loads(sys.argv[1])
+first_signal = sys.argv[2]
+removed = False
+m.uuid.uuid4 = lambda: types.SimpleNamespace(hex="a"*32)
+old_term, old_int = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
+lines, start_line = inspect.getsourcelines(m.probe)
+target = start_line + next(i for i, line in enumerate(lines)
+                          if "previous_mask = signal.pthread_sigmask" in line or "with defer_cancellation():" in line)
+def trace(frame, event, arg):
+    if event == "line" and frame.f_code is m.probe.__code__ and frame.f_lineno == target:
+        sys.settrace(None)
+        os.kill(os.getpid(), signal.SIGTERM)
+    return trace
+def execute(args, **kwargs):
+    global removed
+    if args[1] == "info":
+        out = json.dumps({"host":{"os":"linux","cgroupVersion":"v2","security":{"rootless":True,"seccompEnabled":True}}})
+    elif args[1] == "version":
+        out = json.dumps({side:{"Version":"6.1.1"} for side in ("Client","Server")})
+    elif args[1] == "create":
+        out = "b"*64
+    elif args[1:3] == ["container", "inspect"]:
+        out = json.dumps([data])
+    elif args[1] == "start":
+        if first_signal == "start":
+            os.kill(os.getpid(), signal.SIGTERM)
+            if hasattr(m, "check_cancellation"):
+                m.check_cancellation()
+            raise AssertionError("termination was ignored before cleanup")
+        out = "BASELINE_PASS"
+    elif args[1:3] == ["container", "exists"]:
+        if not removed:
+            os.kill(os.getpid(), signal.SIGTERM)
+            os.kill(os.getpid(), signal.SIGINT)
+        return subprocess.CompletedProcess(args, int(removed), "")
+    elif args[1] == "rm":
+        removed = True
+        out = "b"*64
+    else:
+        raise AssertionError(args)
+    return subprocess.CompletedProcess(args, 0, out)
+m.run_command = execute
+with getattr(m, "cancellation_scope", contextlib.nullcontext)():
+    if first_signal == "cleanup_entry":
+        sys.settrace(trace)
+    result = m.probe(Settings(_env_file=None, eval_probe_podman_executable=sys.executable,
+                             eval_probe_image_id="sha256:"+"c"*64))
+sys.settrace(None)
+assert removed
+assert result["status"] == "failed"
+assert result["cases"][0]["cleanup_verified"] is True
+assert signal.getsignal(signal.SIGTERM) == old_term
+assert signal.getsignal(signal.SIGINT) == old_int
+print("CONTROLLED_CANCELLATION_PASS")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code, json.dumps(inspection), first_signal], capture_output=True, text=True, timeout=5
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "CONTROLLED_CANCELLATION_PASS"
+
+
+def test_recovery_reaps_are_bounded_without_an_implicit_context_wait(monkeypatch):
+    import scripts.probe_noapple_runner as module
+
+    class UnreapableProcess:
+        def __init__(self):
+            read_fd, write_fd = module.os.pipe()
+            module.os.close(write_fd)
+            self.stdout = module.os.fdopen(read_fd, "rb")
+            self.pid = 123456789
+            self.wait_timeouts = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.wait()
+
+        def wait(self, timeout=None):
+            self.wait_timeouts.append(timeout)
+            if timeout is not None:
+                raise subprocess.TimeoutExpired("synthetic", timeout)
+            return -9
+
+    process = UnreapableProcess()
+    monkeypatch.setattr(module.subprocess, "Popen", lambda *args, **kwargs: process)
+    monkeypatch.setattr(module.os, "killpg", lambda *args: None)
+    with pytest.raises(ProbeError, match="command termination unconfirmed for PID 123456789"):
+        run_command(["synthetic"], timeout=0.01)
+    assert process.wait_timeouts
+    assert all(value is not None and 0 < value <= 2 for value in process.wait_timeouts)
+    assert process.stdout.closed
+
+
+@pytest.mark.parametrize("cleanup_failure", ["engine", "cancel", "malformed"])
+def test_primary_uncertainty_survives_cleanup_failures(monkeypatch, uncertain_backend, cleanup_failure):
+    import os
+    import signal
+
+    import scripts.probe_noapple_runner as module
+
+    original = module.run_command
+
+    def execute(args, **kwargs):
+        if args[1] == "create":
+            raise ProbeError("command termination unconfirmed for PID 123456789")
+        if args[1:3] == ["container", "exists"]:
+            if cleanup_failure == "cancel":
+                os.kill(os.getpid(), signal.SIGTERM)
+                return subprocess.CompletedProcess(args, 1, "")
+            return subprocess.CompletedProcess(args, 125 if cleanup_failure == "engine" else 0, "")
+        if args[1:3] == ["container", "inspect"]:
+            return subprocess.CompletedProcess(
+                args, 0, json.dumps([{"Id": "b" * 64, "Name": args[-1], "Config": None}])
+            )
+        return original(args, **kwargs)
+
+    monkeypatch.setattr(module, "run_command", execute)
+    with module.cancellation_scope():
+        result = probe(
+            Settings(
+                _env_file=None, eval_probe_podman_executable=sys.executable, eval_probe_image_id="sha256:" + "a" * 64
+            )
+        )
+    assert result["status"] == "failed"
+    assert "termination unconfirmed for PID 123456789" in json.dumps(result)
+    assert result["cases"][0]["operator_reconciliation_required"] is True
+    assert result["cases"][0]["cleanup_verified"] is False
+    expected = {"engine": "cleanup engine unavailable", "cancel": "cancelled by signal", "malformed": "ownership"}
+    assert expected[cleanup_failure] in json.dumps(result)
+
+
+def test_signal_in_spawn_handoff_reaps_child():
+    code = r"""
+import inspect, os, signal, subprocess, sys
+import scripts.probe_noapple_runner as m
+children = []
+original = subprocess.Popen
+def spawn(*args, **kwargs):
+    p = original(*args, **kwargs)
+    children.append(p)
+    return p
+m.subprocess.Popen = spawn
+lines, start = inspect.getsourcelines(m.run_command)
+target = start + next(i for i, line in enumerate(lines) if "assert process.stdout is not None" in line)
+def trace(frame, event, arg):
+    if event == "line" and frame.f_code is m.run_command.__code__ and frame.f_lineno == target:
+        sys.settrace(None)
+        os.kill(os.getpid(), signal.SIGINT)
+    return trace
+try:
+    with m.cancellation_scope():
+        sys.settrace(trace)
+        try:
+            m.run_command([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.2)
+        except m.ProbeError:
+            pass
+        else:
+            raise AssertionError("signal must fail the command")
+        finally:
+            sys.settrace(None)
+    assert len(children) == 1
+    assert children[0].poll() is not None, "spawn handoff leaked child"
+    assert children[0].stdout.closed
+finally:
+    sys.settrace(None)
+    for p in children:
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait(timeout=2)
+        p.stdout.close()
+"""
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=5)
+    assert result.returncode == 0, result.stderr

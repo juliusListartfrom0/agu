@@ -2417,3 +2417,9 @@ inner loop 负责模型/超参数选择、outer loop 只估计泛化误差；比
 [ADR-001](../docs/decisions/001-noapple-evidence-route.md)。独立数据、逐来源
 P/R ≥0.85、身份独立验收和独立 VLM 不取消；新策略不冒充旧平台门禁通过。
 实现清单唯一维护于 [TASK-0276 todo](../docs/specs/TASK-0276-noapple-evidence-plan/todo.md)。
+
+T2 后续继续使用该清单。复用前 fresh-context 审查发现资源探针的取消、异步创建
+清理与回收期限缺口，先修复并验证，再推进 VM/输入 canary；不把前轮成功烟测
+扩展解释为失败路径已可靠或完整 T2 已通过。
+本次修复经第三轮工程复核无剩余阻断，67 项聚焦与 2503 项全量测试通过；
+实机资源和 SIGTERM 清理验证通过。VM/输入 canary 尚未实施，继续按 TASK-0276 清单推进。

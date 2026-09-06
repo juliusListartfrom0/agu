@@ -62,6 +62,16 @@ dependency changes. Report flags remain `production_capability=false` and
 `p2n_ready=false`; host/input canary, FD/symlink attacks and independent review
 remain outstanding. No legacy gate was weakened or independent role invented.
 
+T2 pre-reuse hardening: fresh-context review paused canary expansion to repair
+uncertain-create cleanup claims, cancellation transition races, unbounded reap,
+malformed versions and error-evidence loss. Cooperative signal checkpoints and
+phased error accumulation now retain reconciliation metadata. The third review
+found no remaining in-scope blockers; 67 probe tests / 2503 full-suite passes
+(5 existing skips), real five-case resource checks and real SIGTERM cleanup
+passed. FastAPI curl smoke completed with 44 records; the temporary server was
+stopped. See the same resource receipt for hashes and limits. This engineering
+review is not sealed human approval; full T2, VM/input probes and data gates stay open.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in

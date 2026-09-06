@@ -36,7 +36,8 @@ Settings 读取三项可选环境配置：
 
 每例新建随机名称和所有权标签的容器，启动前后核对实际 image ID、身份、
 挂载、禁网、只读根、UID、内存/PID/CPU、tmpfs 和超时设置。
-控制器捕获输出最多 64 KiB，单 CLI 命令最多 20 秒，关闭继承 FD；
+控制器捕获输出最多 64 KiB，单 CLI 命令执行期限 20 秒，异常回收另限 2 秒，关闭继承 FD；
+操作系统创建进程的调用延迟不在此期限保证内；不声称可处理宿主内核挂起。
 容器自身还由 conmon 限时 4 秒。两层超时不是同一种证据。
 
 | case | 负载与通过条件 |
@@ -50,6 +51,15 @@ Settings 读取三项可选环境配置：
 每例退出后核对 `Running=false / Pid=0`；清理仅针对本次随机名称、标签和
 可信引擎确认的精确 ID。随后确认对象不存在。它不等同于全宿主进程取证，
 也不证明不存在未知 namespace/cgroup 逃逸。无法确认清理时整个报告失败。
+创建未收到有效成功应答时，即使随后查询不存在，也不认证清理完成：
+报告保留精确 `container_name`、`probe_id` 和 `operator_reconciliation_required=true`。
+操作者必须核对远端迟到的创建结果；不得把失败报告重新解释为准入。
+
+CLI 的 SIGTERM/SIGINT 处理器只记录取消意图，在显式安全点抛出错误；清理期间
+推迟检查，重复信号不会跳过清理。子进程创建后交接和进入 finally 的边界也在测试范围内。
+失败报告按 `errors[].phase` 分开保留执行、清理和取消异常，顶层 `error` 保留首个异常。
+进程终止无法确认时保留 PID 诊断，不根据该记录自动杀外部进程。
+SIGKILL、宿主崩溃、不可写报告路径和持久化恢复台账仍不在本探针保证范围内。
 
 ## W5：审查与已纠正问题
 
@@ -93,3 +103,43 @@ AGU API/v3 不变；README/API 配置同步后需执行本地 FastAPI curl hook�
 - [Podman run 资源与超时](https://docs.podman.io/en/latest/markdown/podman-run.1.html)
 - [Podman 6.1.1 inspect Timeout 字段](https://raw.githubusercontent.com/podman-container-tools/podman/v6.1.1/libpod/define/container_inspect.go)
 - [conmon 超时退出路径](https://github.com/containers/conmon/blob/main/src/conmon.c)
+
+## 2026-09-06 复用前加固（后续增量，保留以上历史回执）
+
+fresh-context 工程审查使 VM/输入 canary 工作暂停，先修复资源探针基础：
+
+- 创建客户端失联后的一次不存在查询不能证明远端不会迟到创建；保留待核对状态。
+- 异步信号抛异常会跳过刚进入的清理和刚创建子进程的回收；改为合作式安全点取消。
+- Popen 上下文退出及无期限 wait 会突破恢复期限；改为显式、限时回收。
+- 相同但无效的版本字段不构成版本证据；严格验证版本格式。
+- 后续清理/取消异常不能覆盖原始“终止未确认”；累积带阶段错误。
+- Config/Labels 为 null 或非映射时拒绝清理并返回诊断，不因 AttributeError 丢失元数据。
+
+每项已先复现失败再修复；资源探针聚焦测试 67 passed（原 50 项）。
+信号测试包括实际本机子进程、进入清理前注入、首次取消及清理中重复 TERM/INT。
+fresh-context 子代理第三轮独立重跑五个定点反例，确认第二轮四项问题均已解决，
+限定范围内无剩余审查阻断；三轮到此结束。它没有重跑全套或实机，不冒充独立
+数据人员、sealed 人工决策或最终 exact-SHA 发布验收。非交互延续未调用外部跨模型 CLI。
+
+当前脚本 SHA-256：`190ef01fdc3084094909839f6a265d3ce13a09084417806045f6303e20b2a7e1`。
+实机 `resource-probe-attempt05.json` 五例通过、全部清理核对成功，
+报告 SHA-256：`ef46baca480f8bb10468f1b8171addf778e4a1f5149f71ec2d234c33f09f0a75`。
+另一次运行在 timeout 容器运行中由父控制器发送 SIGTERM，CLI 退出 1，
+`resource-probe-cancel02.json` 正确记录取消失败、五例均完成清理；实时列表无本次遗留对象。
+取消报告 SHA-256：`04830c05d8a4d65a11d26631dea9318f5dd11058836752d3868ad59e40407576`。
+不覆盖 attempt01–04 / cancel01 历史记录；两份当前报告均保持生产能力和 P2N readiness 为 false。
+
+最终验证：
+
+- `.venv/bin/python -m pytest -q`：2503 passed / 5 既有 skipped / 15 warnings，83.77 秒。
+- 聚焦 67 项全部通过；Ruff check/format、mypy 通过；未增加依赖、未改 API/v3。
+- 本地 curl `/health`、`/ready`、轻量任务提交及查询通过；
+  `4775c8f06fab4339be3761310b77f22d` 最终 completed / error=null / 44 records。
+  自建临时 FastAPI 服务已正常停止；VM 保持运行，无资源探针容器遗留。
+- README/API/Settings 的三项离线配置契约未变化，当前细节由本文承接。
+- Harness、format 和 `git diff --check` 通过。Wiki post-hook 已回写；lint 仍为
+  2 个既有未知标签错误、8 个既有警告，未修改无关页面或宣称 Wiki 全绿。
+- 独立角色/数据、VM/输入 canary、持久恢复和正式授权仍未完成；不推进正式数据运行。
+
+信号与回收语义依据：[Python 3.12 signal](https://docs.python.org/3.12/library/signal.html)、
+[Python 3.12 subprocess](https://docs.python.org/3.12/library/subprocess.html)。
