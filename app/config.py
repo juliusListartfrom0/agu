@@ -126,6 +126,8 @@ class Settings(BaseSettings):
     eval_probe_podman_executable: str = ""
     eval_probe_image_id: str = ""
     eval_probe_report_path: str = ""
+    eval_probe_machine_name: str = ""
+    eval_probe_scratch_root: str = ""
 
     # --- Server ---
     host: str = "127.0.0.1"
