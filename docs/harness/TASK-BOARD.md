@@ -72,6 +72,19 @@ passed. FastAPI curl smoke completed with 44 records; the temporary server was
 stopped. See the same resource receipt for hashes and limits. This engineering
 review is not sealed human approval; full T2, VM/input probes and data gates stay open.
 
+T2 VM/input increment: Wiki `agu-current-state` and the existing T2 receipts
+provided pre-development context. The opt-in synthetic CLI now checks VM shares,
+one inherited FD, a host canary, read-only input and symlink/path escape attempts.
+Final real success and controlled pre-start SIGTERM runs retained cleanup evidence;
+all ten runs' temporary directories are absent and no probe containers remain.
+70 new tests, 137 combined probe tests and 2573 full-suite passes (5 existing skips);
+Harness/static checks and curl task smoke passed. The third review's remaining
+stdout issue was fixed with regression tests, but that final diff has not been
+independently reapproved: the three-cycle review limit is reached, not bypassed.
+See [isolation receipt](../specs/TASK-0276-noapple-evidence-plan/t2-isolation-probe.md).
+Full T2, socket/network/crash recovery, independent roles/data and accuracy gates
+remain open; no formal run, merge, release or readiness approval was issued.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in

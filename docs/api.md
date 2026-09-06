@@ -683,4 +683,10 @@ burst, cross-anchor, monotonic-score, and clock consistency reconciliation.
   `BASKETBALL_EVAL_PROBE_IMAGE_ID` and optional `BASKETBALL_EVAL_PROBE_REPORT_PATH`.
   These disabled-by-default settings are not analysis request fields and do not
   authorize inference; the synthetic resource report is not an admission receipt.
+- Offline `scripts.probe_noapple_isolation` additionally requires an explicit
+  `BASKETBALL_EVAL_PROBE_MACHINE_NAME` and existing canonical absolute
+  `BASKETBALL_EVAL_PROBE_SCRATCH_ROOT`. Both default to empty. It generates only
+  synthetic VM/input canaries, never consumes truth or issues run authority.
+  Unacknowledged creation and unverified cleanup require operator reconciliation;
+  full isolation, crash recovery and independent personnel/data gates remain open.
 - AGU writes annotated video output to `BASKETBALL_VIDEO_OUTPUT_DIR` when `generate_video=true`.

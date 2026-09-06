@@ -713,6 +713,13 @@ BusyBox/Alpine 兼容镜像 ID），以及可选的 `BASKETBALL_EVAL_PROBE_REPOR
 报告只反映容器资源限制，不能证明 VM 挂载/标签隔离、人员独立或正式验收通过，
 也不会接入 `/analysis/run`。详见 [T2 资源探针](docs/specs/TASK-0276-noapple-evidence-plan/t2-resource-probe.md)。
 
+VM／只读输入合成探针另需 `BASKETBALL_EVAL_PROBE_MACHINE_NAME`（运行中的 Podman
+Machine 名称）及 `BASKETBALL_EVAL_PROBE_SCRATCH_ROOT`（已存在、不含 symlink 的绝对
+暂存目录）；两项默认空。沿用上述 executable/image/report 配置，运行
+`.venv/bin/python -m scripts.probe_noapple_isolation`。它仅创建随机合成文件，不传入
+实际媒体/真值；创建应答不确定或清理失败时保留核对信息，不自动处理未知对象。
+报告不是完整隔离证明或运行授权，详见 [T2 隔离探针](docs/specs/TASK-0276-noapple-evidence-plan/t2-isolation-probe.md)。
+
 ### 11. 模型训练与 v3 契约
 
 通用动作模型可使用：
