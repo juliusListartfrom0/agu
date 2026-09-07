@@ -82,6 +82,11 @@ Harness/static checks and curl task smoke passed. The third review's remaining
 stdout issue was fixed with regression tests, but that final diff has not been
 independently reapproved: the three-cycle review limit is reached, not bypassed.
 See [isolation receipt](../specs/TASK-0276-noapple-evidence-plan/t2-isolation-probe.md).
+Subsequent real socket/TCP/UDP feasibility checks are consolidated in the
+[network coverage matrix](../specs/TASK-0276-noapple-evidence-plan/t2-network-feasibility.md).
+This documents bounded positive/negative controls and corrected diagnostic failures,
+not a repeatable network CLI or complete T2. Prioritize the fail-closed adapter,
+coverage review and durable recovery rather than treating ad-hoc receipts as delivery.
 Full T2, socket/network/crash recovery, independent roles/data and accuracy gates
 remain open; no formal run, merge, release or readiness approval was issued.
 
@@ -94,6 +99,17 @@ function passes all 149 combined probe cases. Only tests and internal records
 changed. No second model invocation or external approval of the new test SHA is
 claimed. See the same isolation receipt; full T2 and independent gates stay open.
 Full suite: 2585 passed, 5 existing skips, 15 warnings; Harness and Ruff passed.
+
+T2 N1 network-profile review update (2026-09-07): following explicit repeat-review
+authorization, AGY returned five findings. Reconciliation preserved baseline
+ownership naming and runtime guards, clarified role authority, and expanded
+peer/port/extra-server tests. 248 final combined tests pass; five memory-only
+mutation families are caught. Follow-up review returned no blocking findings;
+five final null-port happy-path tests are locally verified only. Full suite before
+those five additions: 2679 passed, 5 existing skips, 15 warnings. Wiki
+context: `agu-current-state`; full receipt and hashes in
+[N1 contract](../specs/TASK-0276-noapple-evidence-plan/t2-network-probe-contract.md).
+No strict-negative exception, real data run, independent acceptance or T2 closure.
 
 ### Historical TASK-0258 route
 
