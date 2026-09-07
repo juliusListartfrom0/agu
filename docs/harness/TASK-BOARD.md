@@ -85,6 +85,16 @@ See [isolation receipt](../specs/TASK-0276-noapple-evidence-plan/t2-isolation-pr
 Full T2, socket/network/crash recovery, independent roles/data and accuracy gates
 remain open; no formal run, merge, release or readiness approval was issued.
 
+2026-09-07 follow-up: the user authorized one AGY/Gemini 3.8 Flash High review of
+the final output boundary. It completed without tool calls; six findings were
+reconciled against current code, leaving two actionable test-coverage gaps.
+Both are now covered: passed-result delivery failure and dual-stream failure.
+In-memory mutations produce the expected 4/2/6 failures; the unchanged production
+function passes all 149 combined probe cases. Only tests and internal records
+changed. No second model invocation or external approval of the new test SHA is
+claimed. See the same isolation receipt; full T2 and independent gates stay open.
+Full suite: 2585 passed, 5 existing skips, 15 warnings; Harness and Ruff passed.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in

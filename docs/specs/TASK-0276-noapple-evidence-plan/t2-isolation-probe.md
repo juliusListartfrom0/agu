@@ -122,3 +122,45 @@ SHA-256 `44cd6b559795124458192a0d7c6f873b04cc3587d93dfc53f55a4707d9770ea4`。
 diff 检查通过。FastAPI curl health/ready 正常，轻量任务完成、44 条记录且无错误，
 临时服务已停止。上述为合成基础设施和现有服务烟测，不是身份或准确率验收。
 Wiki 同步保留既有 lint 基线问题，不借此修改无关知识页。
+
+## 2026-09-07：用户授权的单次外部复核与测试补强
+
+上下文来自 Wiki `agu-current-state`、本契约和 TASK-0276 清单。
+用户在三轮内部复核停止后明确授权一次外部调用。Gemini CLI 0.58.0 的个人 OAuth
+尝试被拒绝，未形成复核；随后用户登录并授权 AGY。AGY 1.1.27 使用
+`gemini-3.8-flash-high` 成功返回一个 turn；事件仅有 user_input / agent_response，
+没有工具调用。只提供输出 helper、main 和相关测试片段，不提供媒体、真值或对话。
+原始输出保存在操作者指定外置盘，不进入 Git/Wiki。输出 NDJSON SHA-256：
+`ef58051b8c518b2046fdcedaba456094d6d720eba45fad80b0bf9fb3b76f0d8d`；
+输入 NDJSON SHA-256：
+`04567a4a6ad905f2f37d3f3097732a00f6bbf1607459c46b7d331ff45bc01f50`。
+
+复核提出六项意见；按当前代码与契约逐项核对，不照搬模型评级或虚构文件链接：
+
+| 意见 | 核对与处置 |
+| --- | --- |
+| stderr 前缀令整个流不是 JSON | 契约误读：stderr 是诊断前缀加完整报告，不承诺整个流为单个 JSON；原序列化报告实际完整保留。 |
+| failed fixture 掩盖投递返回值错误 | 有效测试缺口；两组测试均扩展 passed/failed，独立覆盖成功检查但投递失败必须退出非零。 |
+| 双输出通道失效缺少测试 | 有效测试缺口；新增 stdout absent/closed × stderr absent/closed/write/flush 八项，验证返回 False 且 main 退出 1。 |
+| mock.write 返回 None | 保真性建议；使用 StringIO 基类保存内容并返回真实字符数，flush 故障仍可独立注入。 |
+| defer_cancellation 未包围 emit_report | 假设不成立：scope 退出不检查取消，handler 只记录意图；终端输出期间没有异步抛错或新 safe point。 |
+| stdout=None 时 --help 抛 AttributeError | Python 3.12 实测为 SystemExit(0)，帮助转到可用 stderr；未复现该说法。 |
+
+本批只修改测试；生产脚本仍为上述 `21159d25...` SHA，helper、配置、API、v3
+和输入输出格式均未变。新断言验证完整序列化报告，而非只检查 nonce 子串。
+补强后的测试文件 SHA-256：
+`c94df0d6941e02b8ed3f61a295c3f01a998385854c1bf1d599a79edadccf0d53`。
+测试 RED 使用内存变异，不向磁盘生产文件写入错误实现：
+
+- 将 emit_report 的结果强制改为 True：旧四项均通过，新 passed 四项明确失败。
+- 去掉 stderr 非空保护：新双流矩阵中的 absent 两项失败。
+- 让 stderr 的异常逃逸：新双流矩阵中 closed/write/flush 六项失败。
+- 恢复未修改的生产函数后，隔离/资源组合回归 149 passed（隔离 82 + 资源 67）；
+  Ruff/format/diff 与 Harness 检查通过。完整 `.venv/bin/python -m pytest -q`：
+  2585 passed、5 项既有 skipped、15 warnings，耗时 79.84 秒。
+
+外部意见中的两项可执行测试缺口已通过变异验证补齐；没有追加第二次外部模型调用，
+也没有把新测试 SHA 冒充已获外部复审。该工程子项可继续接续网络/socket 验证；
+完整 T2、独立人员/数据、持久恢复、准确率和发布门禁仍未完成。此测试/内部记录批次
+不触发服务代码/README/API 变更，故不重复启动服务或运行 VM 攻击；先前实机事实保留原义。
+Wiki lint 仍为 56 页、2 项既有未知标签错误和 8 项警告；未修改无关页面，不声称该门禁通过。

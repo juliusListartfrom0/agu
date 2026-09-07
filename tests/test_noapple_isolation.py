@@ -1,6 +1,7 @@
 """Synthetic path checks do not grant production or full-isolation admission."""
 
 import copy
+import json
 import subprocess
 import sys
 
@@ -442,57 +443,95 @@ def test_final_report_not_published_until_writer_closes(monkeypatch, tmp_path, c
         assert NONCE in path.read_text()
 
 
+@pytest.mark.parametrize("probe_status", ["passed", "failed"])
 @pytest.mark.parametrize("failure_at", ["write", "flush"])
-def test_stdout_failure_uses_stderr_without_losing_metadata(monkeypatch, capsys, failure_at):
-    import scripts.probe_noapple_isolation as module
-
-    monkeypatch.setattr(sys, "argv", ["probe"])
-    monkeypatch.setattr(module, "Settings", lambda: Settings(_env_file=None, eval_probe_report_path=""))
-    monkeypatch.setattr(
-        module,
-        "probe",
-        lambda *args: {"status": "failed", "probe_id": NONCE, "operator_reconciliation_required": True, "errors": []},
-    )
-
-    class BrokenOutput:
-        def write(self, raw):
-            if failure_at == "write":
-                raise BrokenPipeError("synthetic stdout closed")
-
-        def flush(self):
-            if failure_at == "flush":
-                raise BrokenPipeError("synthetic stdout flush failed")
-
-    with monkeypatch.context() as scoped:
-        scoped.setattr(sys, "stdout", BrokenOutput())
-        assert module.main() == 1
-    assert NONCE in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("state", ["absent", "closed"])
-def test_absent_or_closed_stdout_preserves_reconciliation_on_stderr(monkeypatch, capsys, state):
+def test_stdout_failure_uses_stderr_without_losing_metadata(monkeypatch, capsys, failure_at, probe_status):
     import io
 
     import scripts.probe_noapple_isolation as module
 
     monkeypatch.setattr(sys, "argv", ["probe"])
     monkeypatch.setattr(module, "Settings", lambda: Settings(_env_file=None, eval_probe_report_path=""))
-    monkeypatch.setattr(
-        module,
-        "probe",
-        lambda *args: {
-            "status": "failed",
-            "probe_id": NONCE,
-            "guest_root": guest_root(NONCE),
-            "container_name": f"agu-resource-{NONCE}-baseline",
-            "operator_reconciliation_required": True,
-            "errors": [],
-        },
-    )
+    report = {
+        "status": probe_status,
+        "probe_id": NONCE,
+        "operator_reconciliation_required": probe_status == "failed",
+        "errors": [],
+    }
+    monkeypatch.setattr(module, "probe", lambda *args: report)
+
+    class BrokenOutput(io.StringIO):
+        def write(self, raw):
+            if failure_at == "write":
+                raise BrokenPipeError("synthetic stdout closed")
+            return super().write(raw)
+
+        def flush(self):
+            if failure_at == "flush":
+                raise BrokenPipeError("synthetic stdout flush failed")
+            return super().flush()
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(sys, "stdout", BrokenOutput())
+        assert module.main() == 1
+    assert capsys.readouterr().err.endswith(json.dumps(report, sort_keys=True, indent=2) + "\n")
+
+
+@pytest.mark.parametrize("probe_status", ["passed", "failed"])
+@pytest.mark.parametrize("state", ["absent", "closed"])
+def test_absent_or_closed_stdout_preserves_reconciliation_on_stderr(monkeypatch, capsys, state, probe_status):
+    import io
+
+    import scripts.probe_noapple_isolation as module
+
+    monkeypatch.setattr(sys, "argv", ["probe"])
+    monkeypatch.setattr(module, "Settings", lambda: Settings(_env_file=None, eval_probe_report_path=""))
+    report = {
+        "status": probe_status,
+        "probe_id": NONCE,
+        "guest_root": guest_root(NONCE),
+        "container_name": f"agu-resource-{NONCE}-baseline",
+        "operator_reconciliation_required": probe_status == "failed",
+        "errors": [],
+    }
+    monkeypatch.setattr(module, "probe", lambda *args: report)
     closed = io.StringIO()
     closed.close()
     with monkeypatch.context() as scoped:
         scoped.setattr(sys, "stdout", None if state == "absent" else closed)
         assert module.main() == 1
     output = capsys.readouterr().err
-    assert NONCE in output and guest_root(NONCE) in output and "operator_reconciliation_required" in output
+    assert output.endswith(json.dumps(report, sort_keys=True, indent=2) + "\n")
+
+
+@pytest.mark.parametrize("stdout_state", ["absent", "closed"])
+@pytest.mark.parametrize("stderr_state", ["absent", "closed", "write", "flush"])
+def test_dual_stream_failure_returns_failure(monkeypatch, stdout_state, stderr_state):
+    import io
+
+    import scripts.probe_noapple_isolation as module
+
+    report = {"status": "passed", "probe_id": NONCE, "errors": []}
+    monkeypatch.setattr(sys, "argv", ["probe"])
+    monkeypatch.setattr(module, "Settings", lambda: Settings(_env_file=None, eval_probe_report_path=""))
+    monkeypatch.setattr(module, "probe", lambda *args: report)
+
+    class BrokenStderr(io.StringIO):
+        def write(self, raw):
+            if stderr_state == "write":
+                raise BrokenPipeError("synthetic stderr write failed")
+            return super().write(raw)
+
+        def flush(self):
+            if stderr_state == "flush":
+                raise OSError("synthetic stderr flush failed")
+            return super().flush()
+
+    closed = io.StringIO()
+    closed.close()
+    stderr = None if stderr_state == "absent" else closed if stderr_state == "closed" else BrokenStderr()
+    with monkeypatch.context() as scoped:
+        scoped.setattr(sys, "stdout", None if stdout_state == "absent" else closed)
+        scoped.setattr(sys, "stderr", stderr)
+        assert module.emit_report(report) is False
+        assert module.main() == 1
