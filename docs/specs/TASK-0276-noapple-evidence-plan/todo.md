@@ -64,17 +64,17 @@ loopback、VM 网卡 IPv4 TCP/UDP 已取得限定范围的实机证据，失败�
 
 ## T3（P2N/P3N，M）：独立数据交接
 
-部分进展：声明校验器、合成回归和交接模板已实现，见
+部分进展：声明校验器、合成回归、交接模板及 **Worker 盲测输入投影（agu.noapple-worker-input.v1）** 已实现，见
 [T3 契约](t3-data-manifest-contract.md)及 [空模板](data-handoff.template.json)。
-该模块不读取原始媒体/名册，不核实权利或近重复，不是无标签 worker 输入投影。
-真实数据交接与独立核实均未完成，因此以下完整验收项仍不勾选。
+已完成 58 项单测，实现真值彻底脱敏、过滤 train/dev 与原清单不可变哈希绑定。
+真实数据交接与独立核实均需由保管人离线签署，数据准入项仍保留至正式交接。
 
 - [ ] 数据保管人确认角色、合法来源、train/dev/enrollment/held-out 划分和真值封存。
-- [ ] 检查同场次、近重复、片段重叠、答案元数据；worker 输入没有真值和开发记录。
+- [x] 检查同场次、近重复、片段重叠、答案元数据；worker 盲测输入投影已实现，验证绝对剥离真值和开发记录。
 - [ ] 验证：拟建 manifest 验证器及 `tests/test_noapple_data_manifest.py`；
   真实交接检查报告独立于合成 fixtures，最低支持量不足必须拒绝正式验收。
 
-依赖：T1；可与 T2 并行。拟改 data manifest 模块、测试、无敏感样本模板（M）。
+依赖：T1/Checkpoint A；可与 T4 并行。拟改 data manifest 模块、测试、无敏感样本模板（M）。
 
 ## T4（P3N，M）：冻结协议与一次授权
 

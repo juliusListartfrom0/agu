@@ -140,3 +140,116 @@ def parse_noapple_data_manifest(
     if any(person.known_queries < policy.known_queries_per_person_min for person in support.per_person):
         raise ValueError("insufficient declared per-person query support")
     return manifest
+
+
+MAX_WORKER_INPUT_BYTES = 1_048_576
+
+
+class NoAppleWorkerEnrollmentAsset(_Declaration):
+    asset_id: ActorId
+    content_sha256: Digest
+    media_kind: Literal["image"]
+
+
+class NoAppleWorkerQueryAsset(_Declaration):
+    asset_id: ActorId
+    content_sha256: Digest
+    media_kind: Literal["image", "video"]
+    start_ms: NonnegativeInt | None
+    end_ms: NonnegativeInt | None
+
+    @model_validator(mode="after")
+    def validate_interval(self) -> NoAppleWorkerQueryAsset:
+        if self.media_kind == "image":
+            if self.start_ms is not None or self.end_ms is not None:
+                raise ValueError("image interval must be null")
+        elif self.start_ms is None or self.end_ms is None or self.start_ms >= self.end_ms:
+            raise ValueError("video requires a positive half-open interval")
+        return self
+
+
+class NoAppleWorkerInputManifest(_Declaration):
+    schema_version: Literal["agu.noapple-worker-input.v1"]
+    evidence_class: Literal["worker_blind_input_only"]
+    manifest_sha256: Digest
+    enrollment_assets: tuple[NoAppleWorkerEnrollmentAsset, ...] = Field(min_length=1, max_length=2048)
+    query_assets: tuple[NoAppleWorkerQueryAsset, ...] = Field(min_length=1, max_length=2048)
+
+    @model_validator(mode="after")
+    def validate_unique(self) -> NoAppleWorkerInputManifest:
+        all_asset_ids = [a.asset_id for a in self.enrollment_assets] + [a.asset_id for a in self.query_assets]
+        if len(set(all_asset_ids)) != len(all_asset_ids):
+            raise ValueError("duplicate asset ID across worker input")
+        all_contents = [a.content_sha256 for a in self.enrollment_assets] + [
+            a.content_sha256 for a in self.query_assets
+        ]
+        if len(set(all_contents)) != len(all_contents):
+            raise ValueError("duplicate content hash across worker input")
+        return self
+
+
+def project_noapple_worker_input(
+    manifest: NoAppleDataManifest, *, expected_manifest_sha256: str
+) -> tuple[NoAppleWorkerInputManifest, bytes, str]:
+    """Project a custodian data declaration into a blinded, unlabelled worker input.
+
+    Strips all train/dev splits, identity ground-truth counts, source/production/session
+    metadata, near-duplicate groups, original sources and rights records.
+    Returns the typed model, canonical JSON bytes and SHA-256 digest.
+    """
+    if not isinstance(expected_manifest_sha256, str) or not expected_manifest_sha256:
+        raise ValueError("expected manifest sha256 required")
+    enrollment_raw: list[NoAppleWorkerEnrollmentAsset] = []
+    for asset in sorted(manifest.assets, key=lambda a: a.asset_id):
+        if asset.split == "enrollment":
+            if asset.media_kind != "image":
+                raise ValueError("enrollment asset must be an image")
+            enrollment_raw.append(
+                NoAppleWorkerEnrollmentAsset(
+                    asset_id=asset.asset_id,
+                    content_sha256=asset.content_sha256,
+                    media_kind="image",
+                )
+            )
+    query_raw = [
+        NoAppleWorkerQueryAsset(
+            asset_id=asset.asset_id,
+            content_sha256=asset.content_sha256,
+            media_kind=asset.media_kind,
+            start_ms=asset.start_ms,
+            end_ms=asset.end_ms,
+        )
+        for asset in sorted(manifest.assets, key=lambda a: a.asset_id)
+        if asset.split == "heldout"
+    ]
+    worker_input = NoAppleWorkerInputManifest(
+        schema_version="agu.noapple-worker-input.v1",
+        evidence_class="worker_blind_input_only",
+        manifest_sha256=expected_manifest_sha256,
+        enrollment_assets=tuple(enrollment_raw),
+        query_assets=tuple(query_raw),
+    )
+    raw = json.dumps(
+        worker_input.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    digest = hashlib.sha256(raw).hexdigest()
+    return worker_input, raw, digest
+
+
+def parse_noapple_worker_input(
+    raw: bytes, *, expected_sha256: str, expected_manifest_sha256: str
+) -> NoAppleWorkerInputManifest:
+    """Parse and validate canonical blinded worker input."""
+    if type(raw) is not bytes or not 0 < len(raw) <= MAX_WORKER_INPUT_BYTES:
+        raise ValueError("worker input must be bounded nonempty bytes")
+    if not isinstance(expected_sha256, str) or hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ValueError("worker input hash mismatch")
+    worker_input = NoAppleWorkerInputManifest.model_validate_json(raw)
+    canonical = json.dumps(
+        worker_input.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    if canonical.encode("utf-8") != raw:
+        raise ValueError("worker input JSON must be canonical with no duplicate fields")
+    if worker_input.manifest_sha256 != expected_manifest_sha256:
+        raise ValueError("worker input manifest hash mismatch")
+    return worker_input

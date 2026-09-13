@@ -5,7 +5,16 @@ import json
 
 import pytest
 
-from app.analysis.evidence_manifest import MAX_MANIFEST_BYTES, parse_noapple_data_manifest
+from app.analysis.evidence_manifest import (
+    MAX_MANIFEST_BYTES,
+    MAX_WORKER_INPUT_BYTES,
+    NoAppleWorkerEnrollmentAsset,
+    NoAppleWorkerInputManifest,
+    NoAppleWorkerQueryAsset,
+    parse_noapple_data_manifest,
+    parse_noapple_worker_input,
+    project_noapple_worker_input,
+)
 
 
 @pytest.fixture
@@ -254,3 +263,136 @@ def test_bytes_cannot_drift_after_manifest_freeze(manifest_payload, policy_paylo
     policy_raw, digest = encoded(policy_payload)
     with pytest.raises(ValueError, match="hash"):
         parse_noapple_data_manifest(raw, expected_sha256="0" * 64, policy_raw=policy_raw, expected_policy_sha256=digest)
+
+
+def test_project_worker_input_strips_sensitive_data(manifest_payload, policy_payload):
+    manifest = parse_manifest(manifest_payload, policy_payload)
+    _, manifest_digest = encoded(manifest_payload)
+    worker_input, raw, digest = project_noapple_worker_input(manifest, expected_manifest_sha256=manifest_digest)
+
+    assert isinstance(worker_input, NoAppleWorkerInputManifest)
+    assert isinstance(worker_input.enrollment_assets[0], NoAppleWorkerEnrollmentAsset)
+    assert isinstance(worker_input.query_assets[0], NoAppleWorkerQueryAsset)
+    assert worker_input.schema_version == "agu.noapple-worker-input.v1"
+    assert worker_input.evidence_class == "worker_blind_input_only"
+    assert worker_input.manifest_sha256 == manifest_digest
+    assert digest == hashlib.sha256(raw).hexdigest()
+
+    # Verify asset filtering: only enrollment and heldout assets are preserved
+    enrollment_ids = [a.asset_id for a in worker_input.enrollment_assets]
+    query_ids = [a.asset_id for a in worker_input.query_assets]
+    assert enrollment_ids == ["enrolled"]
+    assert query_ids == ["held"]
+    assert "dev" not in enrollment_ids
+    assert "dev" not in query_ids
+
+    # Verify sensitive data stripping
+    dump = worker_input.model_dump(mode="json")
+    assert "identity_support" not in dump
+    assert "truth_commitment_sha256" not in dump
+    assert "rights_ledger_sha256" not in dump
+    assert "dedup_review_sha256" not in dump
+    assert "custodian_id" not in dump
+    assert "policy_sha256" not in dump
+
+    for asset_dict in dump["enrollment_assets"] + dump["query_assets"]:
+        for forbidden in (
+            "split",
+            "source_id",
+            "production_id",
+            "session_id",
+            "near_duplicate_group",
+            "original_source_sha256",
+            "rights_record_sha256",
+        ):
+            assert forbidden not in asset_dict
+
+
+def test_worker_input_canonical_roundtrip(manifest_payload, policy_payload):
+    manifest = parse_manifest(manifest_payload, policy_payload)
+    _, manifest_digest = encoded(manifest_payload)
+    worker_input, raw, digest = project_noapple_worker_input(manifest, expected_manifest_sha256=manifest_digest)
+
+    parsed = parse_noapple_worker_input(raw, expected_sha256=digest, expected_manifest_sha256=manifest_digest)
+    assert parsed == worker_input
+
+    # Digest mismatch
+    with pytest.raises(ValueError, match="worker input hash mismatch"):
+        parse_noapple_worker_input(raw, expected_sha256="0" * 64, expected_manifest_sha256=manifest_digest)
+
+    # Manifest digest mismatch
+    with pytest.raises(ValueError, match="worker input manifest hash mismatch"):
+        parse_noapple_worker_input(raw, expected_sha256=digest, expected_manifest_sha256="0" * 64)
+
+    # Non-canonical whitespace
+    dirty_raw = raw.replace(b'":', b'": ')
+    dirty_digest = hashlib.sha256(dirty_raw).hexdigest()
+    with pytest.raises(ValueError, match="canonical"):
+        parse_noapple_worker_input(dirty_raw, expected_sha256=dirty_digest, expected_manifest_sha256=manifest_digest)
+
+
+def test_worker_input_extra_fields_rejected(manifest_payload, policy_payload):
+    manifest = parse_manifest(manifest_payload, policy_payload)
+    _, manifest_digest = encoded(manifest_payload)
+    worker_input, _, _ = project_noapple_worker_input(manifest, expected_manifest_sha256=manifest_digest)
+    dump = worker_input.model_dump(mode="json")
+    dump["unauthorized_label"] = "cheat"
+    raw = json.dumps(dump, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    with pytest.raises(ValueError):
+        parse_noapple_worker_input(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(), expected_manifest_sha256=manifest_digest
+        )
+
+
+def test_worker_input_duplicate_assets_rejected(manifest_payload, policy_payload):
+    manifest = parse_manifest(manifest_payload, policy_payload)
+    _, manifest_digest = encoded(manifest_payload)
+    worker_input, _, _ = project_noapple_worker_input(manifest, expected_manifest_sha256=manifest_digest)
+    dump = worker_input.model_dump(mode="json")
+
+    # Duplicate asset ID across enrollment and query
+    dump["query_assets"][0]["asset_id"] = dump["enrollment_assets"][0]["asset_id"]
+    raw = json.dumps(dump, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    with pytest.raises(ValueError, match="duplicate asset ID"):
+        parse_noapple_worker_input(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(), expected_manifest_sha256=manifest_digest
+        )
+
+
+def test_worker_input_duplicate_content_hash_rejected(manifest_payload, policy_payload):
+    manifest = parse_manifest(manifest_payload, policy_payload)
+    _, manifest_digest = encoded(manifest_payload)
+    worker_input, _, _ = project_noapple_worker_input(manifest, expected_manifest_sha256=manifest_digest)
+    dump = worker_input.model_dump(mode="json")
+
+    # Duplicate content hash across enrollment and query
+    dump["query_assets"][0]["content_sha256"] = dump["enrollment_assets"][0]["content_sha256"]
+    raw = json.dumps(dump, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    with pytest.raises(ValueError, match="duplicate content hash"):
+        parse_noapple_worker_input(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(), expected_manifest_sha256=manifest_digest
+        )
+
+
+def test_worker_input_requires_expected_manifest_digest(manifest_payload, policy_payload):
+    manifest = parse_manifest(manifest_payload, policy_payload)
+    with pytest.raises(ValueError, match="expected manifest sha256 required"):
+        project_noapple_worker_input(manifest, expected_manifest_sha256="")
+
+
+@pytest.mark.parametrize("raw", [b"", b"\xff", b"null", b"[]", b" " * (MAX_WORKER_INPUT_BYTES + 1)])
+def test_worker_input_bytes_are_bounded_and_typed(raw):
+    with pytest.raises(ValueError):
+        parse_noapple_worker_input(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(), expected_manifest_sha256="a" * 64
+        )
+
+
+def test_worker_input_enrollment_video_rejected(manifest_payload, policy_payload):
+    manifest_payload["assets"][0]["media_kind"] = "video"
+    manifest_payload["assets"][0]["start_ms"] = 0
+    manifest_payload["assets"][0]["end_ms"] = 1000
+    manifest = parse_manifest(manifest_payload, policy_payload)
+    _, manifest_digest = encoded(manifest_payload)
+    with pytest.raises(ValueError, match="enrollment asset must be an image"):
+        project_noapple_worker_input(manifest, expected_manifest_sha256=manifest_digest)

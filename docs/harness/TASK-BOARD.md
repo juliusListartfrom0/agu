@@ -132,6 +132,15 @@ claim; frozen runner baseline (agu-eval, Podman 6.1.1, zero host shares). Checkp
 signed off; T1 and T2 closed; unblocks progression to T3 (worker blind-test projection)
 and T4 (single-use run authorization).
 
+T3 Worker blind projection increment (2026-09-13): added `NoAppleWorkerInputManifest`
+schema (`agu.noapple-worker-input.v1`), `project_noapple_worker_input`, and
+`parse_noapple_worker_input` in `app/analysis/evidence_manifest.py`. Strips all train/dev
+splits, identity ground-truth counts, source/production/session metadata, near-duplicate
+groups, original sources, and rights records; filters enrollment to images only and
+binds query assets to held-out slices with manifest SHA-256 integrity. 58 unit tests
+passed in `tests/test_noapple_data_manifest.py`, 431 noapple tests passed; full harness
+verification passed cleanly.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in

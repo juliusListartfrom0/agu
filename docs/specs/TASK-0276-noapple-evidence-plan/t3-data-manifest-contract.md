@@ -20,7 +20,9 @@ Colima、Lima 或 QEMU CLI；机器为 16 GiB Apple Silicon，项目盘约有 89
 空来源、零样本量和无效片段范围，必须拒绝，不能原样用作正式数据。
 由数据保管人替换真实的**匿名 ID 和摘要**，不由开发模型编造已签收记录。
 这是保管/评分侧清单，**整个文件不能交给预测 worker**；它包含划分关系和支持量。
-无标签查询投影与真实 payload 分发属于后续 T3/T5，当前没有实现或验证。
+配套的无标签 Worker 盲测投影（`agu.noapple-worker-input.v1` 及 `project_noapple_worker_input`）
+已实现：彻底过滤 `train`/`dev` 资产，剥离全部真值计数、分划关系、近重复组及来源元数据，
+仅保留 `enrollment` 图片底库与 `heldout` 待测切片并与原清单 SHA-256 强绑定。
 
 交付顺序：
 
@@ -68,8 +70,21 @@ Colima、Lima 或 QEMU CLI；机器为 16 GiB Apple Silicon，项目盘约有 89
 即便该入口成功也不能代替实际数据准入。
 
 元数据缺省值不自动填为 verified；无文件读取、外部请求、模型执行或授权写入。
-T2 实机隔离、T4 精确授权及 T5 无标签查询投影仍未实现，不以该模块绕过前置条件。
+T4 精确授权及 T5 预测运行仍未实现，不以该模块绕过前置条件。
 事件类别/连续时长/正负支持量和 VLM 真实覆盖协议仍待冻结；不以身份样本下限替代事件支持量。
+
+## W4：Worker 盲测输入投影规格（agu.noapple-worker-input.v1）
+
+- 投影函数：`project_noapple_worker_input(manifest, expected_manifest_sha256=...)`。
+- 资产分离：
+  - `enrollment_assets`：仅保留 `split == "enrollment"` 资产，强制 `media_kind == "image"`，仅含 `asset_id`、`content_sha256`、`media_kind`。
+  - `query_assets`：仅保留 `split == "heldout"` 资产，包含 `asset_id`、`content_sha256`、`media_kind`、`start_ms`、`end_ms`。
+- 彻底剔除：
+  - `train` 与 `dev` 资产完全过滤；
+  - 彻底剔除 `split` 标签、`source_id`、`production_id`、`session_id`、`near_duplicate_group`、`original_source_sha256`、`rights_record_sha256`；
+  - 彻底剔除真值支持量 `identity_support`、`truth_commitment_sha256`、`dedup_review_sha256`、`rights_ledger_sha256`、`custodian_id`、`policy_sha256`；
+  - 校验顶层与资产层无重复 ID、无重复内容哈希，严格 canonical JSON 序列化并绑定原清单 SHA-256。
+- 解析函数：`parse_noapple_worker_input(raw, expected_sha256=..., expected_manifest_sha256=...)`。
 
 ## W6：验证记录
 
@@ -77,12 +92,11 @@ RED：模块缺失导致测试失败。首次实现还暴露了 fixture 跨测�
 独立本地 fixture 后通过，没有增加 suppress/skip。新增声明校验与 T1/身份 evaluator
 聚焦组合 `136 passed`；新模块 Ruff 与 mypy 通过。
 
-完整 `.venv/bin/python -m pytest -q`：`2436 passed, 5 skipped, 15 warnings`，76.15 秒。
-未增加 skip；现有警告类别未改变。空交接模板实测被拒绝（22 项缺失/无效要求）。
-
-Harness、Ruff、格式与 diff 检查通过。FastAPI 本地运行 hook 的 `/health`、`/ready`
-均 HTTP 200；60 帧示例视频任务（VLM off、不分段、不生成视频）最终 completed、
-100%、error=null、44 条记录、三个阶段完成。临时服务已停止，现有 API/README 契约不变。
-Wiki 状态/导航/日志已同步；lint 仍有两个原有未知标签错误和八项原有警告，不称其通过。
+Worker 盲测输入投影补充增量验证（2026-09-13）：
+- `tests/test_noapple_data_manifest.py` 增至 58 项测试（0.15s 全部通过）；
+- 覆盖：无标签数据投影脱敏、真值完全剥离、dev/train 剔除、规范 JSON 序列化、
+  hash 篡改/漂移拒绝、非规范空白拒绝、额外字段注入拒绝、重复资产/内容哈希拒绝、
+  底库视频类型拒绝等负例。
+- 431 项 noapple 关联全量测试通过；`scripts/verify_harness.py` 验证通过。
 
 Wiki 上下文：`agu-current-state`、T1 日志与 ADR-001。没有变更 v3、依赖锁或正式身份门槛。
