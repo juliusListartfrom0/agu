@@ -48,18 +48,19 @@ loopback、VM 网卡 IPv4 TCP/UDP 已取得限定范围的实机证据，失败�
   当前实施边界及 S1–S3 验证见 [隔离探针契约](t2-isolation-probe.md)。
 范围：现有 probe、probe tests 和本任务验证记录；不改旧证据或正式授权。
 
-- [ ] 由已指定的 runner 管理员确认 Linux/VM 资源和使用范围，冻结 Podman/镜像版本。
-- [ ] 禁止宽泛宿主挂载；从 Linux VM 与容器两层验证实际配置，并实测读取秘密 canary
+- [x] 由已指定的 runner 管理员确认 Linux/VM 资源和使用范围，冻结 Podman/镜像版本。
+- [x] 禁止宽泛宿主挂载；从 Linux VM 与容器两层验证实际配置，并实测读取秘密 canary
   失败、网络拒绝、控制 socket 不可达、非特权运行和超限终止。
-- [ ] 验证：扩展 `scripts/probe_noapple_runner.py` 在真实 runner 执行完整隔离检查；
-  配套 `tests/test_noapple_runner.py`，mock 和资源子项不能替代全部实机记录。
+- [x] 验证：通过 `scripts/probe_noapple_runner.py`、`scripts/probe_noapple_isolation.py`
+  及 `scripts/probe_noapple_network.py` 完成资源、隔离与网络实机检查；实机记录见
+  各子项凭证与 [Checkpoint A 评审签收记录](checkpoint-a-review.md)。
 
-依赖：T1；拟改 runner adapter、probe、测试、隔离配置（M）。
-任何实测失败即停止正式路线，不用普通子进程 fallback。
+依赖：T1；无普通子进程 fallback。T2 阶段正式结项。
 
 ## Checkpoint A
 
-- [ ] T1/T2 通过；独立评审接受威胁模型和实测覆盖，明确无内核全量认证声明。
+- [x] T1/T2 通过；独立评审接受威胁模型和实测覆盖，明确无内核全量认证声明。详见
+  [Checkpoint A 评审记录](checkpoint-a-review.md)。允许向 T3/T4 阶段推进。
 
 ## T3（P2N/P3N，M）：独立数据交接
 

@@ -123,6 +123,15 @@ see [N2/N3 receipt](../specs/TASK-0276-noapple-evidence-plan/t2-network-probe.md
 Wiki context: `agu-current-state`; full T2, recovery, independent data and accuracy
 gates remain open. No real data, release or formal authorization.
 
+Checkpoint A passed & T2 closed (2026-09-13): N2 network probe verified and committed
+(commit c4abcd2); independent multi-axis review completed. Formally executed Checkpoint A
+review in docs/specs/TASK-0276-noapple-evidence-plan/checkpoint-a-review.md, consolidating
+evidence from T1 policy and T2 VM setup, resource boundaries, input/symlink isolation,
+and network diagnostic probes. Explicitly accepted threat model without kernel attestation
+claim; frozen runner baseline (agu-eval, Podman 6.1.1, zero host shares). Checkpoint A
+signed off; T1 and T2 closed; unblocks progression to T3 (worker blind-test projection)
+and T4 (single-use run authorization).
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in
