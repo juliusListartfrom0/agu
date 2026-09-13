@@ -128,6 +128,9 @@ class Settings(BaseSettings):
     eval_probe_report_path: str = ""
     eval_probe_machine_name: str = ""
     eval_probe_scratch_root: str = ""
+    eval_network_probe_enabled: bool = False
+    eval_network_curl_image_id: str = ""
+    eval_network_socat_image_id: str = ""
 
     # --- Server ---
     host: str = "127.0.0.1"

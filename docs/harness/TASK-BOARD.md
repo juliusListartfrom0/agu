@@ -111,6 +111,18 @@ context: `agu-current-state`; full receipt and hashes in
 [N1 contract](../specs/TASK-0276-noapple-evidence-plan/t2-network-probe-contract.md).
 No strict-negative exception, real data run, independent acceptance or T2 closure.
 
+T2 N2/N3 implementation (2026-09-07): added an opt-in fixed network CLI and
+Settings/README/API documentation, preserving original negative profiles.
+Four real TCP4/TCP6/VM-TCP4/VM-UDP4 comparisons passed after a real UDP readiness
+log regression was reproduced and corrected; original failure retained. All
+16 objects cleaned; real SIGTERM after listener start also failed closed and
+cleaned. 301 focused / 2737 full tests passed (5 existing skips), static gates
+and synthetic FastAPI curl task completed. Three external attempts failed to
+produce a completed review; bounded retries stopped, N2 remains uncommitted;
+see [N2/N3 receipt](../specs/TASK-0276-noapple-evidence-plan/t2-network-probe.md).
+Wiki context: `agu-current-state`; full T2, recovery, independent data and accuracy
+gates remain open. No real data, release or formal authorization.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in

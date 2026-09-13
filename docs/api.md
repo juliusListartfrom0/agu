@@ -689,4 +689,14 @@ burst, cross-anchor, monotonic-score, and clock consistency reconciliation.
   synthetic VM/input canaries, never consumes truth or issues run authority.
   Unacknowledged creation and unverified cleanup require operator reconciliation;
   full isolation, crash recovery and independent personnel/data gates remain open.
+- Offline `scripts.probe_noapple_network` additionally requires
+  `BASKETBALL_EVAL_NETWORK_PROBE_ENABLED=true` (default false),
+  `BASKETBALL_EVAL_NETWORK_CURL_IMAGE_ID` and `BASKETBALL_EVAL_NETWORK_SOCAT_IMAGE_ID`
+  (default empty, preloaded immutable image IDs), plus the existing executable,
+  machine and a required new absolute report path under a trusted canonical parent.
+  It compares fixed synthetic loopback TCP4/TCP6 and VM-address TCP4/UDP4 endpoints;
+  only trusted controls share networks, negative workers remain unchanged.
+  Reports retain object inspections, fixed payloads, responses, states, logs and
+  cleanup uncertainty, and cannot authorize production. No arbitrary endpoints,
+  inference, automatic image pull, complete network proof or crash-durable ledger.
 - AGU writes annotated video output to `BASKETBALL_VIDEO_OUTPUT_DIR` when `generate_video=true`.

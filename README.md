@@ -720,6 +720,20 @@ Machine 名称）及 `BASKETBALL_EVAL_PROBE_SCRATCH_ROOT`（已存在、不含 s
 实际媒体/真值；创建应答不确定或清理失败时保留核对信息，不自动处理未知对象。
 报告不是完整隔离证明或运行授权，详见 [T2 隔离探针](docs/specs/TASK-0276-noapple-evidence-plan/t2-isolation-probe.md)。
 
+网络合成探针使用 `.venv/bin/python -m scripts.probe_noapple_network`；须显式配置
+`BASKETBALL_EVAL_NETWORK_PROBE_ENABLED=true`、`BASKETBALL_EVAL_NETWORK_CURL_IMAGE_ID`
+和 `BASKETBALL_EVAL_NETWORK_SOCAT_IMAGE_ID`（已加载、核验的不可变 image ID，默认空），
+并设置上述可信 executable、machine 和必填的新 report 绝对路径。默认关闭，不拉镜像。
+固定验证 IPv4/IPv6 loopback TCP、VM 私有 IPv4 TCP/UDP 的正控→负控→正控；
+VM 地址从运行中虚拟机读取，临时端口随机选择，不接收任意 URL/命令。
+只有可信合成正控/监听器共享 VM 或合成服务端网络；负控始终保持原始 network=none、
+零挂载与安全选项，均不覆盖 SELinux 标签。报告保留逐对象 inspection、退出、响应、
+清理前日志及清理状态，失败亦保留；创建回执不确定必须人工核对。
+运行环境、配置父目录、VM 管理员与镜像仍需可信；该工具不是恶意管理员防护或断电恢复台账。
+不覆盖 pathname/abstract Unix、DNS 或所有出口，也不替代独立数据/准确率/正式验收；
+`production_capability` 与 `p2n_ready` 永远为 false。
+详见 [网络诊断契约](docs/specs/TASK-0276-noapple-evidence-plan/t2-network-probe-contract.md)。
+
 ### 11. 模型训练与 v3 契约
 
 通用动作模型可使用：
