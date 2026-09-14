@@ -110,13 +110,19 @@ loopback、VM 网卡 IPv4 TCP/UDP 已取得限定范围的实机证据，失败�
 
 ## T6（P5N，M）：独立评分门禁
 
-- [ ] 按冻结规则输出逐来源事件 P/R、计数/置信区间，≥0.85/0.85 才通过；
+进展：`app/analysis/evidence_scoring.py`、契约文档及测试套件已实现。
+实现了真值时序隔离（预测包校验先于真值解封）、逐生产来源动作事件门禁（Precision/Recall ≥0.85/0.85，拒绝多源平均值掩盖）、
+Wilson 95% 置信区间计算、身份保留门禁（Known Recall ≥0.80，FAR ≤0.05，Known ≥20，Unknown ≥20，逐人 ≥2）、
+空分母防御、重复事件惩罚与不可变评分报告封存（`agu.noapple-scoring-report.v1`）。
+12 项针对性单测全部通过。
+
+- [x] 按冻结规则输出逐来源事件 P/R、计数/置信区间，≥0.85/0.85 才通过；
   身份保留 ≥0.80 recall、≤0.05 FAR 和样本门禁，指标不混用。
-- [ ] 覆盖空分母、拒识、重复事件、部分视频丢失、污染/泄漏来源、平均值掩盖失败等反例。
-- [ ] 验证：新增 `tests/test_noapple_scoring.py`，复用现有
+- [x] 覆盖空分母、拒识、重复事件、部分视频丢失、污染/泄漏来源、平均值掩盖失败等反例。
+- [x] 验证：新增 `tests/test_noapple_scoring.py`（12 项单测全过），复用现有
   `tests/test_evaluation.py`、`tests/test_face_gallery_evaluation.py`；独立评分者重算真实结果。
 
-依赖：T3/T5；拟改新评分 adapter、测试、报告模板（M）。
+依赖：T3/T5；T6 核心代码、契约与模板已交付。
 
 ## T7（P5N，M）：独立 VLM 闭环
 

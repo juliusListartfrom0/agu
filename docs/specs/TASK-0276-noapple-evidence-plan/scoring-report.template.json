@@ -1,0 +1,87 @@
+{
+  "schema_version": "agu.noapple-scoring-report.v1",
+  "evidence_class": "independent_scoring_report_only",
+  "run_id": "run-20260914-001",
+  "scorer_id": "scorer-audit",
+  "policy_sha256": "37fec39e701918a28ee787e9cf2ec22bfadcae11516e50720cebe4bb4c000101",
+  "manifest_sha256": "44917f86705ec4a0298a5da2b28c0393cb1a4bbbc016a2ef776e27b87fa13c3b",
+  "auth_sha256": "7a35c24e6a88e998ebbfca3458ef124483cb2b7bc460b1368b4ad19e8cf90101",
+  "prediction_sha256": "8d35c24e6a88e998ebbfca3458ef124483cb2b7bc460b1368b4ad19e8cf90202",
+  "truth_commitment_sha256": "9e35c24e6a88e998ebbfca3458ef124483cb2b7bc460b1368b4ad19e8cf90303",
+  "production_results": [
+    {
+      "production_id": "prod-chi-uta",
+      "asset_count": 5,
+      "event_metrics": {
+        "true_positives": 18,
+        "false_positives": 2,
+        "false_negatives": 1,
+        "precision": 0.9,
+        "recall": 0.947368,
+        "f1": 0.923077,
+        "precision_ci_95": [0.699026, 0.972132],
+        "recall_ci_95": [0.753612, 0.990647],
+        "has_empty_denominator": false,
+        "passed": true
+      },
+      "passed": true
+    }
+  ],
+  "overall_event_metrics": {
+    "true_positives": 18,
+    "false_positives": 2,
+    "false_negatives": 1,
+    "precision": 0.9,
+    "recall": 0.947368,
+    "f1": 0.923077,
+    "precision_ci_95": [0.699026, 0.972132],
+    "recall_ci_95": [0.753612, 0.990647],
+    "has_empty_denominator": false,
+    "passed": true
+  },
+  "identity_metrics": {
+    "total_queries": 45,
+    "known_queries": 25,
+    "unknown_queries": 20,
+    "correct_matches": 22,
+    "false_accepts": 1,
+    "true_rejects": 19,
+    "missed_knowns": 2,
+    "wrong_identities": 1,
+    "known_recall": 0.88,
+    "false_accept_rate": 0.05,
+    "per_person": [
+      {
+        "person_id": "player-01",
+        "query_count": 13,
+        "correct_count": 12,
+        "recall": 0.923077,
+        "minimum_queries": 2,
+        "covered": true
+      },
+      {
+        "person_id": "player-02",
+        "query_count": 12,
+        "correct_count": 10,
+        "recall": 0.833333,
+        "minimum_queries": 2,
+        "covered": true
+      }
+    ],
+    "has_empty_denominator": false,
+    "sample_gate_passed": true,
+    "threshold_passed": true,
+    "passed": true
+  },
+  "gate_passed": true,
+  "gate_details": {
+    "all_productions_passed": true,
+    "failed_productions": [],
+    "identity_passed": true,
+    "sample_gate_passed": true,
+    "identity_threshold_passed": true,
+    "overall_event_passed": true
+  },
+  "scored_at_iso": "2026-09-14T14:30:00Z",
+  "report_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}

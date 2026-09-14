@@ -159,6 +159,16 @@ timeout budget monitoring, resource tracking, immutable sealing with internal co
 and OS-level exclusive creation (`O_CREAT | O_EXCL`) preventing prediction file overwrite. 9 unit tests passed
 in `tests/test_noapple_prediction_run.py`, 463 noapple tests passed; full harness verification passed cleanly.
 
+T6 Independent Scoring Gate increment (2026-09-14): implemented `app/analysis/evidence_scoring.py`,
+defining `NoAppleTruthCommitment` (`agu.noapple-truth-commitment.v1`) and `NoAppleScoringReport` (`agu.noapple-scoring-report.v1`).
+Enforces truth access isolation (prediction record verification strictly precedes truth unsealing),
+independent per-production action event gates (Precision/Recall ≥0.85/0.85 across every required production,
+rejecting cross-production pooling or average masking), Wilson 95% binomial confidence intervals,
+identity retention metrics (Known Recall ≥0.80, FAR ≤0.05) and sample count gates (Known ≥20, Unknown ≥20, per-person ≥2).
+Includes empty denominator defense, duplicate prediction penalties, and role separation validation.
+Added contract `t6-scoring-contract.md` and templates. 12 unit tests in `tests/test_noapple_scoring.py` passed;
+all 475 noapple tests passed; full harness verification passed cleanly.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in
