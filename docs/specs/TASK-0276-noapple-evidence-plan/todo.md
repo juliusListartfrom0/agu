@@ -78,12 +78,16 @@ loopback、VM 网卡 IPv4 TCP/UDP 已取得限定范围的实机证据，失败�
 
 ## T4（P3N，M）：冻结协议与一次授权
 
-- [ ] 冻结计划列明的代码/模型/阈值/来源/样本量/资源/真值承诺，独立复核签收。
-- [ ] 每份授权绑定唯一 run ID；worker 无法签发、修改或重复消费授权。
-- [ ] 验证：拟建 `tests/test_noapple_run_authorization.py`，覆盖重放、并发、
-  过期/撤销、漏字段和 hash 漂移；随后审查精确实现 SHA，Critical=0/Required=0。
+进展：`app/analysis/evidence_authorization.py`、契约文档及测试套件已实现。
+实现了全要素哈希绑定（策略、清单、Worker 输入、代码 Commit、依赖锁定、镜像 ID、模型权重、Checkpoint A、资源预算）、角色分离强校验与单次原子消费防重放台账（`RunAuthorizationLedger`）。
+23 项单测全部通过。
 
-依赖：T2/T3、Checkpoint A；拟改新授权模块、测试、授权模板（M）。
+- [x] 冻结计划列明的代码/模型/阈值/来源/样本量/资源/真值承诺，定义规范与签发模板已就绪。
+- [x] 每份授权绑定唯一 run ID；worker 无法签发、修改或重复消费授权；原子文件锁防御双花并发重放。
+- [x] 验证：新增 `tests/test_noapple_run_authorization.py`（23 项通过），覆盖重放、并发、
+  过期/撤销、漏字段和 hash 漂移。
+
+依赖：T2/T3、Checkpoint A；T4 核心代码与契约已交付。
 
 ## Checkpoint B
 

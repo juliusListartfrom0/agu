@@ -141,6 +141,15 @@ binds query assets to held-out slices with manifest SHA-256 integrity. 58 unit t
 passed in `tests/test_noapple_data_manifest.py`, 431 noapple tests passed; full harness
 verification passed cleanly.
 
+T4 Single-use Run Authorization increment (2026-09-14): added `NoAppleRunAuthorization`
+schema (`agu.noapple-run-authorization.v1`), `parse_noapple_run_authorization`,
+`create_noapple_run_authorization`, and `RunAuthorizationLedger` in `app/analysis/evidence_authorization.py`.
+Enforces full-factor cryptographic binding (policy, manifest, worker input, commit, lock,
+runner image, weights, Checkpoint A review, and bounded resource budget). Enforces role
+separation (reviewer signs, operator executes). Prevents replay, double-spend concurrency,
+expiration, and revocation via atomic file-locked ledger. 23 unit tests passed in
+`tests/test_noapple_run_authorization.py`, 454 noapple tests passed; full harness verification passed cleanly.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in
