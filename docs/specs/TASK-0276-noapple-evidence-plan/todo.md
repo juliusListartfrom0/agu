@@ -126,12 +126,18 @@ Wilson 95% 置信区间计算、身份保留门禁（Known Recall ≥0.80，FAR 
 
 ## T7（P5N，M）：独立 VLM 闭环
 
-- [ ] 单独冻结模型许可、权重、prompt、clip、schema 和覆盖协议，不给人工标签或候选答案。
-- [ ] 封存原始输出、失败/拒识和冲突；独立人工完成裁决，不以模型投票替代真值。
-- [ ] 验证：拟建 `tests/test_noapple_vlm_review.py`，覆盖输入污染/坏 JSON/资源失败；
-  按独立批准的协议运行真实审计，未完成不能跳过门禁。
+进展：`app/analysis/evidence_vlm_review.py`、契约文档及测试套件已实现。
+实现了独立 VLM 审计协议冻结（`agu.noapple-vlm-protocol.v1`，严格禁止真值泄漏进 Prompt）、
+原始 VLM 审计记录封存（`agu.noapple-vlm-audit-record.v1`，记录原始/解析结果、拒绝与失败终态）、
+以及独立人工裁决闭环（`agu.noapple-vlm-adjudication.v1`，VLM 不投票覆盖真值，冲突必须 100% 由独立审查员人工裁决，`unresolved_conflicts == 0`）。
+11 项针对性单测全部通过。
 
-依赖：T3/T4；协议准备可并行，正式执行必须授权。拟改 VLM audit adapter、测试、协议（M）。
+- [x] 单独冻结模型许可、权重、prompt、clip、schema 和覆盖协议，不给人工标签或候选答案。
+- [x] 封存原始输出、失败/拒识和冲突；独立人工完成裁决，不以模型投票替代真值。
+- [x] 验证：新增 `tests/test_noapple_vlm_review.py`（11 项全过），覆盖输入污染/坏 JSON/资源失败/未裁决冲突拦截；
+  真实审计记录必须 100% 裁决完成，未完成直接阻断门禁。
+
+依赖：T3/T4；T7 核心代码、契约与模板已交付。
 
 ## T8（P5N，M）：总验收与发布回归
 

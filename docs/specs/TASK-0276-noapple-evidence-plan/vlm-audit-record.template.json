@@ -1,0 +1,27 @@
+{
+  "schema_version": "agu.noapple-vlm-audit-record.v1",
+  "evidence_class": "vlm_audit_record_only",
+  "run_id": "run-vlm-001",
+  "vlm_protocol_sha256": "44917f86705ec4a0298a5da2b28c0393cb1a4bbbc016a2ef776e27b87fa13c3b",
+  "prediction_sha256": "8d35c24e6a88e998ebbfca3458ef124483cb2b7bc460b1368b4ad19e8cf90202",
+  "audit_items": [
+    {
+      "asset_id": "held-video-chi",
+      "event_id": "chi-ev-0",
+      "start_ms": 0,
+      "end_ms": 500,
+      "raw_prompt": "Describe the primary basketball action occurring in this video clip. Output a JSON object with 'action', 'confidence', and 'rationale'.",
+      "raw_response": "{\"action\": \"shoot\", \"confidence\": 0.95, \"rationale\": \"Player shoots towards basket\"}",
+      "parsed_response": {
+        "action": "shoot",
+        "confidence": 0.95
+      },
+      "vlm_status": "success",
+      "observed_action": "shoot",
+      "confidence": 0.95,
+      "rationale": "Player shoots towards basket"
+    }
+  ],
+  "sealed_at_iso": "2026-09-14T14:45:00Z",
+  "sealed_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}

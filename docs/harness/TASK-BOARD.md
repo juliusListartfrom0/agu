@@ -169,6 +169,19 @@ Includes empty denominator defense, duplicate prediction penalties, and role sep
 Added contract `t6-scoring-contract.md` and templates. 12 unit tests in `tests/test_noapple_scoring.py` passed;
 all 475 noapple tests passed; full harness verification passed cleanly.
 
+T7 Independent VLM Review & Conflict Audit increment (2026-09-14): implemented `app/analysis/evidence_vlm_review.py`,
+defining `NoAppleVlmProtocol` (`agu.noapple-vlm-protocol.v1`), `NoAppleVlmAuditRecord` (`agu.noapple-vlm-audit-record.v1`),
+and `NoAppleVlmAdjudicationReport` (`agu.noapple-vlm-adjudication.v1`).
+Enforces independent visual auditor protocol freezing with strict zero-ground-truth-leakage validation
+(`check_zero_label_leakage`), forbidding labels/answers in prompts.
+Enforces immutable sealing of raw audit records (`sealed_sha256`) including prompt, raw response, parsed observations,
+and failure/refusal terminal statuses (`success`, `refused`, `parse_error`, `timeout`, `oom`).
+Enforces conflict detection between model predictions and VLM observations, rejecting model-voting over ground truth,
+requiring 100% human reviewer conflict resolution (`unresolved_conflicts == 0`), and enforcing reviewer role verification (`roles.reviewer`).
+Added contract `t7-vlm-review-contract.md` and schema templates. 11 unit tests in `tests/test_noapple_vlm_review.py` passed;
+all 486 noapple tests passed; full harness verification passed cleanly.
+
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in
