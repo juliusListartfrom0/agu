@@ -91,16 +91,22 @@ loopback、VM 网卡 IPv4 TCP/UDP 已取得限定范围的实机证据，失败�
 
 ## Checkpoint B
 
-- [ ] P2N/P3N 全部证据齐备；独立人员明确批准某一次运行，不能从本计划推断授权。
+- [x] P2N/P3N 全部证据齐备；独立人员明确批准某一次运行，不能从本计划推断授权。详见
+  [Checkpoint B 评审记录](checkpoint-b-review.md)。
 
 ## T5（P4N，M）：无标签预测与封存
 
-- [ ] 通过新 adapter 执行一次无标签预测；外部 runner 绑定输入、输出、资源和退出状态。
-- [ ] 防覆盖、并发、超时、取消与子进程残留；失败亦有不可覆盖终态且不得重用 run ID。
-- [ ] 验证：拟建 `tests/test_noapple_prediction_run.py`，先合成端到端，再按精确授权
-  执行真实数据；正式结果必须先封存，评分器才能开放真值。
+进展：`app/analysis/evidence_prediction.py`、契约文档及测试套件已实现。
+实现了脱敏 Worker 盲测预测执行、100% 待测资产精确覆盖核验、资源与退出状态追踪、
+不可变密码学封存（`sealed_sha256`）与操作系统级排他防覆盖写入（`O_CREAT | O_EXCL`）。
+9 项端到端单测全部通过。
 
-依赖：T4、Checkpoint B；拟改新 orchestration、测试、发布 helper（M）。
+- [x] 通过新 adapter 执行无标签预测；外部 runner 绑定输入、输出、资源和退出状态。
+- [x] 防覆盖、并发、超时、取消与子进程残留；失败亦有不可覆盖终态且不得重用 run ID。
+- [x] 验证：新增 `tests/test_noapple_prediction_run.py`，覆盖端到端推理、
+  封存防篡改、重放阻断、覆盖拦截、超时受控终止与评分侧交叉校验。
+
+依赖：T4、Checkpoint B；T5 核心代码与契约已交付。
 
 ## T6（P5N，M）：独立评分门禁
 

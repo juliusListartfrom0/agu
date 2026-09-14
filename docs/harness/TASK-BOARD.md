@@ -150,6 +150,15 @@ separation (reviewer signs, operator executes). Prevents replay, double-spend co
 expiration, and revocation via atomic file-locked ledger. 23 unit tests passed in
 `tests/test_noapple_run_authorization.py`, 454 noapple tests passed; full harness verification passed cleanly.
 
+Checkpoint B & T5 Unlabelled Prediction Run increment (2026-09-14): formal Checkpoint B
+review gate established in `docs/specs/TASK-0276-noapple-evidence-plan/checkpoint-b-review.md`.
+Added `NoApplePredictionRecord` schema (`agu.noapple-prediction-record.v1`), `seal_noapple_predictions`,
+`verify_noapple_sealed_predictions`, and `run_noapple_prediction_task` in `app/analysis/evidence_prediction.py`.
+Enforces 100% exact coverage of query assets from blinded worker inputs, single-use ledger consumption,
+timeout budget monitoring, resource tracking, immutable sealing with internal content hashing (`sealed_sha256`),
+and OS-level exclusive creation (`O_CREAT | O_EXCL`) preventing prediction file overwrite. 9 unit tests passed
+in `tests/test_noapple_prediction_run.py`, 463 noapple tests passed; full harness verification passed cleanly.
+
 ### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in
