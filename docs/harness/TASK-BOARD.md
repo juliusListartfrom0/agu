@@ -181,6 +181,17 @@ requiring 100% human reviewer conflict resolution (`unresolved_conflicts == 0`),
 Added contract `t7-vlm-review-contract.md` and schema templates. 11 unit tests in `tests/test_noapple_vlm_review.py` passed;
 all 486 noapple tests passed; full harness verification passed cleanly.
 
+T8 Final Acceptance & Release Gate increment (2026-09-14): implemented `app/analysis/evidence_release_gate.py`,
+defining `NoAppleReleaseApproval` (`agu.noapple-release-approval.v1`) and `NoAppleFinalAcceptancePackage` (`agu.noapple-final-acceptance.v1`).
+Enforces full-chain P2N–P5N aggregation (policy, Checkpoint A & B reviews, data manifest, blinded worker input,
+single-use run authorization, prediction record, scoring report, VLM adjudication, data rights ledger, final artifact SHA-256, and rollback target).
+Enforces explicit acknowledgment of trusted Linux container threat model (`threat_model_acknowledged = True`, non-attestation explicit).
+Enforces strict reviewer role verification (`approved_by == roles.reviewer`, rejecting developer/operator self-signing).
+Enforces fail-closed evaluation: unverified hashes, failed scoring gate, or unresolved VLM conflicts result in `release_passed = False`.
+Added contract `t8-release-gate-contract.md` and schema templates. 9 unit tests in `tests/test_noapple_release_gate.py` passed;
+all 495 noapple tests passed; full harness verification passed cleanly; local FastAPI service curl hook completed successfully.
+
+
 
 ### Historical TASK-0258 route
 

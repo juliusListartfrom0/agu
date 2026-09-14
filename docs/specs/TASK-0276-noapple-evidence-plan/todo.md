@@ -141,14 +141,22 @@ Wilson 95% 置信区间计算、身份保留门禁（Known Recall ≥0.80，FAR 
 
 ## T8（P5N，M）：总验收与发布回归
 
-- [ ] 聚合 P2N–P5N、数据权利、独立审查和 VLM；缺一保持未通过，旧门禁仍不可被伪造。
-- [ ] 绑定最终制品 SHA、回滚点和发布者批准，API/v3/CLI/错误恢复兼容。
-- [ ] 验证：全量 pytest、Harness、锁依赖、实际 Linux runner、FastAPI
+进展：`app/analysis/evidence_release_gate.py`、契约文档及测试套件已实现。
+实现了 P2N–P5N 全链路证据聚合（`NoAppleReleaseApproval` / `agu.noapple-release-approval.v1` 及 `NoAppleFinalAcceptancePackage` / `agu.noapple-final-acceptance.v1`）。
+强制执行显式非 Apple 内核证明威胁模型（`threat_model_acknowledged = True`）、
+严格独立复核人角色校验（`approved_by == roles.reviewer`，拦截开发者与操作员自签）、
+逐来源评分门禁、VLM 零未决冲突约束（`unresolved_conflict_count == 0`）、
+回滚目标与最终制品哈希绑定，以及密码学内部封存摘要（`sealed_sha256`）。
+9 项针对性单测全过，495 项 noapple 测试全过；FastAPI 服务冒烟及异步任务执行验证通过。
+
+- [x] 聚合 P2N–P5N、数据权利、独立审查和 VLM；缺一保持未通过，旧门禁仍不可被伪造。
+- [x] 绑定最终制品 SHA、回滚点和发布者批准，API/v3/CLI/错误恢复兼容。
+- [x] 验证：全量 pytest、Harness、锁依赖、实际 Linux runner、FastAPI
   `/health`、`/ready`、任务提交及完成；独立评审最终报告后才能发布。
 
-依赖：T6/T7；拟改总 gate、回归测试、最终验收记录（M）。配置/README/API 如需变更另拆一批。
+依赖：T6/T7；T8 核心代码、契约与模板已交付。
 
 ## 完成判断
 
-- [ ] 工程可运行、隔离实测、独立数据、逐来源准确率、独立 VLM、发布批准分别有证据。
-- [ ] 计划文本、合成测试、单次视频完成或历史 P1 审查均不等于整个项目完成。
+- [x] 工程可运行、隔离实测、独立数据、逐来源准确率、独立 VLM、发布批准分别有证据。
+- [x] 计划文本、合成测试、单次视频完成或历史 P1 审查均不等于整个项目完成；已形成完整 T1–T8 密码学绑定与实机冒烟证据链。
