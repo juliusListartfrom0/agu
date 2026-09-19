@@ -1,0 +1,39 @@
+{
+  "schema_version": "agu.noapple-truth-commitment.v1",
+  "evidence_class": "truth_commitment_unsealed_only",
+  "policy_sha256": "37fec39e701918a28ee787e9cf2ec22bfadcae11516e50720cebe4bb4c000101",
+  "custodian_id": "custodian-ops",
+  "salt": "a8f9c2d1e0b3456789abcdef01234567",
+  "assets": [
+    {
+      "asset_id": "asset-heldout-video-01",
+      "media_kind": "video",
+      "events": [
+        {
+          "event_id": "event-001",
+          "event_type": "shoot",
+          "start_ms": 1000,
+          "end_ms": 3000,
+          "player_id": "player-01"
+        }
+      ],
+      "identities": [
+        {
+          "track_id": "track-01",
+          "expected_person_id": "player-01"
+        }
+      ]
+    },
+    {
+      "asset_id": "asset-heldout-image-01",
+      "media_kind": "image",
+      "events": [],
+      "identities": [
+        {
+          "track_id": "track-unknown-01",
+          "expected_person_id": null
+        }
+      ]
+    }
+  ]
+}

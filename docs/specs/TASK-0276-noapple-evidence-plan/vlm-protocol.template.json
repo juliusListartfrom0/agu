@@ -1,0 +1,19 @@
+{
+  "schema_version": "agu.noapple-vlm-protocol.v1",
+  "evidence_class": "vlm_protocol_definition_only",
+  "model_name": "Qwen2.5-VL-7B-Instruct",
+  "model_weights_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "license_spdx": "Apache-2.0",
+  "prompt_template": "Describe the primary basketball action occurring in this video clip. Output a JSON object with 'action', 'confidence', and 'rationale'.",
+  "clip_sampling": {
+    "max_frames": 5,
+    "target_fps": 30.0,
+    "resolution_width": 384,
+    "resolution_height": 384
+  },
+  "audited_productions": [
+    "production-chi-uta",
+    "production-lal-bos"
+  ],
+  "coverage_rate_min": 0.20
+}

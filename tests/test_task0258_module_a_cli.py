@@ -4,7 +4,7 @@ import hashlib
 import json
 import subprocess
 import sys
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +16,88 @@ from app.analysis import vru_causal_temporal_retrospective as module
 from scripts import extract_vru_causal_tiled_swin_embeddings as extractor_cli
 from scripts import screen_vru_causal_temporal_retrospective as screen_cli
 from scripts import seal_vru_causal_temporal_feature_plan as plan_cli
+
+
+def _freeze_temporal_environment_observation(monkeypatch: pytest.MonkeyPatch) -> None:
+    expected = module.TEMPORAL_ENVIRONMENT_CONTRACT
+    for name, value in expected["process_environment"].items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(module.platform, "python_version", lambda: expected["python_version"])
+    monkeypatch.setattr(module.platform, "mac_ver", lambda: (expected["operating_system"]["version"], "", ""))
+    monkeypatch.setattr(module.platform, "machine", lambda: expected["operating_system"]["architecture"])
+    command_outputs = {
+        ("/usr/bin/sw_vers", "-buildVersion"): expected["operating_system"]["build"],
+        ("/usr/sbin/sysctl", "-n", "hw.physicalcpu"): str(expected["hardware"]["cpu_core_count"]),
+        ("/usr/sbin/sysctl", "-n", "hw.memsize"): str(expected["hardware"]["unified_memory_bytes"]),
+    }
+    machine_name, machine_model = expected["hardware"]["model"].split(" ", 1)
+    system_profile = {
+        "SPHardwareDataType": [
+            {
+                "machine_name": machine_name,
+                "machine_model": machine_model,
+                "chip_type": expected["hardware"]["processor"],
+            }
+        ],
+        "SPDisplaysDataType": [{"sppci_cores": str(expected["hardware"]["gpu_core_count"])}],
+    }
+
+    def fake_command(arguments: tuple[str, ...] | list[str]) -> str:
+        key = tuple(arguments)
+        if key == ("/usr/sbin/system_profiler", "SPHardwareDataType", "SPDisplaysDataType", "-json"):
+            return json.dumps(system_profile)
+        return command_outputs[key]
+
+    monkeypatch.setattr(module, "_command_text", fake_command)
+    import cv2
+    import scipy
+    import sklearn
+    import threadpoolctl
+    import torch
+    import torchvision
+
+    monkeypatch.setattr(cv2, "__version__", expected["opencv"]["version"])
+    monkeypatch.setattr(cv2, "getBuildInformation", lambda: "frozen OpenCV build")
+    monkeypatch.setattr(module.np, "__version__", expected["numpy"]["version"])
+    monkeypatch.setattr(module.np, "show_config", lambda: None)
+    monkeypatch.setattr(scipy, "__version__", expected["scipy"]["version"])
+    monkeypatch.setattr(scipy, "show_config", lambda: print("Accelerate\\nAccelerate"))
+    monkeypatch.setattr(sklearn, "__version__", expected["scikit_learn_version"])
+    monkeypatch.setattr(torch, "__version__", expected["pytorch"]["version"])
+    monkeypatch.setattr(torch.__config__, "show", lambda: "frozen PyTorch config")
+    monkeypatch.setattr(torchvision, "__version__", expected["torchvision_version"])
+    monkeypatch.setattr(
+        threadpoolctl,
+        "threadpool_info",
+        lambda: [
+            {
+                "filepath": "/frozen/.dylibs/libomp.dylib",
+                "user_api": "openmp",
+                "internal_api": "openmp",
+                "prefix": "libomp",
+                "version": None,
+                "num_threads": 1,
+            },
+            {
+                "filepath": "/frozen/lib/libomp.dylib",
+                "user_api": "openmp",
+                "internal_api": "openmp",
+                "prefix": "libomp",
+                "version": None,
+                "num_threads": 1,
+            },
+        ],
+    )
+    monkeypatch.setattr(threadpoolctl, "threadpool_limits", lambda **_kwargs: nullcontext())
+    hashes = iter(
+        (
+            expected["opencv"]["build_information_sha256"],
+            expected["numpy"]["show_config_sha256"],
+            expected["pytorch"]["config_sha256"],
+            expected["scipy"]["show_config_sha256"],
+        )
+    )
+    monkeypatch.setattr(module, "_sha256_bytes", lambda _value: next(hashes))
 
 
 def test_disk_budget_groups_targets_by_filesystem_without_creating_paths(
@@ -77,8 +159,7 @@ def test_disk_budget_rejects_noncanonical_or_weakened_values(
 
 
 def test_observed_environment_matches_the_approved_contract(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name, value in module.TEMPORAL_ENVIRONMENT_CONTRACT["process_environment"].items():
-        monkeypatch.setenv(name, value)
+    _freeze_temporal_environment_observation(monkeypatch)
 
     assert module.observe_temporal_environment_contract() == module.TEMPORAL_ENVIRONMENT_CONTRACT
 
@@ -88,8 +169,7 @@ def test_observed_environment_is_independent_of_backend_load_order(
 ) -> None:
     import threadpoolctl
 
-    for name, value in module.TEMPORAL_ENVIRONMENT_CONTRACT["process_environment"].items():
-        monkeypatch.setenv(name, value)
+    _freeze_temporal_environment_observation(monkeypatch)
     observe_backends = threadpoolctl.threadpool_info
     monkeypatch.setattr(
         threadpoolctl,

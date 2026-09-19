@@ -1,0 +1,23 @@
+{
+  "schema_version": "agu.noapple-release-approval.v1",
+  "evidence_class": "release_approval_declaration",
+  "approval_id": "appr-20260914-001",
+  "policy_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "checkpoint_a_review_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "checkpoint_b_review_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+  "manifest_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+  "worker_input_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+  "authorization_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+  "prediction_record_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+  "truth_commitment_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+  "scoring_report_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+  "vlm_protocol_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+  "vlm_adjudication_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "rights_ledger_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "final_artifact_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "rollback_target": "commit-16eb788",
+  "approved_by": "independent-reviewer-alice",
+  "created_at_utc": "2026-09-14T15:00:00Z",
+  "threat_model_acknowledged": true,
+  "release_decision": "approved"
+}

@@ -63,7 +63,10 @@ Request body:
   "segment_end_sec": null,
   "max_segments": null,
   "vlm_audit": true,
-  "vlm_audit_frames": 6
+  "vlm_audit_frames": 6,
+  "enable_box_score": false,
+  "box_score_ruleset": "conservative-amateur-v1",
+  "box_score_min_confidence": 0.75
 }
 ```
 
@@ -679,4 +682,24 @@ burst, cross-anchor, monotonic-score, and clock consistency reconciliation.
 - `video_path` must be visible to the AGU process/container.
 - By default `video_path` must be under the AGU working directory. Set `BASKETBALL_ALLOWED_VIDEO_ROOTS` to a comma-separated list of additional trusted video directories.
 - AGU writes JSON output to `BASKETBALL_OUTPUT_DIR`.
+- Offline `scripts.probe_noapple_runner` uses `BASKETBALL_EVAL_PROBE_PODMAN_EXECUTABLE`,
+  `BASKETBALL_EVAL_PROBE_IMAGE_ID` and optional `BASKETBALL_EVAL_PROBE_REPORT_PATH`.
+  These disabled-by-default settings are not analysis request fields and do not
+  authorize inference; the synthetic resource report is not an admission receipt.
+- Offline `scripts.probe_noapple_isolation` additionally requires an explicit
+  `BASKETBALL_EVAL_PROBE_MACHINE_NAME` and existing canonical absolute
+  `BASKETBALL_EVAL_PROBE_SCRATCH_ROOT`. Both default to empty. It generates only
+  synthetic VM/input canaries, never consumes truth or issues run authority.
+  Unacknowledged creation and unverified cleanup require operator reconciliation;
+  full isolation, crash recovery and independent personnel/data gates remain open.
+- Offline `scripts.probe_noapple_network` additionally requires
+  `BASKETBALL_EVAL_NETWORK_PROBE_ENABLED=true` (default false),
+  `BASKETBALL_EVAL_NETWORK_CURL_IMAGE_ID` and `BASKETBALL_EVAL_NETWORK_SOCAT_IMAGE_ID`
+  (default empty, preloaded immutable image IDs), plus the existing executable,
+  machine and a required new absolute report path under a trusted canonical parent.
+  It compares fixed synthetic loopback TCP4/TCP6 and VM-address TCP4/UDP4 endpoints;
+  only trusted controls share networks, negative workers remain unchanged.
+  Reports retain object inspections, fixed payloads, responses, states, logs and
+  cleanup uncertainty, and cannot authorize production. No arbitrary endpoints,
+  inference, automatic image pull, complete network proof or crash-durable ledger.
 - AGU writes annotated video output to `BASKETBALL_VIDEO_OUTPUT_DIR` when `generate_video=true`.

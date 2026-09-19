@@ -217,6 +217,7 @@ class OfficialPlayerBoxScoreResponse(BaseModel):
     rebounds: int = 0
     assists: int = 0
     blocks: int = 0
+    blocked_shots: int = 0
     steals: int = 0
     turnovers: int = 0
     fouls: int = 0
@@ -562,6 +563,7 @@ class LongVideoAnalysisResponse(BaseModel):
     identity_graph_summary: IdentityGraphSummaryResponse = Field(default_factory=IdentityGraphSummaryResponse)
     scoreboard_summary: ScoreboardSummaryResponse = Field(default_factory=ScoreboardSummaryResponse)
     audit_summary: LongVideoAuditSummaryResponse
+    box_score: Optional[OfficialBoxScoreResponse] = None
 
 
 class AnalysisRequest(BaseModel):
@@ -574,45 +576,95 @@ class AnalysisRequest(BaseModel):
 
     video_path: str = Field(..., description="Path to the video file to analyze.")
     vlm_mode: Literal["off", "low-confidence", "always"] = Field(
-        default="low-confidence", 
-        description="VLM verification mode: off | low-confidence | always"
+        default="low-confidence", description="VLM verification mode: off | low-confidence | always"
+    )
+    enable_box_score: bool = Field(
+        default=False,
+        description="If True, generate verified technical statistics and box score using native CV and local VLM.",
+    )
+    box_score_ruleset: str = Field(
+        default="conservative-amateur-v1",
+        description="Ruleset for box score reconciliation and assist/rebound criteria.",
+    )
+    box_score_min_confidence: float = Field(
+        default=0.80,
+        description="Minimum confidence for box score event confirmation.",
     )
     boxes_file: Optional[str] = Field(
-        default=None, 
-        description="Path to an optional JSON file containing initial bounding boxes."
+        default=None, description="Path to an optional JSON file containing initial bounding boxes."
     )
-    max_frames: Optional[int] = Field(
-        default=None, 
-        description="Optional maximum number of frames to process."
+    max_frames: Optional[int] = Field(default=None, description="Optional maximum number of frames to process.")
+    generate_video: bool = Field(default=True, description="If True, generates and saves an annotated output video.")
+    tracker_conf_thres: float = Field(
+        default=0.3, description="YOLO detection confidence threshold (lower = more players)."
     )
-    generate_video: bool = Field(
-        default=True,
-        description="If True, generates and saves an annotated output video."
-    )
-    tracker_conf_thres: float = Field(default=0.3, description="YOLO detection confidence threshold (lower = more players).")
     tracker_iou_thres: float = Field(default=0.6, description="YOLO NMS IOU threshold.")
-    tracker_min_appear_ratio: float = Field(default=0.02, description="Min ratio of frames a player must appear in (lower = more players).")
+    tracker_min_appear_ratio: float = Field(
+        default=0.02, description="Min ratio of frames a player must appear in (lower = more players)."
+    )
     tracker_min_appear_abs: int = Field(default=5, description="Min absolute frame count to keep a player track.")
     vid_stride: Optional[int] = Field(default=None, description="Override default vid_stride (lower = more clips).")
-    action_vid_stride: Optional[int] = Field(default=None, description="Override accelerated action clip stride for segmented analysis.")
-    tracking_fps: Optional[float] = Field(default=None, description="Optional YOLO tracking frame-rate cap. Lower values speed tracking.")
-    yolo_imgsz: Optional[int] = Field(default=None, description="Optional YOLO inference image size. Lower values speed tracking.")
-    max_players_per_segment: Optional[int] = Field(default=None, description="Optional cap for active YOLO player tracks per segment.")
-    yolo_device: Optional[str] = Field(default=None, description="Optional YOLO device override, for example cpu, cuda, or mps.")
-    tracker_backend: Optional[str] = Field(default=None, description="Optional tracker backend override: bytetrack, botsort, or custom.")
-    yolo_tracker_config: Optional[str] = Field(default=None, description="Optional Ultralytics tracker YAML, for example bytetrack.yaml or botsort.yaml.")
-    yolo_reid_enabled: Optional[bool] = Field(default=None, description="If True, generate a BoT-SORT tracker config with ReID enabled.")
-    yolo_reid_model: Optional[str] = Field(default=None, description="ReID model for BoT-SORT, for example auto or a classifier model path.")
-    identity_embedding_backend: Optional[str] = Field(default=None, description="Optional identity embedding backend: torchvision_mobilenet_v3_small or sidecar_hsv_hist.")
-    identity_embedding_weights: Optional[str] = Field(default=None, description="Optional identity embedding weights: default, imagenet1k_v1, none, or an AGU ReID checkpoint path.")
-    identity_embedding_device: Optional[str] = Field(default=None, description="Optional identity embedding device: auto, cpu, cuda, mps, or mps_if_available.")
-    jersey_number_vlm_enabled: Optional[bool] = Field(default=None, description="If True, ask the configured VLM to read jersey numbers from sampled player crops.")
-    jersey_number_vlm_frames: Optional[int] = Field(default=None, description="Number of sampled player crops to send for jersey number VLM recognition.")
-    confirmed_identity_merges: List[ConfirmedIdentityMergeResponse] = Field(default_factory=list, description="Optional confirmed global-player merges used to produce merged long-video player statistics.")
-    vlm_identity_merge_enabled: Optional[bool] = Field(default=None, description="If True, use VLM to review duplicate global-player candidates and emit confirmed merges.")
-    vlm_identity_merge_max_candidates: Optional[int] = Field(default=None, description="Maximum duplicate identity candidates sent to VLM for merge review.")
-    vlm_identity_merge_confidence: Optional[float] = Field(default=None, description="Minimum VLM confidence required to convert a merge decision into a confirmed merge.")
-    r2plus1d_device: Optional[str] = Field(default=None, description="Optional R(2+1)D device override: auto, cpu, cuda, mps, or mps_if_available.")
+    action_vid_stride: Optional[int] = Field(
+        default=None, description="Override accelerated action clip stride for segmented analysis."
+    )
+    tracking_fps: Optional[float] = Field(
+        default=None, description="Optional YOLO tracking frame-rate cap. Lower values speed tracking."
+    )
+    yolo_imgsz: Optional[int] = Field(
+        default=None, description="Optional YOLO inference image size. Lower values speed tracking."
+    )
+    max_players_per_segment: Optional[int] = Field(
+        default=None, description="Optional cap for active YOLO player tracks per segment."
+    )
+    yolo_device: Optional[str] = Field(
+        default=None, description="Optional YOLO device override, for example cpu, cuda, or mps."
+    )
+    tracker_backend: Optional[str] = Field(
+        default=None, description="Optional tracker backend override: bytetrack, botsort, or custom."
+    )
+    yolo_tracker_config: Optional[str] = Field(
+        default=None, description="Optional Ultralytics tracker YAML, for example bytetrack.yaml or botsort.yaml."
+    )
+    yolo_reid_enabled: Optional[bool] = Field(
+        default=None, description="If True, generate a BoT-SORT tracker config with ReID enabled."
+    )
+    yolo_reid_model: Optional[str] = Field(
+        default=None, description="ReID model for BoT-SORT, for example auto or a classifier model path."
+    )
+    identity_embedding_backend: Optional[str] = Field(
+        default=None,
+        description="Optional identity embedding backend: torchvision_mobilenet_v3_small or sidecar_hsv_hist.",
+    )
+    identity_embedding_weights: Optional[str] = Field(
+        default=None,
+        description="Optional identity embedding weights: default, imagenet1k_v1, none, or an AGU ReID checkpoint path.",
+    )
+    identity_embedding_device: Optional[str] = Field(
+        default=None, description="Optional identity embedding device: auto, cpu, cuda, mps, or mps_if_available."
+    )
+    jersey_number_vlm_enabled: Optional[bool] = Field(
+        default=None, description="If True, ask the configured VLM to read jersey numbers from sampled player crops."
+    )
+    jersey_number_vlm_frames: Optional[int] = Field(
+        default=None, description="Number of sampled player crops to send for jersey number VLM recognition."
+    )
+    confirmed_identity_merges: List[ConfirmedIdentityMergeResponse] = Field(
+        default_factory=list,
+        description="Optional confirmed global-player merges used to produce merged long-video player statistics.",
+    )
+    vlm_identity_merge_enabled: Optional[bool] = Field(
+        default=None,
+        description="If True, use VLM to review duplicate global-player candidates and emit confirmed merges.",
+    )
+    vlm_identity_merge_max_candidates: Optional[int] = Field(
+        default=None, description="Maximum duplicate identity candidates sent to VLM for merge review."
+    )
+    vlm_identity_merge_confidence: Optional[float] = Field(
+        default=None, description="Minimum VLM confidence required to convert a merge decision into a confirmed merge."
+    )
+    r2plus1d_device: Optional[str] = Field(
+        default=None, description="Optional R(2+1)D device override: auto, cpu, cuda, mps, or mps_if_available."
+    )
     low_confidence: Optional[float] = Field(default=None, description="Override default low_confidence threshold.")
     high_confidence: Optional[float] = Field(default=None, description="Override default high_confidence threshold.")
     max_runtime_sec: Optional[float] = Field(
@@ -620,23 +672,41 @@ class AnalysisRequest(BaseModel):
         ge=0.0,
         description="Optional cooperative analysis deadline in seconds; 0 disables the deadline.",
     )
-    segmented_analysis: bool = Field(default=True, description="If True, analyze videos through unified overlapped segments.")
-    long_video_mode: bool = Field(default=False, description="If True, run segmented long-video analysis with VLM audit.")
+    segmented_analysis: bool = Field(
+        default=True, description="If True, analyze videos through unified overlapped segments."
+    )
+    long_video_mode: bool = Field(
+        default=False, description="If True, run segmented long-video analysis with VLM audit."
+    )
     segment_duration_sec: float = Field(default=15.0, description="Long-video segment duration in seconds.")
     segment_overlap_sec: float = Field(default=2.0, description="Overlap between long-video segments in seconds.")
     segment_start_sec: float = Field(default=0.0, description="Start offset for long-video segmented analysis.")
-    segment_end_sec: Optional[float] = Field(default=None, description="Optional end offset for long-video segmented analysis.")
-    max_segments: Optional[int] = Field(default=None, description="Optional cap on long-video segments for smoke tests.")
-    vlm_audit: bool = Field(default=True, description="If True, run VLM contact-sheet audit for each long-video segment.")
-    vlm_audit_frames: int = Field(default=6, description="Number of frames to sample into each VLM audit contact sheet.")
-    scoreboard_audit: bool = Field(default=False, description="If True, ask VLM to read visible scoreboard samples for score consistency checks.")
-    scoreboard_audit_interval_sec: float = Field(default=120.0, description="Approximate interval between scoreboard review samples.")
-    scoreboard_audit_max_frames: int = Field(default=4, description="Maximum sampled frames sent to the scoreboard VLM audit.")
-
+    segment_end_sec: Optional[float] = Field(
+        default=None, description="Optional end offset for long-video segmented analysis."
+    )
+    max_segments: Optional[int] = Field(
+        default=None, description="Optional cap on long-video segments for smoke tests."
+    )
+    vlm_audit: bool = Field(
+        default=True, description="If True, run VLM contact-sheet audit for each long-video segment."
+    )
+    vlm_audit_frames: int = Field(
+        default=6, description="Number of frames to sample into each VLM audit contact sheet."
+    )
+    scoreboard_audit: bool = Field(
+        default=False, description="If True, ask VLM to read visible scoreboard samples for score consistency checks."
+    )
+    scoreboard_audit_interval_sec: float = Field(
+        default=120.0, description="Approximate interval between scoreboard review samples."
+    )
+    scoreboard_audit_max_frames: int = Field(
+        default=4, description="Maximum sampled frames sent to the scoreboard VLM audit."
+    )
 
 
 class AnalysisResponse(BaseModel):
     """Full payload returned from a successful analysis."""
+
     schema_version: str = "1.0"
     pipeline_manifest: Dict[str, Any] = Field(default_factory=dict)
     video: str
@@ -656,6 +726,7 @@ class AnalysisResponse(BaseModel):
     summary: AnalysisSummaryResponse
     player_identity_features: List[PlayerIdentityFeatureResponse] = Field(default_factory=list)
     long_video: Optional[LongVideoAnalysisResponse] = None
+    box_score: Optional[OfficialBoxScoreResponse] = None
 
 
 class AnalysisRunAsyncResponse(BaseModel):

@@ -154,7 +154,9 @@ class EventLedger:
         for event in accepted:
             if not event.primary_player_id or not event.team_id:
                 issues.append(
-                    _issue("missing_actor", "error", f"Accepted event {event.event_id} has no player/team", event.event_id)
+                    _issue(
+                        "missing_actor", "error", f"Accepted event {event.event_id} has no player/team", event.event_id
+                    )
                 )
                 continue
             key = (event.team_id, event.primary_player_id)
@@ -240,6 +242,9 @@ def _apply_event(row: dict[str, object], event: GameEventResponse) -> None:
                 add("field_goals_made")
         if event.outcome == "made":
             add("points", event.shot_value)
+        for ev in event.evidence:
+            if ev.details.get("derivation") == "implied_by_block":
+                add("blocked_shots")
     elif event.event_type == "rebound":
         add("rebounds")
         if event.rebound_type == "offensive":
@@ -278,15 +283,21 @@ def _validate_relationships(events: list[GameEventResponse]) -> list[BoxScoreRec
             item.event_type == "field_goal_attempt" and item.outcome == "made" and item.team_id == event.team_id
             for item in related
         ):
-            issues.append(_issue("invalid_assist_relation", "error", "Assist must link to a same-team made FGA", event.event_id))
+            issues.append(
+                _issue("invalid_assist_relation", "error", "Assist must link to a same-team made FGA", event.event_id)
+            )
         if event.event_type == "block" and not any(
             item.event_type == "field_goal_attempt" and item.team_id != event.team_id for item in related
         ):
-            issues.append(_issue("invalid_block_relation", "error", "Block must link to an opponent FGA", event.event_id))
+            issues.append(
+                _issue("invalid_block_relation", "error", "Block must link to an opponent FGA", event.event_id)
+            )
         if event.event_type == "steal" and not any(
             item.event_type == "turnover" and item.team_id != event.team_id for item in related
         ):
-            issues.append(_issue("invalid_steal_relation", "error", "Steal must link to an opponent turnover", event.event_id))
+            issues.append(
+                _issue("invalid_steal_relation", "error", "Steal must link to an opponent turnover", event.event_id)
+            )
         if event.event_type == "rebound" and not any(
             item.event_type in {"field_goal_attempt", "free_throw_attempt"} and item.outcome == "missed"
             for item in related

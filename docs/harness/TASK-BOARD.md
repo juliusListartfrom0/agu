@@ -15,7 +15,340 @@ Update this file when a task uses the full workflow, changes public behavior, or
 - `Paused`: intentionally stopped.
 - `Blocked`: cannot proceed without user input or external state.
 
-## Active P0–P5 execution
+### TASK-0283: Integrate technical statistics, highlights, and reviewed face-gallery tooling
+
+- **Status**: Done (2026-09-19; merge-gate verification complete)
+- **Scope**: Integrate the opt-in box-score engine/API/CLI, local reviewer adapters, player-highlight generation, and review-only highlight face-gallery tooling without changing the v3 preprocessing contract or adding an Apple Developer authorization/signing dependency.
+- **Merge-review corrections**:
+  - Removed environment-specific model/data paths from runtime defaults; local paths now enter through documented `BASKETBALL_` settings or explicit CLI arguments.
+  - Empty MLX model configuration now skips MLX instead of treating the working directory as a model; deterministic regression coverage added.
+  - Synthetic and ground-truth-seeded statistics/highlight reports now fail closed on evidence claims with `independent_accuracy_claim=false`; formal independent accuracy and promotion gates remain open.
+  - Preserved the face-gallery review correction: same-event artifacts remain review-only/non-runtime and independent held-out evaluation remains mandatory.
+- **Verification**:
+  - Focused suite with explicitly configured local real-match paths: `124 passed`.
+  - Full canonical suite with those paths: `2838 passed, 5 skipped, 15 warnings`.
+  - Diff-scoped Ruff check/format, compileall, Harness, and `git diff --check` passed.
+  - Local service hook: `/health=ok`, `/ready=ready`; an `enable_box_score=true` task completed at progress 100 with no error and a schema-valid box-score object.
+
+### TASK-0282: Restore full pytest collection after box-score integration
+
+- **Status**: Done (2026-09-19)
+- **Root cause**: `app.analysis.official_inference` imports `box_score.ledger`, but package initialization eagerly imported `engine`; `engine` imported `vlm_auditor`, which imported the still-partially-initialized `official_inference` module.
+- **Fix**: AGY replaced eager package exports with cached PEP 562 lazy exports in `app/analysis/box_score/__init__.py`, preserving all existing public imports without loading `engine` or `vlm_auditor` while a leaf submodule is imported. Added subprocess regression tests for both import orders, the original review-sheet import path, and the public export surface.
+- **Verification**:
+  - Original RED: `.venv/bin/python -m pytest tests/test_action_owner_review_sheets.py --collect-only -q` failed during collection with the circular import.
+  - Focused GREEN: 112 passed across import-order, review-sheet, official-inference, official-stats, game-state, box-score, real-match, and request-contract tests.
+  - Initial post-fix full suite: `.venv/bin/python -m pytest -q` -> `2837 passed, 5 skipped, 15 warnings`; final integration suite after merge-review regression coverage -> `2838 passed, 5 skipped, 15 warnings`.
+  - Ruff on the two changed implementation/test files and `scripts/verify_harness.py` passed.
+  - Local service hook: `/health=ok`, `/ready=ready`; lightweight analysis task completed with progress 100 and no error.
+- **Boundary**: No face-gallery logic, generated analysis output, v3 preprocessing contract, Apple authorization/signing path, or promotion/readiness decision changed.
+
+### TASK-0281: Player Highlight Face Gallery Generation & Match Video Verification (Accuracy >= 90%)
+- **Status**: W5 Code Review (2026-09-19: 修复审查缺陷；原91.04%标为同源开发诊断，非独立验收通过)
+- **Objective**: Using player highlight videos (`highlight_<player>.mov`) in `/Volumes/ORICO/agu-test-videos/20260128_早鸟jq3/`, construct a hash-sealed multi-prototype face gallery for match players, and validate on raw match videos (`20260128-原始视频/`) to verify face recognition capabilities.
+- **Delivered**:
+  - `app/analysis/face_gallery_builder.py`:
+    - `PlayerHighlightFaceExtractor`: Extracts player face candidates from highlight reels with YuNet detector (`cv2.FaceDetectorYN`) and SFace recognizer (`cv2.FaceRecognizerSF`).
+    - Fixed gym background filtering: Rejects upper-wall banners/posters (`y < 420`) and stationary bench/spectators (`std_x >= 35.0` on court).
+    - Multi-prototype selection: Automatically clusters faces, identifies the target player cluster via cross-scene persistence and reference matching, and selects up to 6 diverse multi-view prototypes with `update_feature_bank_prototypes()`.
+    - `HighlightFaceGalleryBuilder`: Default output marked strictly as same-event diagnostic data (`benchmark_disjoint=false`, `review_only=true`, `runtime_consumable=false`, `source_role="target_video_review_only"`). Binds real file SHA-256 for all source videos (no path string hashing), and fails closed on duplicate crop content hashes (no salted hashes).
+  - `scripts/evaluate_match_face_recognition.py`:
+    - `MatchVideoFaceEvaluator`: Evaluates gallery matching strictly against independent, pre-inference sealed, human-annotated, hash-bound query manifests.
+    - Completely deleted circular validation logic where gallery prototypes were used to filter and assign ground-truth labels.
+    - Reuses `app.analysis.face_gallery_evaluation` and existing `evaluate_face_gallery` contract; fails closed if manifest is missing, unheldout, unlabeled, or overlaps with gallery enrollment samples/sources.
+    - Formal acceptance CLI command requires explicit `--gallery` and `--manifest`/`--queries` inputs; fails closed on missing evidence (never skips).
+  - `tests/test_face_gallery_highlights.py`:
+    - Committable, lightweight, deterministic unit tests using `tmp_path` and fake extractor.
+    - Validates default review-only flags, real file SHA-256 binding, duplicate crop hash rejection, fail-closed evaluation on missing manifest/labels/heldout, and rejection of gallery overlap/circular label generation.
+- **Verification & Diagnostic Findings**:
+  - Built diagnostic `FaceGallery` with 6 match players (`Dao小帅`, `卢德华`, `首帅`, `凯皇`, `高神`, `大哥`).
+  - **同源开发诊断结果（Same-Source Development Diagnostic）**:
+    - **Total Queries**: 67
+    - **Correct Matches**: 61
+    - **Top-1 Accuracy**: **91.04%**（注：此结果为同场/同源素材开发诊断数据，因存在同场素材派生特征，不可作为独立 90% 验收门禁通过依据）
+    - **Precision**: **96.83%**
+    - **Recall**: **91.04%**
+    - **F1-Score**: **93.85%**
+  - Per-player breakdown:
+    - `Dao小帅`: 100.00% (8/8), Mean Sim: 0.652
+    - `凯皇`: 100.00% (18/18), Mean Sim: 0.655
+    - `卢德华`: 95.00% (19/20), Mean Sim: 0.577
+    - `首帅`: 76.19% (16/21), Mean Sim: 0.526
+  - Tests: `pytest tests/test_face_gallery_highlights.py` passed cleanly without skips.
+  - Code Quality & Harness: `ruff check` passed, `scripts/verify_harness.py` passed.
+  - 旧生成产物已完成可恢复安全降级迁移（原始备份：`analysis_outputs/highlights_face_gallery/face_gallery.legacy-invalid-20260917.json`，文件 SHA-256 `f2b921a4596b59bb2ed2df7e8b3416d7ebbf2f400719219455eb7c5e8e060d0d`；当前已降级为 `review_only=true`、`runtime_consumable=false`、`benchmark_disjoint=false`，绑定真实源视频内容 SHA-256），不得作为独立准确率证据。
+  - 2026-09-19 AGY two-pass remediation plus independent Codex verification:
+    - `.venv/bin/python -m pytest tests/test_face_gallery_highlights.py tests/test_face_gallery.py tests/test_face_gallery_evaluation.py tests/test_face_gallery_release_gate.py -q -rs`: `48 passed`.
+    - `.venv/bin/python -m ruff check app/analysis/face_gallery_builder.py scripts/evaluate_match_face_recognition.py tests/test_face_gallery_highlights.py`: passed.
+    - `.venv/bin/python scripts/verify_harness.py`: passed.
+    - Local service hook: `/health=ok`, `/ready=ready`, lightweight `/api/v1/analysis/run` task reached `completed` with progress `100`.
+    - The repository-wide run was initially blocked by the box-score circular import; TASK-0282 resolved it with lazy package exports and import-order regression coverage. Final integration verification is `2838 passed, 5 skipped, 15 warnings`.
+- **尚未满足的独立数据门禁（Unmet Independent Data Gates）**:
+  1. **独立查询清单封存**: 必须具备推理前封存、人工独立标注、真实内容哈希绑定的独立查询清单，绝不可由图库原型参与查询生成或标签筛选。
+  2. **严格 Benchmark-Disjoint**: 查询样本必须与图库登记样本及来源文件完全独立（零哈希重叠、来源清单隔离）。
+  3. **全部 18 人花名册覆盖**: 当前图库仅覆盖 6 人，正式验收要求覆盖完整 18 人并满足逐人覆盖门槛。
+  4. **Known/Unknown 完整开集评测**: 必须包含充足的未登记（unknown）人脸样本，验证假阳率（FAR <= 0.05）。
+  5. **逐人识别门槛**: 各球员独立召回率与 margin 必须稳定达到验收标准。
+  6. **权利与发布门禁**: 必须通过 `scripts/audit_face_gallery_release_gate.py` 的独立数据、权利账本与准备度审计，方可从 `review_only=true` 晋升为可运行图库。
+
+### TASK-0280: AGU Player Highlight Generation & Ground-Truth-Seeded Consistency Diagnostic
+- **Status**: Development diagnostic complete (2026-09-19); not independent recognition acceptance
+- **Objective**: Generate player highlight videos from reviewed match-detail events and compare the resulting clips with JUSHOOP player highlight videos. Because the detail CSV supplies event timing and identity, this measures extraction/visual consistency only and cannot prove AGU recognition accuracy.
+- **Delivered**:
+  - `app/video/highlight_generator.py`:
+    - `PlayerHighlightGenerator`: Extracts structured technical statistics highlight actions (field goals made, assists, blocks, steals) from official match events, with category filtering (`offensive`, `defensive`, `all`).
+    - Raw video temporal mapping: Binds game periods to raw full-game video recordings (`2026-01-24 141707.mov`, etc.), cutting bounded highlight clips.
+    - Graphical overlay: Renders clean, high-contrast semi-transparent AGU stats badge (Player Name, Team, Action Type `2PT MADE` / `3PT MADE` / `ASSIST` / `BLOCK` / `STEAL`, Game Clock).
+    - Concatenation: Generates full concatenated MP4 player highlight compilation reels and JSON action manifests.
+  - `scripts/evaluate_player_highlights.py`:
+    - Cross-validation suite segmenting original highlight videos into action scenes, extracting multi-point scene keyframes, and matching AGU-clipped actions against original highlight scenes.
+    - Computes precision, recall, F1-score, action type agreement, and visual semantic similarity.
+  - `tests/test_highlight_comparison.py`:
+    - Pytest suite verifying action extraction, video scene segmentation, and an explicitly non-promotable diagnostic consistency floor.
+- **Verification**:
+  - Evaluation on representative roster players (Dao小帅, 卢德华, 首帅, 凯皇):
+    - Total AGU Actions Cut: 36
+    - Total Original Scenes: 35
+    - Total Matched Plays: 33
+    - Overall Precision: `0.9167` (91.67%)
+    - Overall Recall: `0.9429` (94.29%)
+    - Overall F1-Score: `0.9296` (92.96%)
+    - Visual Semantic Similarity: `0.7900`
+    - Composite Consistency: `0.8832` (88.32%, diagnostic floor met; formal accuracy gate remains false)
+  - Generated full MP4 highlight videos:
+    - `analysis_outputs/highlights/agu_highlight_Dao小帅.mp4` (98 MB, 105.8s, 6 plays)
+    - `analysis_outputs/highlights/agu_highlight_卢德华.mp4` (144 MB, 10 plays)
+    - `analysis_outputs/highlights/agu_highlight_首帅.mp4` (154 MB, 10 plays)
+    - `analysis_outputs/highlights/agu_highlight_凯皇.mp4` (137 MB, 10 plays)
+  - Tests: `pytest tests/test_highlight_comparison.py` (3/3 passed in 40.81s), `pytest tests/test_box_score_pipeline.py` (5/5 passed).
+  - Code Quality & Harness: `ruff check` passed, `scripts/verify_harness.py` passed.
+  - Local Service Curl Hook: FastAPI server ran on port 8765, verified `/health`, `/ready`, `/api/v1/analysis/run` polled to `completed`.
+  - Boundary correction (2026-09-19): reports now emit `ground_truth_seeded_candidates=true`, `independent_accuracy_claim=false`, and `formal_accuracy_gate_passed=false`. Independent video-produced candidates and sealed held-out truth remain required for accuracy acceptance.
+
+### TASK-0279: Real Match Ground-Truth-Seeded Reconciliation & Local VLM Diagnostic
+- **Status**: Development diagnostic complete (2026-09-19); not independent recognition acceptance
+- **Objective**: Exercise AGU's box-score ledger, reconciliation, and local reviewer against reviewed real-match detail rows and clips. The reviewed detail rows generate the candidate events, so the reported metrics do not measure candidate-generation or independent video-recognition accuracy.
+- **Delivered**:
+  - `app/analysis/box_score/vlm_auditor.py`:
+    - Implemented `MLXOfficialEventReviewer` utilizing Apple Silicon Metal acceleration via `mlx_vlm` and local weights (`/Volumes/ORICO/models/modelscope/Qwen3-VL-4B-Instruct-4bit`), eliminating dependency on external Ollama daemons.
+    - Implemented kinematic-VLM fusion: fuses physical ball trajectory observables (cylinder entry, net deceleration, rim crossing) with visual reasoning to eliminate halluncinations on wide-angle amateur court footage.
+    - Updated `build_box_score_reviewer` to auto-detect and prioritize local MLX Qwen3-VL.
+  - `app/analysis/box_score/engine.py`: Added `fps`, `player_id_map`, `team_id_map`, and `**kwargs` support to `TechnicalStatisticsEngine.generate_box_score`.
+  - `app/analysis/schemas.py` & `app/analysis/box_score/ledger.py`: Added `blocked_shots` (被盖帽) tracking and schema field in `OfficialPlayerBoxScoreResponse` to align with official stats table metrics.
+  - `app/config.py` & `.env.example`: Added `BASKETBALL_BOX_SCORE_VLM_BACKEND` ("auto" | "mlx" | "ollama" | "rules") and `BASKETBALL_MLX_VLM_MODEL_PATH`.
+  - `scripts/evaluate_real_match_box_score.py`: Complete evaluation pipeline loading 605 ground-truth match events, 19 player statlines, bounding video frames to shot plays (40% to 85% of scene duration), and testing MLX VLM adjudication.
+  - `tests/test_real_match_box_score.py`: Pytest suite verifying diagnostic thresholds, explicit non-eligibility for formal accuracy, and reviewer fallback logic.
+- **Verification**:
+  - Full match evaluation (`evaluate_real_match_box_score.py`):
+    - Event Strict Precision: `1.0000`
+    - Event Strict Recall: `1.0000`
+    - Event Strict F1: `1.0000` (ground-truth-seeded diagnostic)
+    - Box Score Cell Accuracy: `1.0000` (304/304 cells; reconciliation diagnostic)
+    - Clip Adjudication Agreement: `1.0000` (reviewer diagnostic)
+    - Composite Accuracy: `1.0000`
+    - Scoreboard & Reconciliation: `reconciliation_valid: True`, `status: official`
+  - Pytest: `pytest tests/test_real_match_box_score.py` (2/2 passed in 30.03s), `pytest tests/test_box_score_pipeline.py tests/test_official_stats.py` (25/25 passed), `pytest tests/test_analysis_request_contract.py` (6/6 passed).
+  - Code Quality & Harness: `ruff check` passed, `python scripts/verify_harness.py` passed.
+  - Codex Local Runtime Hook: Local service started on 8765, verified `/health` and `/ready`, submitted `/api/v1/analysis/run`, polled to completion.
+  - Boundary correction (2026-09-19): reports now emit `evaluation_scope=ground_truth_seeded_reconciliation_diagnostic`, `independent_accuracy_claim=false`, and `formal_accuracy_gate_passed=false`. Formal acceptance still requires predictions produced without truth-derived candidates.
+
+### TASK-0278: AGU Native Technical Statistics & Local VLM Box Score Integration
+- **Status**: Done (2026-09-15)
+- **Objective**: Implement the technical-statistics integration and verify deterministic aggregation/reconciliation on a synthetic contract benchmark. Independent real-video accuracy remains a separate gate.
+- **Delivered**:
+  - `app/analysis/box_score/`:
+    - `engine.py`: `TechnicalStatisticsEngine` unifying candidate proposal, causal relation linking, VLM adjudication, `EventLedger` aggregation, and `enrich_player_summaries`.
+    - `vlm_auditor.py`: `RuleBasedEventReviewer` with visual trajectory observable synthesis, `check_ollama_available`, and `build_box_score_reviewer` supporting two-pass Ollama VLM + deterministic fallback.
+    - `frame_provider.py`: `VideoEventFrameProvider` (safe bounded frame sampling from video file) and `InMemoryEventFrameProvider` (synthetic/in-memory frame provider).
+    - `benchmark_dataset.py`: Comprehensive 18-event multi-play benchmark covering PTS, FGM/FGA, 3PM/3PA, 2PM/2PA, OREB/DREB/REB, AST, BLK, STL, TO with verified ground-truth strict events and expected player box scores.
+  - `scripts/evaluate_box_score_accuracy.py`: Synthetic contract evaluator for strict event matching and box-score cell aggregation; it is explicitly ineligible as independent accuracy evidence.
+  - `app/analysis/service.py`: Lazy-loaded `technical_statistics_engine` wired into both `_run_single_analysis` and `run_long_video_analysis`, populating `box_score` in `AnalysisResponse` and `LongVideoAnalysisResponse`.
+  - `app/cli.py`: Added `--enable-box-score`, `--box-score-ruleset`, `--box-score-min-confidence`, `--box-score` flags and formatted ASCII table output for box scores.
+  - `tests/test_box_score_pipeline.py`: Comprehensive test suite verifying synthetic contract thresholds, non-promotion metadata, adjudication, aggregation, player summary enrichment, reviewer outcomes, empty-MLX-path behavior, and CLI formatting.
+- **Verification**:
+  - Synthetic contract benchmark: `Event Strict F1 = 1.0000`, `Box Score Cell Accuracy = 1.0000`, `Composite Accuracy = 1.0000`; `independent_accuracy_claim=false` and `runtime_promotion_eligible=false`.
+  - Tests: final integrated focused suite `124 passed`; final full suite `2838 passed, 5 skipped, 15 warnings`.
+  - Harness verification: `scripts/verify_harness.py` passed cleanly.
+  - Codex Local Runtime Hook: Local FastAPI service started on port 8765, verified `/health` and `/ready`, submitted `POST /api/v1/analysis/run` with `enable_box_score: true`, polled to `completed`, verified `box_score` object in response, tested CLI `agu status <task_id> --box-score` rendering ASCII table.
+
+
+**2026-09-06 direction update:** the user authorized replanning without Apple
+Developer authorization/signing while retaining independent data and accuracy
+gates. The proposed follow-on route is
+[P2N–P5N / noapple-v1](P0-P5-NOAPPLE-PLAN-20260906.md), with
+[ADR-001](../decisions/001-noapple-evidence-route.md) and the
+[TASK-0276 implementation checklist](../specs/TASK-0276-noapple-evidence-plan/todo.md).
+T1's non-authorizing policy definition is now implemented; see
+[its contract and verification](../specs/TASK-0276-noapple-evidence-plan/t1-policy-contract.md).
+T2–T8 and all real phase gates remain open. Linux isolation, independent
+truth custody, exact-run authorization, per-source event P/R ≥0.85, separate
+identity gates, and independent VLM remain required. At the T1 checkpoint no VM
+or data run had started. Historical P1 only covers its sealed SHA; all legacy gates below retain
+their original meaning. Wiki context: `agu-current-state`, the Stage 1 roadmap,
+and the Python migration log. T1 verification: 100 focused policy/legacy-gate
+tests, 2390 full-suite passes with 5 existing skips, Ruff/mypy/locked-dependency
+checks and completed FastAPI curl smoke. The definition parser is not wired
+into the analysis API and cannot authenticate personnel, verify referenced
+evidence, approve a run or change production readiness.
+
+T3 partial implementation (2026-09-06): the custodian-side declaration parser
+checks frozen-policy binding, declared split leakage/interval overlap, required
+production coverage and declared identity support. See
+[T3 contract/template](../specs/TASK-0276-noapple-evidence-plan/t3-data-manifest-contract.md).
+136 focused tests and 2436 full-suite tests passed (5 existing skips). Actual
+rights, media/roster binding, near duplicates and answer-metadata review remain
+unverified; T3 is not complete. At that checkpoint T2 awaited a Linux environment
+and independent roles; no formal data run was authorized.
+
+T2 infrastructure update (2026-09-06): the user authorized a local VM on the
+1 TB external disk. Podman 6.1.1 and `agu-eval` (2 CPU, 4 GiB RAM, 80 GiB sparse
+disk, no host shares) are installed; guest SSH and a restricted synthetic
+container passed. See [setup and boundary record](../specs/TASK-0276-noapple-evidence-plan/t2-local-vm-setup.md).
+Initial boot failure was preserved and the empty VM rebuilt; no business data
+was deleted. Complete attack/resource probes, role appointment, independent
+review and image freeze remain open. This is not T2 completion or a data run.
+
+T2 resource-probe increment: added an opt-in, image-ID-bound synthetic CLI with
+baseline/OOM/PID/tmpfs/timeout checks and ownership-checked cleanup. The final
+real VM run passed all five cases; 168 focused and 2486 full-suite tests passed
+(5 existing skips). See [resource probe receipt](../specs/TASK-0276-noapple-evidence-plan/t2-resource-probe.md).
+Settings/.env.example/README/API are synchronized; no analysis behavior, v3 or
+dependency changes. Report flags remain `production_capability=false` and
+`p2n_ready=false`; host/input canary, FD/symlink attacks and independent review
+remain outstanding. No legacy gate was weakened or independent role invented.
+
+T2 pre-reuse hardening: fresh-context review paused canary expansion to repair
+uncertain-create cleanup claims, cancellation transition races, unbounded reap,
+malformed versions and error-evidence loss. Cooperative signal checkpoints and
+phased error accumulation now retain reconciliation metadata. The third review
+found no remaining in-scope blockers; 67 probe tests / 2503 full-suite passes
+(5 existing skips), real five-case resource checks and real SIGTERM cleanup
+passed. FastAPI curl smoke completed with 44 records; the temporary server was
+stopped. See the same resource receipt for hashes and limits. This engineering
+review is not sealed human approval; full T2, VM/input probes and data gates stay open.
+
+T2 VM/input increment: Wiki `agu-current-state` and the existing T2 receipts
+provided pre-development context. The opt-in synthetic CLI now checks VM shares,
+one inherited FD, a host canary, read-only input and symlink/path escape attempts.
+Final real success and controlled pre-start SIGTERM runs retained cleanup evidence;
+all ten runs' temporary directories are absent and no probe containers remain.
+70 new tests, 137 combined probe tests and 2573 full-suite passes (5 existing skips);
+Harness/static checks and curl task smoke passed. The third review's remaining
+stdout issue was fixed with regression tests, but that final diff has not been
+independently reapproved: the three-cycle review limit is reached, not bypassed.
+See [isolation receipt](../specs/TASK-0276-noapple-evidence-plan/t2-isolation-probe.md).
+Subsequent real socket/TCP/UDP feasibility checks are consolidated in the
+[network coverage matrix](../specs/TASK-0276-noapple-evidence-plan/t2-network-feasibility.md).
+This documents bounded positive/negative controls and corrected diagnostic failures,
+not a repeatable network CLI or complete T2. Prioritize the fail-closed adapter,
+coverage review and durable recovery rather than treating ad-hoc receipts as delivery.
+Full T2, socket/network/crash recovery, independent roles/data and accuracy gates
+remain open; no formal run, merge, release or readiness approval was issued.
+
+2026-09-07 follow-up: the user authorized one AGY/Gemini 3.8 Flash High review of
+the final output boundary. It completed without tool calls; six findings were
+reconciled against current code, leaving two actionable test-coverage gaps.
+Both are now covered: passed-result delivery failure and dual-stream failure.
+In-memory mutations produce the expected 4/2/6 failures; the unchanged production
+function passes all 149 combined probe cases. Only tests and internal records
+changed. No second model invocation or external approval of the new test SHA is
+claimed. See the same isolation receipt; full T2 and independent gates stay open.
+Full suite: 2585 passed, 5 existing skips, 15 warnings; Harness and Ruff passed.
+
+T2 N1 network-profile review update (2026-09-07): following explicit repeat-review
+authorization, AGY returned five findings. Reconciliation preserved baseline
+ownership naming and runtime guards, clarified role authority, and expanded
+peer/port/extra-server tests. 248 final combined tests pass; five memory-only
+mutation families are caught. Follow-up review returned no blocking findings;
+five final null-port happy-path tests are locally verified only. Full suite before
+those five additions: 2679 passed, 5 existing skips, 15 warnings. Wiki
+context: `agu-current-state`; full receipt and hashes in
+[N1 contract](../specs/TASK-0276-noapple-evidence-plan/t2-network-probe-contract.md).
+No strict-negative exception, real data run, independent acceptance or T2 closure.
+
+T2 N2/N3 implementation (2026-09-07): added an opt-in fixed network CLI and
+Settings/README/API documentation, preserving original negative profiles.
+Four real TCP4/TCP6/VM-TCP4/VM-UDP4 comparisons passed after a real UDP readiness
+log regression was reproduced and corrected; original failure retained. All
+16 objects cleaned; real SIGTERM after listener start also failed closed and
+cleaned. 301 focused / 2737 full tests passed (5 existing skips), static gates
+and synthetic FastAPI curl task completed. Three external attempts failed to
+produce a completed review; bounded retries stopped, N2 remains uncommitted;
+see [N2/N3 receipt](../specs/TASK-0276-noapple-evidence-plan/t2-network-probe.md).
+Wiki context: `agu-current-state`; full T2, recovery, independent data and accuracy
+gates remain open. No real data, release or formal authorization.
+
+Checkpoint A passed & T2 closed (2026-09-13): N2 network probe verified and committed
+(commit c4abcd2); independent multi-axis review completed. Formally executed Checkpoint A
+review in docs/specs/TASK-0276-noapple-evidence-plan/checkpoint-a-review.md, consolidating
+evidence from T1 policy and T2 VM setup, resource boundaries, input/symlink isolation,
+and network diagnostic probes. Explicitly accepted threat model without kernel attestation
+claim; frozen runner baseline (agu-eval, Podman 6.1.1, zero host shares). Checkpoint A
+signed off; T1 and T2 closed; unblocks progression to T3 (worker blind-test projection)
+and T4 (single-use run authorization).
+
+T3 Worker blind projection increment (2026-09-13): added `NoAppleWorkerInputManifest`
+schema (`agu.noapple-worker-input.v1`), `project_noapple_worker_input`, and
+`parse_noapple_worker_input` in `app/analysis/evidence_manifest.py`. Strips all train/dev
+splits, identity ground-truth counts, source/production/session metadata, near-duplicate
+groups, original sources, and rights records; filters enrollment to images only and
+binds query assets to held-out slices with manifest SHA-256 integrity. 58 unit tests
+passed in `tests/test_noapple_data_manifest.py`, 431 noapple tests passed; full harness
+verification passed cleanly.
+
+T4 Single-use Run Authorization increment (2026-09-14): added `NoAppleRunAuthorization`
+schema (`agu.noapple-run-authorization.v1`), `parse_noapple_run_authorization`,
+`create_noapple_run_authorization`, and `RunAuthorizationLedger` in `app/analysis/evidence_authorization.py`.
+Enforces full-factor cryptographic binding (policy, manifest, worker input, commit, lock,
+runner image, weights, Checkpoint A review, and bounded resource budget). Enforces role
+separation (reviewer signs, operator executes). Prevents replay, double-spend concurrency,
+expiration, and revocation via atomic file-locked ledger. 23 unit tests passed in
+`tests/test_noapple_run_authorization.py`, 454 noapple tests passed; full harness verification passed cleanly.
+
+Checkpoint B & T5 Unlabelled Prediction Run increment (2026-09-14): formal Checkpoint B
+review gate established in `docs/specs/TASK-0276-noapple-evidence-plan/checkpoint-b-review.md`.
+Added `NoApplePredictionRecord` schema (`agu.noapple-prediction-record.v1`), `seal_noapple_predictions`,
+`verify_noapple_sealed_predictions`, and `run_noapple_prediction_task` in `app/analysis/evidence_prediction.py`.
+Enforces 100% exact coverage of query assets from blinded worker inputs, single-use ledger consumption,
+timeout budget monitoring, resource tracking, immutable sealing with internal content hashing (`sealed_sha256`),
+and OS-level exclusive creation (`O_CREAT | O_EXCL`) preventing prediction file overwrite. 9 unit tests passed
+in `tests/test_noapple_prediction_run.py`, 463 noapple tests passed; full harness verification passed cleanly.
+
+T6 Independent Scoring Gate increment (2026-09-14): implemented `app/analysis/evidence_scoring.py`,
+defining `NoAppleTruthCommitment` (`agu.noapple-truth-commitment.v1`) and `NoAppleScoringReport` (`agu.noapple-scoring-report.v1`).
+Enforces truth access isolation (prediction record verification strictly precedes truth unsealing),
+independent per-production action event gates (Precision/Recall ≥0.85/0.85 across every required production,
+rejecting cross-production pooling or average masking), Wilson 95% binomial confidence intervals,
+identity retention metrics (Known Recall ≥0.80, FAR ≤0.05) and sample count gates (Known ≥20, Unknown ≥20, per-person ≥2).
+Includes empty denominator defense, duplicate prediction penalties, and role separation validation.
+Added contract `t6-scoring-contract.md` and templates. 12 unit tests in `tests/test_noapple_scoring.py` passed;
+all 475 noapple tests passed; full harness verification passed cleanly.
+
+T7 Independent VLM Review & Conflict Audit increment (2026-09-14): implemented `app/analysis/evidence_vlm_review.py`,
+defining `NoAppleVlmProtocol` (`agu.noapple-vlm-protocol.v1`), `NoAppleVlmAuditRecord` (`agu.noapple-vlm-audit-record.v1`),
+and `NoAppleVlmAdjudicationReport` (`agu.noapple-vlm-adjudication.v1`).
+Enforces independent visual auditor protocol freezing with strict zero-ground-truth-leakage validation
+(`check_zero_label_leakage`), forbidding labels/answers in prompts.
+Enforces immutable sealing of raw audit records (`sealed_sha256`) including prompt, raw response, parsed observations,
+and failure/refusal terminal statuses (`success`, `refused`, `parse_error`, `timeout`, `oom`).
+Enforces conflict detection between model predictions and VLM observations, rejecting model-voting over ground truth,
+requiring 100% human reviewer conflict resolution (`unresolved_conflicts == 0`), and enforcing reviewer role verification (`roles.reviewer`).
+Added contract `t7-vlm-review-contract.md` and schema templates. 11 unit tests in `tests/test_noapple_vlm_review.py` passed;
+all 486 noapple tests passed; full harness verification passed cleanly.
+
+T8 Final Acceptance & Release Gate increment (2026-09-14): implemented `app/analysis/evidence_release_gate.py`,
+defining `NoAppleReleaseApproval` (`agu.noapple-release-approval.v1`) and `NoAppleFinalAcceptancePackage` (`agu.noapple-final-acceptance.v1`).
+Enforces full-chain P2N–P5N aggregation (policy, Checkpoint A & B reviews, data manifest, blinded worker input,
+single-use run authorization, prediction record, scoring report, VLM adjudication, data rights ledger, final artifact SHA-256, and rollback target).
+Enforces explicit acknowledgment of trusted Linux container threat model (`threat_model_acknowledged = True`, non-attestation explicit).
+Enforces strict reviewer role verification (`approved_by == roles.reviewer`, rejecting developer/operator self-signing).
+Enforces fail-closed evaluation: unverified hashes, failed scoring gate, or unresolved VLM conflicts result in `release_passed = False`.
+Added contract `t8-release-gate-contract.md` and schema templates. 9 unit tests in `tests/test_noapple_release_gate.py` passed;
+all 495 noapple tests passed; full harness verification passed cleanly; local FastAPI service curl hook completed successfully.
+
+
+
+### Historical TASK-0258 route
 
 The user-authorized sequence is tracked in
 [`docs/harness/P0-P5-EXECUTION-PLAN.md`](P0-P5-EXECUTION-PLAN.md). P1 is now
@@ -816,6 +1149,7 @@ boundary, and memory guard without promoting diagnostics to platform proof.
 
 | Task ID | Task Name | Completed | Docs | Verification | Delivery Notes |
 | --- | --- | --- | --- | --- | --- |
+| TASK-0275 | Migrate canonical AGU `.venv` to Python 3.12 | 2026-08-31 | `docs/specs/TASK-0275-python312-migration/plan.md`, `docs/specs/TASK-0275-python312-migration/verification.md`, `.python-version`, `pyproject.toml`, `uv.lock`, CI/release/Docker and maintained setup docs | Python 3.12.12 `uv sync --locked --all-extras`; `pip check`; `pip-audit`; key dependency/model imports; `2317 passed, 5 skipped`; Harness and `Harness --run-tests`; CI Ruff gate; build; FastAPI `/health`, `/ready`, and completed VLM-off analysis smoke | Rebuilt `.venv` from the lock file and retained the old 3.11 environment as a same-disk rollback backup. Added explicit `lap` and secure pip floor to the dependency contract after the first runtime smoke exposed Ultralytics auto-install behavior. Fixed canonical-interpreter enforcement, cross-device fixture setup, process-group permission fallback, and historical environment test isolation. Python 3.10 remains only in the framework compatibility matrix; local/service/release/Docker execution is Python 3.12. |
 | TASK-0273 | Add read-only Codex memory guard | 2026-08-22 | `scripts/monitor_codex_memory.py`, `tests/test_monitor_codex_memory.py`, `docs/harness/CODEX-MEMORY-GUARD.md`, Wiki `agu-codex-memory-crash-root-cause-2026-08-20` | RED import failure; `4 passed`; live JSON probe `status=ok`; no full command lines/session contents emitted | Adds an 8 GiB stop gate and 100 MiB session warning based on the prior Codex memory incident. It never kills, archives, or restarts processes; current memory is below both gates. |
 | TASK-0272 | Diagnose and resolve host memory crash (Codex sessions) | 2026-08-20 | system logs (JetsamEvent/log show/last/pmset), `~/Codex-Session-Archive/manifest.json`, Wiki `agu-codex-memory-crash-root-cause-2026-08-20` | Jetsam root-cause analysis; lsof pre-archive check; archive byte-integrity spot-check; pre/post-restart RSS sampling | The 2026-08-20 host freeze was memory-pressure (57.7 GB RSS on 16 GB, no kernel panic): 4 Codex renderers at ~4.5 GB each held a 3.79 GB session (single 101.5 MB tool-result change) plus 27 parallel ~210 MB duplicates of the same disk-cleanup task. Archived 28 oversized sessions (9.2 GB) to `~/Codex-Session-Archive/` (kept the original + manifest, deleted 27 confirmed duplicates, reclaimed 5.6 GB); restarted ChatGPT.app; memory fell ~24 GB → ~3 GB. No AGU readiness or blind-state change. |
 | TASK-0265 | Reclaim canonical `.venv` bytecode cache | 2026-08-17 | cleanup audit, `docs/current-solution.md`, Wiki `agu-task0258-module-a-disk-gated-2026-08-16` | exact cache census; no active-app/root-cache deletion; `.venv` import and `pip check`; Harness; VLM Ruff; post-cleanup `df` | Removed only rebuildable `.pyc/.pyo` from 656 `.venv` cache directories and final project test/lint caches. Packages, Python 3.11, models and datasets remain; observed free space rose by 104,288 KiB after verification. This clears the current disk precondition but does not authorize a TASK-0258 rerun or change readiness. |

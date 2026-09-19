@@ -1,2 +1,2 @@
-# Optional offline scoreboard OCR backend.
-rapidocr-onnxruntime==1.4.4
+# Optional offline scoreboard OCR compatibility entry point.
+-e .[ocr]

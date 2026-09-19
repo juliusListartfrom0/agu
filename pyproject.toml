@@ -38,7 +38,7 @@ inference = [
   "tqdm",
   "easydict",
 ]
-tracking-ultralytics = ["ultralytics", "opencv-python<5"]
+tracking-ultralytics = ["ultralytics", "opencv-python<5", "lap>=0.5.12"]
 detection-rfdetr = ["rfdetr==1.8.3"]
 vlm-mlx = [
   "mlx-vlm==0.6.7; sys_platform == 'darwin' and platform_machine == 'arm64'",
@@ -57,6 +57,7 @@ service = [
   "torchvision",
   "opencv-contrib-python-headless<5",
   "ultralytics",
+  "lap>=0.5.12",
   "opencv-python<5",
   "scikit-learn",
   "numpy",
@@ -65,7 +66,7 @@ service = [
   "tqdm",
   "easydict",
 ]
-dev = ["fastapi", "httpx", "pytest", "ruff", "mypy", "build", "pip-audit"]
+dev = ["fastapi", "httpx", "pytest", "ruff", "mypy", "build", "pip-audit", "pip>=26.2"]
 
 [project.scripts]
 agu = "app.cli:main"

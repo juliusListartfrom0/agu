@@ -1,0 +1,29 @@
+{
+  "schema_version": "agu.noapple-vlm-adjudication.v1",
+  "evidence_class": "vlm_adjudication_report_only",
+  "run_id": "run-vlm-001",
+  "adjudicator_id": "reviewer-1",
+  "vlm_protocol_sha256": "44917f86705ec4a0298a5da2b28c0393cb1a4bbbc016a2ef776e27b87fa13c3b",
+  "prediction_sha256": "8d35c24e6a88e998ebbfca3458ef124483cb2b7bc460b1368b4ad19e8cf90202",
+  "vlm_audit_sha256": "9e35c24e6a88e998ebbfca3458ef124483cb2b7bc460b1368b4ad19e8cf90303",
+  "total_audited": 20,
+  "conflict_count": 1,
+  "resolved_conflict_count": 1,
+  "unresolved_conflict_count": 0,
+  "conflicts": [
+    {
+      "asset_id": "held-video-lal",
+      "event_id": "lal-ev-1",
+      "predicted_action": "pass",
+      "predicted_confidence": 0.88,
+      "vlm_status": "success",
+      "vlm_observed_action": "dribble",
+      "conflict_reason": "action_mismatch",
+      "human_adjudication": "confirmed_model",
+      "adjudication_notes": "Visual review confirms chest pass completed at t=1.2s; VLM misclassified preliminary dribble."
+    }
+  ],
+  "gate_passed": true,
+  "adjudicated_at_iso": "2026-09-14T15:00:00Z",
+  "report_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}

@@ -112,7 +112,7 @@ def _terminate_and_reap_process(proc, *, timeout_seconds: int = 5) -> None:
     """Terminate the entire harness child group, escalate, and reap its leader."""
     try:
         os.killpg(proc.pid, signal.SIGTERM)
-    except ProcessLookupError:
+    except (PermissionError, ProcessLookupError):
         if proc.poll() is None:
             proc.terminate()
     try:

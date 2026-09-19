@@ -7,17 +7,17 @@ AGU is a Python basketball video analysis project. The FastAPI service lives in 
 ## Build, Test, and Development Commands
 
 AGU has exactly one canonical local virtual environment: `.venv`, running
-Python 3.11. All AGU service, inference, training, test, maintenance, dependency
+Python 3.12. All AGU service, inference, training, test, maintenance, dependency
 installation, and model-conversion commands must use `.venv/bin/python` (or run
 after `source .venv/bin/activate`). Do not create or use a sibling `venv/`
-directory, a Python 3.12 environment, or the system Python for AGU work.
+directory, a Python 3.11 environment, or the system Python for AGU work.
 
-Create the canonical environment when it does not exist:
+Create or rebuild the canonical environment when it does not exist:
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv sync --locked --all-extras
 ```
 
 The repository harness fails when a legacy `venv/` directory or maintained

@@ -56,3 +56,33 @@ def test_analysis_endpoint_rejects_unsupported_vlm_mode_before_task_creation() -
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert any(item.get("loc", [])[-1] == "vlm_mode" for item in detail)
+
+
+def test_analysis_request_accepts_box_score_fields() -> None:
+    req = AnalysisRequest(
+        video_path="examples/adam.mp4",
+        enable_box_score=True,
+        box_score_ruleset="conservative-amateur-v1",
+        box_score_min_confidence=0.85,
+    )
+    assert req.enable_box_score is True
+    assert req.box_score_ruleset == "conservative-amateur-v1"
+    assert req.box_score_min_confidence == 0.85
+
+
+def test_analysis_endpoint_accepts_box_score_fields() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/analysis/run",
+            json={
+                "video_path": "examples/adam.mp4",
+                "enable_box_score": True,
+                "box_score_ruleset": "conservative-amateur-v1",
+                "box_score_min_confidence": 0.85,
+            },
+        )
+    # Status code is 200 (created task) or 202
+    assert response.status_code == 200
+    payload = response.json()
+    assert "task_id" in payload
+    assert payload["status"] in {"pending", "running", "completed"}

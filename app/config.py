@@ -95,6 +95,16 @@ class Settings(BaseSettings):
     official_audio_asr_model: str = ""
     official_audio_asr_language: str = "en"
 
+    # --- Box Score / Technical Statistics ---
+    box_score_enabled: bool = False
+    box_score_min_confidence: float = 0.80
+    box_score_vlm_verification: bool = True
+    box_score_ruleset: str = "conservative-amateur-v1"
+    box_score_vlm_backend: str = "auto"  # auto | mlx | ollama | rules
+    mlx_vlm_model_path: str = ""
+    real_match_data_dir: str = ""
+    real_match_raw_videos_dir: str = ""
+
     # --- VLM (Ollama) ---
     vlm_mode: str = "low-confidence"  # off | low-confidence | always
     ollama_model: str = "qwen3-vl:4b"
@@ -121,6 +131,16 @@ class Settings(BaseSettings):
     output_dir: str = "analysis_outputs"
     video_output_dir: str = "output_videos"
     allowed_video_roots: str = ""
+
+    # --- Offline synthetic OCI resource probe (never authorizes inference) ---
+    eval_probe_podman_executable: str = ""
+    eval_probe_image_id: str = ""
+    eval_probe_report_path: str = ""
+    eval_probe_machine_name: str = ""
+    eval_probe_scratch_root: str = ""
+    eval_network_probe_enabled: bool = False
+    eval_network_curl_image_id: str = ""
+    eval_network_socat_image_id: str = ""
 
     # --- Server ---
     host: str = "127.0.0.1"

@@ -100,14 +100,14 @@ Ultralytics 的 AGPL/商业许可需要部署方自行确认。仓库不绑定�
 
 ### 5. 快速开始
 
-AGU 本地开发与服务固定使用 Python 3.11 的 `.venv`。模型权重、数据集和比赛视频不包含在仓库中。
+AGU 本地开发与服务固定使用 Python 3.12 的 `.venv`。模型权重、数据集和比赛视频不包含在仓库中。
 
 ```bash
 git clone <repository-url>
 cd agu
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv sync --locked --all-extras
 cp .env.example .env
 ```
 
@@ -206,6 +206,9 @@ CLI 预设：
 | --- | --- | --- |
 | `generate_video` | `true` | 生成标注视频。 |
 | `vlm_mode` | `low-confidence` | 仅审核低置信度候选；也支持 `off`、`always`。 |
+| `enable_box_score` | `false` | 生成官方技术统计（Box Score，PTS/FGM/FGA/3PM/REB/AST/BLK/STL/TO）。 |
+| `box_score_ruleset` | `conservative-amateur-v1` | 技术统计规则集（`fiba`、`nba`、`streetball`）。 |
+| `box_score_min_confidence` | `0.75` | 技术统计事件最低置信度阈值。 |
 | `segmented_analysis` | `true` | 启用分段处理。 |
 | `segment_duration_sec` | `15` | 分段长度。 |
 | `segment_overlap_sec` | `2` | 相邻分段重叠。 |
@@ -704,6 +707,36 @@ python -m scripts.train_shot_validity_r2plus1d \
 
 完整变量、默认值和注释以 [`.env.example`](.env.example) 为准。不要提交 `.env`、密钥、个人绝对路径、比赛数据、模型权重或生成结果。
 
+无 Apple 路线的离线合成资源探针使用
+`BASKETBALL_EVAL_PROBE_PODMAN_EXECUTABLE`（可信 Podman/本机 profile 封装的绝对路径）、
+`BASKETBALL_EVAL_PROBE_IMAGE_ID`（已加载、经管理员核验的 `sha256:<64位小写hex>`
+BusyBox/Alpine 兼容镜像 ID），以及可选的 `BASKETBALL_EVAL_PROBE_REPORT_PATH`
+（父目录须存在，报告仅创建新文件，不覆盖）。三项默认空；前两项缺失拒绝执行。
+设置后运行 `.venv/bin/python -m scripts.probe_noapple_runner`；不自动拉取镜像。
+报告只反映容器资源限制，不能证明 VM 挂载/标签隔离、人员独立或正式验收通过，
+也不会接入 `/analysis/run`。详见 [T2 资源探针](docs/specs/TASK-0276-noapple-evidence-plan/t2-resource-probe.md)。
+
+VM／只读输入合成探针另需 `BASKETBALL_EVAL_PROBE_MACHINE_NAME`（运行中的 Podman
+Machine 名称）及 `BASKETBALL_EVAL_PROBE_SCRATCH_ROOT`（已存在、不含 symlink 的绝对
+暂存目录）；两项默认空。沿用上述 executable/image/report 配置，运行
+`.venv/bin/python -m scripts.probe_noapple_isolation`。它仅创建随机合成文件，不传入
+实际媒体/真值；创建应答不确定或清理失败时保留核对信息，不自动处理未知对象。
+报告不是完整隔离证明或运行授权，详见 [T2 隔离探针](docs/specs/TASK-0276-noapple-evidence-plan/t2-isolation-probe.md)。
+
+网络合成探针使用 `.venv/bin/python -m scripts.probe_noapple_network`；须显式配置
+`BASKETBALL_EVAL_NETWORK_PROBE_ENABLED=true`、`BASKETBALL_EVAL_NETWORK_CURL_IMAGE_ID`
+和 `BASKETBALL_EVAL_NETWORK_SOCAT_IMAGE_ID`（已加载、核验的不可变 image ID，默认空），
+并设置上述可信 executable、machine 和必填的新 report 绝对路径。默认关闭，不拉镜像。
+固定验证 IPv4/IPv6 loopback TCP、VM 私有 IPv4 TCP/UDP 的正控→负控→正控；
+VM 地址从运行中虚拟机读取，临时端口随机选择，不接收任意 URL/命令。
+只有可信合成正控/监听器共享 VM 或合成服务端网络；负控始终保持原始 network=none、
+零挂载与安全选项，均不覆盖 SELinux 标签。报告保留逐对象 inspection、退出、响应、
+清理前日志及清理状态，失败亦保留；创建回执不确定必须人工核对。
+运行环境、配置父目录、VM 管理员与镜像仍需可信；该工具不是恶意管理员防护或断电恢复台账。
+不覆盖 pathname/abstract Unix、DNS 或所有出口，也不替代独立数据/准确率/正式验收；
+`production_capability` 与 `p2n_ready` 永远为 false。
+详见 [网络诊断契约](docs/specs/TASK-0276-noapple-evidence-plan/t2-network-probe-contract.md)。
+
 ### 11. 模型训练与 v3 契约
 
 通用动作模型可使用：
@@ -868,14 +901,14 @@ currently a candidate proposer only and has not passed the 0.85 precision gate.
 
 ### 5. Quick start
 
-AGU local development and services use the Python 3.11 `.venv` exclusively. Model weights, datasets, and game footage are not included.
+AGU local development and services use the Python 3.12 `.venv` exclusively. Model weights, datasets, and game footage are not included.
 
 ```bash
 git clone <repository-url>
 cd agu
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv sync --locked --all-extras
 cp .env.example .env
 ```
 
@@ -972,6 +1005,9 @@ CLI presets:
 | --- | --- | --- |
 | `generate_video` | `true` | Generate an annotated video. |
 | `vlm_mode` | `low-confidence` | Review low-confidence candidates; `off` and `always` are also supported. |
+| `enable_box_score` | `false` | Generate official technical statistics (Box Score with PTS/FGM/FGA/3PM/REB/AST/BLK/STL/TO). |
+| `box_score_ruleset` | `conservative-amateur-v1` | Technical statistics ruleset (`fiba`, `nba`, `streetball`). |
+| `box_score_min_confidence` | `0.75` | Minimum confidence threshold for box score events. |
 | `segmented_analysis` | `true` | Enable segmented processing. |
 | `segment_duration_sec` | `15` | Segment duration. |
 | `segment_overlap_sec` | `2` | Adjacent-segment overlap. |

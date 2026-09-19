@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 REQUIRED_FILES = [
     ROOT / "AGENTS.md",
+    ROOT / ".python-version",
+    ROOT / "pyproject.toml",
+    ROOT / "uv.lock",
     ROOT / "docs/harness/WORKFLOW.md",
     ROOT / "docs/harness/TASK-BOARD.md",
 ]
@@ -132,8 +135,44 @@ def check_required_files(result: CheckResult) -> None:
 
 def check_canonical_virtualenv(result: CheckResult) -> None:
     canonical_python = ROOT / ".venv/bin/python"
+    version_file = ROOT / ".python-version"
     if not canonical_python.is_file():
         result.fail("Canonical AGU virtual environment is missing: .venv/bin/python")
+    expected_version: str | None = None
+    if version_file.is_file():
+        raw_version = next(
+            (
+                line.split("#", 1)[0].strip()
+                for line in version_file.read_text(encoding="utf-8").splitlines()
+                if line.split("#", 1)[0].strip()
+            ),
+            "",
+        )
+        match = re.fullmatch(r"(\d+\.\d+)(?:\.\d+)?", raw_version)
+        if match is None:
+            result.fail(f".python-version must contain a Python version such as 3.12: {raw_version!r}")
+        else:
+            expected_version = match.group(1)
+    if canonical_python.is_file() and expected_version is not None:
+        try:
+            proc = subprocess.run(
+                [str(canonical_python), "-c", "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+        except OSError as exc:
+            result.fail(f"Could not execute canonical AGU Python: {exc}")
+        else:
+            observed_version = proc.stdout.strip()
+            if proc.returncode != 0:
+                result.fail(f"Could not execute canonical AGU Python: {proc.stdout.strip()}")
+            elif observed_version != expected_version:
+                result.fail(
+                    f"Canonical AGU Python must be {expected_version}, observed {observed_version or 'unknown'}"
+                )
     if (ROOT / "venv").exists():
         result.fail("Legacy AGU virtual environment must not exist: venv/")
     legacy_pattern = re.compile(r"(?<!\.)\bvenv/(?:bin|Scripts)(?:/[\w.-]+)?")
@@ -150,6 +189,8 @@ def check_canonical_virtualenv(result: CheckResult) -> None:
         if not path.is_file() or path.suffix not in maintained_suffixes:
             continue
         relative = path.relative_to(ROOT)
+        if any(part == ".venv" or part.startswith(".venv-") for part in relative.parts):
+            continue
         if set(relative.parts) & excluded_parts:
             continue
         if legacy_pattern.search(path.read_text(encoding="utf-8")):
@@ -201,7 +242,10 @@ def iter_python_files() -> list[Path]:
     }
     files: list[Path] = []
     for path in ROOT.rglob("*.py"):
-        rel_parts = set(path.relative_to(ROOT).parts)
+        relative = path.relative_to(ROOT)
+        if any(part == ".venv" or part.startswith(".venv-") for part in relative.parts):
+            continue
+        rel_parts = set(relative.parts)
         if rel_parts & ignored_parts:
             continue
         files.append(path)
