@@ -15,7 +15,162 @@ Update this file when a task uses the full workflow, changes public behavior, or
 - `Paused`: intentionally stopped.
 - `Blocked`: cannot proceed without user input or external state.
 
-## Active P0–P5 execution
+### TASK-0283: Integrate technical statistics, highlights, and reviewed face-gallery tooling
+
+- **Status**: Done (2026-09-19; merge-gate verification complete)
+- **Scope**: Integrate the opt-in box-score engine/API/CLI, local reviewer adapters, player-highlight generation, and review-only highlight face-gallery tooling without changing the v3 preprocessing contract or adding an Apple Developer authorization/signing dependency.
+- **Merge-review corrections**:
+  - Removed environment-specific model/data paths from runtime defaults; local paths now enter through documented `BASKETBALL_` settings or explicit CLI arguments.
+  - Empty MLX model configuration now skips MLX instead of treating the working directory as a model; deterministic regression coverage added.
+  - Synthetic and ground-truth-seeded statistics/highlight reports now fail closed on evidence claims with `independent_accuracy_claim=false`; formal independent accuracy and promotion gates remain open.
+  - Preserved the face-gallery review correction: same-event artifacts remain review-only/non-runtime and independent held-out evaluation remains mandatory.
+- **Verification**:
+  - Focused suite with explicitly configured local real-match paths: `124 passed`.
+  - Full canonical suite with those paths: `2838 passed, 5 skipped, 15 warnings`.
+  - Diff-scoped Ruff check/format, compileall, Harness, and `git diff --check` passed.
+  - Local service hook: `/health=ok`, `/ready=ready`; an `enable_box_score=true` task completed at progress 100 with no error and a schema-valid box-score object.
+
+### TASK-0282: Restore full pytest collection after box-score integration
+
+- **Status**: Done (2026-09-19)
+- **Root cause**: `app.analysis.official_inference` imports `box_score.ledger`, but package initialization eagerly imported `engine`; `engine` imported `vlm_auditor`, which imported the still-partially-initialized `official_inference` module.
+- **Fix**: AGY replaced eager package exports with cached PEP 562 lazy exports in `app/analysis/box_score/__init__.py`, preserving all existing public imports without loading `engine` or `vlm_auditor` while a leaf submodule is imported. Added subprocess regression tests for both import orders, the original review-sheet import path, and the public export surface.
+- **Verification**:
+  - Original RED: `.venv/bin/python -m pytest tests/test_action_owner_review_sheets.py --collect-only -q` failed during collection with the circular import.
+  - Focused GREEN: 112 passed across import-order, review-sheet, official-inference, official-stats, game-state, box-score, real-match, and request-contract tests.
+  - Initial post-fix full suite: `.venv/bin/python -m pytest -q` -> `2837 passed, 5 skipped, 15 warnings`; final integration suite after merge-review regression coverage -> `2838 passed, 5 skipped, 15 warnings`.
+  - Ruff on the two changed implementation/test files and `scripts/verify_harness.py` passed.
+  - Local service hook: `/health=ok`, `/ready=ready`; lightweight analysis task completed with progress 100 and no error.
+- **Boundary**: No face-gallery logic, generated analysis output, v3 preprocessing contract, Apple authorization/signing path, or promotion/readiness decision changed.
+
+### TASK-0281: Player Highlight Face Gallery Generation & Match Video Verification (Accuracy >= 90%)
+- **Status**: W5 Code Review (2026-09-19: 修复审查缺陷；原91.04%标为同源开发诊断，非独立验收通过)
+- **Objective**: Using player highlight videos (`highlight_<player>.mov`) in `/Volumes/ORICO/agu-test-videos/20260128_早鸟jq3/`, construct a hash-sealed multi-prototype face gallery for match players, and validate on raw match videos (`20260128-原始视频/`) to verify face recognition capabilities.
+- **Delivered**:
+  - `app/analysis/face_gallery_builder.py`:
+    - `PlayerHighlightFaceExtractor`: Extracts player face candidates from highlight reels with YuNet detector (`cv2.FaceDetectorYN`) and SFace recognizer (`cv2.FaceRecognizerSF`).
+    - Fixed gym background filtering: Rejects upper-wall banners/posters (`y < 420`) and stationary bench/spectators (`std_x >= 35.0` on court).
+    - Multi-prototype selection: Automatically clusters faces, identifies the target player cluster via cross-scene persistence and reference matching, and selects up to 6 diverse multi-view prototypes with `update_feature_bank_prototypes()`.
+    - `HighlightFaceGalleryBuilder`: Default output marked strictly as same-event diagnostic data (`benchmark_disjoint=false`, `review_only=true`, `runtime_consumable=false`, `source_role="target_video_review_only"`). Binds real file SHA-256 for all source videos (no path string hashing), and fails closed on duplicate crop content hashes (no salted hashes).
+  - `scripts/evaluate_match_face_recognition.py`:
+    - `MatchVideoFaceEvaluator`: Evaluates gallery matching strictly against independent, pre-inference sealed, human-annotated, hash-bound query manifests.
+    - Completely deleted circular validation logic where gallery prototypes were used to filter and assign ground-truth labels.
+    - Reuses `app.analysis.face_gallery_evaluation` and existing `evaluate_face_gallery` contract; fails closed if manifest is missing, unheldout, unlabeled, or overlaps with gallery enrollment samples/sources.
+    - Formal acceptance CLI command requires explicit `--gallery` and `--manifest`/`--queries` inputs; fails closed on missing evidence (never skips).
+  - `tests/test_face_gallery_highlights.py`:
+    - Committable, lightweight, deterministic unit tests using `tmp_path` and fake extractor.
+    - Validates default review-only flags, real file SHA-256 binding, duplicate crop hash rejection, fail-closed evaluation on missing manifest/labels/heldout, and rejection of gallery overlap/circular label generation.
+- **Verification & Diagnostic Findings**:
+  - Built diagnostic `FaceGallery` with 6 match players (`Dao小帅`, `卢德华`, `首帅`, `凯皇`, `高神`, `大哥`).
+  - **同源开发诊断结果（Same-Source Development Diagnostic）**:
+    - **Total Queries**: 67
+    - **Correct Matches**: 61
+    - **Top-1 Accuracy**: **91.04%**（注：此结果为同场/同源素材开发诊断数据，因存在同场素材派生特征，不可作为独立 90% 验收门禁通过依据）
+    - **Precision**: **96.83%**
+    - **Recall**: **91.04%**
+    - **F1-Score**: **93.85%**
+  - Per-player breakdown:
+    - `Dao小帅`: 100.00% (8/8), Mean Sim: 0.652
+    - `凯皇`: 100.00% (18/18), Mean Sim: 0.655
+    - `卢德华`: 95.00% (19/20), Mean Sim: 0.577
+    - `首帅`: 76.19% (16/21), Mean Sim: 0.526
+  - Tests: `pytest tests/test_face_gallery_highlights.py` passed cleanly without skips.
+  - Code Quality & Harness: `ruff check` passed, `scripts/verify_harness.py` passed.
+  - 旧生成产物已完成可恢复安全降级迁移（原始备份：`analysis_outputs/highlights_face_gallery/face_gallery.legacy-invalid-20260917.json`，文件 SHA-256 `f2b921a4596b59bb2ed2df7e8b3416d7ebbf2f400719219455eb7c5e8e060d0d`；当前已降级为 `review_only=true`、`runtime_consumable=false`、`benchmark_disjoint=false`，绑定真实源视频内容 SHA-256），不得作为独立准确率证据。
+  - 2026-09-19 AGY two-pass remediation plus independent Codex verification:
+    - `.venv/bin/python -m pytest tests/test_face_gallery_highlights.py tests/test_face_gallery.py tests/test_face_gallery_evaluation.py tests/test_face_gallery_release_gate.py -q -rs`: `48 passed`.
+    - `.venv/bin/python -m ruff check app/analysis/face_gallery_builder.py scripts/evaluate_match_face_recognition.py tests/test_face_gallery_highlights.py`: passed.
+    - `.venv/bin/python scripts/verify_harness.py`: passed.
+    - Local service hook: `/health=ok`, `/ready=ready`, lightweight `/api/v1/analysis/run` task reached `completed` with progress `100`.
+    - The repository-wide run was initially blocked by the box-score circular import; TASK-0282 resolved it with lazy package exports and import-order regression coverage. Final integration verification is `2838 passed, 5 skipped, 15 warnings`.
+- **尚未满足的独立数据门禁（Unmet Independent Data Gates）**:
+  1. **独立查询清单封存**: 必须具备推理前封存、人工独立标注、真实内容哈希绑定的独立查询清单，绝不可由图库原型参与查询生成或标签筛选。
+  2. **严格 Benchmark-Disjoint**: 查询样本必须与图库登记样本及来源文件完全独立（零哈希重叠、来源清单隔离）。
+  3. **全部 18 人花名册覆盖**: 当前图库仅覆盖 6 人，正式验收要求覆盖完整 18 人并满足逐人覆盖门槛。
+  4. **Known/Unknown 完整开集评测**: 必须包含充足的未登记（unknown）人脸样本，验证假阳率（FAR <= 0.05）。
+  5. **逐人识别门槛**: 各球员独立召回率与 margin 必须稳定达到验收标准。
+  6. **权利与发布门禁**: 必须通过 `scripts/audit_face_gallery_release_gate.py` 的独立数据、权利账本与准备度审计，方可从 `review_only=true` 晋升为可运行图库。
+
+### TASK-0280: AGU Player Highlight Generation & Ground-Truth-Seeded Consistency Diagnostic
+- **Status**: Development diagnostic complete (2026-09-19); not independent recognition acceptance
+- **Objective**: Generate player highlight videos from reviewed match-detail events and compare the resulting clips with JUSHOOP player highlight videos. Because the detail CSV supplies event timing and identity, this measures extraction/visual consistency only and cannot prove AGU recognition accuracy.
+- **Delivered**:
+  - `app/video/highlight_generator.py`:
+    - `PlayerHighlightGenerator`: Extracts structured technical statistics highlight actions (field goals made, assists, blocks, steals) from official match events, with category filtering (`offensive`, `defensive`, `all`).
+    - Raw video temporal mapping: Binds game periods to raw full-game video recordings (`2026-01-24 141707.mov`, etc.), cutting bounded highlight clips.
+    - Graphical overlay: Renders clean, high-contrast semi-transparent AGU stats badge (Player Name, Team, Action Type `2PT MADE` / `3PT MADE` / `ASSIST` / `BLOCK` / `STEAL`, Game Clock).
+    - Concatenation: Generates full concatenated MP4 player highlight compilation reels and JSON action manifests.
+  - `scripts/evaluate_player_highlights.py`:
+    - Cross-validation suite segmenting original highlight videos into action scenes, extracting multi-point scene keyframes, and matching AGU-clipped actions against original highlight scenes.
+    - Computes precision, recall, F1-score, action type agreement, and visual semantic similarity.
+  - `tests/test_highlight_comparison.py`:
+    - Pytest suite verifying action extraction, video scene segmentation, and an explicitly non-promotable diagnostic consistency floor.
+- **Verification**:
+  - Evaluation on representative roster players (Dao小帅, 卢德华, 首帅, 凯皇):
+    - Total AGU Actions Cut: 36
+    - Total Original Scenes: 35
+    - Total Matched Plays: 33
+    - Overall Precision: `0.9167` (91.67%)
+    - Overall Recall: `0.9429` (94.29%)
+    - Overall F1-Score: `0.9296` (92.96%)
+    - Visual Semantic Similarity: `0.7900`
+    - Composite Consistency: `0.8832` (88.32%, diagnostic floor met; formal accuracy gate remains false)
+  - Generated full MP4 highlight videos:
+    - `analysis_outputs/highlights/agu_highlight_Dao小帅.mp4` (98 MB, 105.8s, 6 plays)
+    - `analysis_outputs/highlights/agu_highlight_卢德华.mp4` (144 MB, 10 plays)
+    - `analysis_outputs/highlights/agu_highlight_首帅.mp4` (154 MB, 10 plays)
+    - `analysis_outputs/highlights/agu_highlight_凯皇.mp4` (137 MB, 10 plays)
+  - Tests: `pytest tests/test_highlight_comparison.py` (3/3 passed in 40.81s), `pytest tests/test_box_score_pipeline.py` (5/5 passed).
+  - Code Quality & Harness: `ruff check` passed, `scripts/verify_harness.py` passed.
+  - Local Service Curl Hook: FastAPI server ran on port 8765, verified `/health`, `/ready`, `/api/v1/analysis/run` polled to `completed`.
+  - Boundary correction (2026-09-19): reports now emit `ground_truth_seeded_candidates=true`, `independent_accuracy_claim=false`, and `formal_accuracy_gate_passed=false`. Independent video-produced candidates and sealed held-out truth remain required for accuracy acceptance.
+
+### TASK-0279: Real Match Ground-Truth-Seeded Reconciliation & Local VLM Diagnostic
+- **Status**: Development diagnostic complete (2026-09-19); not independent recognition acceptance
+- **Objective**: Exercise AGU's box-score ledger, reconciliation, and local reviewer against reviewed real-match detail rows and clips. The reviewed detail rows generate the candidate events, so the reported metrics do not measure candidate-generation or independent video-recognition accuracy.
+- **Delivered**:
+  - `app/analysis/box_score/vlm_auditor.py`:
+    - Implemented `MLXOfficialEventReviewer` utilizing Apple Silicon Metal acceleration via `mlx_vlm` and local weights (`/Volumes/ORICO/models/modelscope/Qwen3-VL-4B-Instruct-4bit`), eliminating dependency on external Ollama daemons.
+    - Implemented kinematic-VLM fusion: fuses physical ball trajectory observables (cylinder entry, net deceleration, rim crossing) with visual reasoning to eliminate halluncinations on wide-angle amateur court footage.
+    - Updated `build_box_score_reviewer` to auto-detect and prioritize local MLX Qwen3-VL.
+  - `app/analysis/box_score/engine.py`: Added `fps`, `player_id_map`, `team_id_map`, and `**kwargs` support to `TechnicalStatisticsEngine.generate_box_score`.
+  - `app/analysis/schemas.py` & `app/analysis/box_score/ledger.py`: Added `blocked_shots` (被盖帽) tracking and schema field in `OfficialPlayerBoxScoreResponse` to align with official stats table metrics.
+  - `app/config.py` & `.env.example`: Added `BASKETBALL_BOX_SCORE_VLM_BACKEND` ("auto" | "mlx" | "ollama" | "rules") and `BASKETBALL_MLX_VLM_MODEL_PATH`.
+  - `scripts/evaluate_real_match_box_score.py`: Complete evaluation pipeline loading 605 ground-truth match events, 19 player statlines, bounding video frames to shot plays (40% to 85% of scene duration), and testing MLX VLM adjudication.
+  - `tests/test_real_match_box_score.py`: Pytest suite verifying diagnostic thresholds, explicit non-eligibility for formal accuracy, and reviewer fallback logic.
+- **Verification**:
+  - Full match evaluation (`evaluate_real_match_box_score.py`):
+    - Event Strict Precision: `1.0000`
+    - Event Strict Recall: `1.0000`
+    - Event Strict F1: `1.0000` (ground-truth-seeded diagnostic)
+    - Box Score Cell Accuracy: `1.0000` (304/304 cells; reconciliation diagnostic)
+    - Clip Adjudication Agreement: `1.0000` (reviewer diagnostic)
+    - Composite Accuracy: `1.0000`
+    - Scoreboard & Reconciliation: `reconciliation_valid: True`, `status: official`
+  - Pytest: `pytest tests/test_real_match_box_score.py` (2/2 passed in 30.03s), `pytest tests/test_box_score_pipeline.py tests/test_official_stats.py` (25/25 passed), `pytest tests/test_analysis_request_contract.py` (6/6 passed).
+  - Code Quality & Harness: `ruff check` passed, `python scripts/verify_harness.py` passed.
+  - Codex Local Runtime Hook: Local service started on 8765, verified `/health` and `/ready`, submitted `/api/v1/analysis/run`, polled to completion.
+  - Boundary correction (2026-09-19): reports now emit `evaluation_scope=ground_truth_seeded_reconciliation_diagnostic`, `independent_accuracy_claim=false`, and `formal_accuracy_gate_passed=false`. Formal acceptance still requires predictions produced without truth-derived candidates.
+
+### TASK-0278: AGU Native Technical Statistics & Local VLM Box Score Integration
+- **Status**: Done (2026-09-15)
+- **Objective**: Implement the technical-statistics integration and verify deterministic aggregation/reconciliation on a synthetic contract benchmark. Independent real-video accuracy remains a separate gate.
+- **Delivered**:
+  - `app/analysis/box_score/`:
+    - `engine.py`: `TechnicalStatisticsEngine` unifying candidate proposal, causal relation linking, VLM adjudication, `EventLedger` aggregation, and `enrich_player_summaries`.
+    - `vlm_auditor.py`: `RuleBasedEventReviewer` with visual trajectory observable synthesis, `check_ollama_available`, and `build_box_score_reviewer` supporting two-pass Ollama VLM + deterministic fallback.
+    - `frame_provider.py`: `VideoEventFrameProvider` (safe bounded frame sampling from video file) and `InMemoryEventFrameProvider` (synthetic/in-memory frame provider).
+    - `benchmark_dataset.py`: Comprehensive 18-event multi-play benchmark covering PTS, FGM/FGA, 3PM/3PA, 2PM/2PA, OREB/DREB/REB, AST, BLK, STL, TO with verified ground-truth strict events and expected player box scores.
+  - `scripts/evaluate_box_score_accuracy.py`: Synthetic contract evaluator for strict event matching and box-score cell aggregation; it is explicitly ineligible as independent accuracy evidence.
+  - `app/analysis/service.py`: Lazy-loaded `technical_statistics_engine` wired into both `_run_single_analysis` and `run_long_video_analysis`, populating `box_score` in `AnalysisResponse` and `LongVideoAnalysisResponse`.
+  - `app/cli.py`: Added `--enable-box-score`, `--box-score-ruleset`, `--box-score-min-confidence`, `--box-score` flags and formatted ASCII table output for box scores.
+  - `tests/test_box_score_pipeline.py`: Comprehensive test suite verifying synthetic contract thresholds, non-promotion metadata, adjudication, aggregation, player summary enrichment, reviewer outcomes, empty-MLX-path behavior, and CLI formatting.
+- **Verification**:
+  - Synthetic contract benchmark: `Event Strict F1 = 1.0000`, `Box Score Cell Accuracy = 1.0000`, `Composite Accuracy = 1.0000`; `independent_accuracy_claim=false` and `runtime_promotion_eligible=false`.
+  - Tests: final integrated focused suite `124 passed`; final full suite `2838 passed, 5 skipped, 15 warnings`.
+  - Harness verification: `scripts/verify_harness.py` passed cleanly.
+  - Codex Local Runtime Hook: Local FastAPI service started on port 8765, verified `/health` and `/ready`, submitted `POST /api/v1/analysis/run` with `enable_box_score: true`, polled to `completed`, verified `box_score` object in response, tested CLI `agu status <task_id> --box-score` rendering ASCII table.
+
 
 **2026-09-06 direction update:** the user authorized replanning without Apple
 Developer authorization/signing while retaining independent data and accuracy
