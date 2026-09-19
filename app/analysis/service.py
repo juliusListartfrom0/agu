@@ -83,6 +83,7 @@ class AnalysisService:
         self._face_cascade: Optional[cv2.CascadeClassifier] = None
         self._scoreboard_ocr_reader: Optional[RapidOCRScoreboardReader] = None
         self._scoreboard_ocr_key: Optional[tuple[str, float]] = None
+        self._technical_statistics_engine: Any = None
         model_path = getattr(self.settings, "model_path", None)
         self._model_provenance = (
             checkpoint_provenance(model_path, getattr(self.settings, "base_model_name", "best"))
@@ -95,6 +96,14 @@ class AnalysisService:
             torch_num_threads = 0
         if torch_num_threads > 0:
             torch.set_num_threads(torch_num_threads)
+
+    @property
+    def technical_statistics_engine(self) -> Any:
+        if self._technical_statistics_engine is None:
+            from app.analysis.box_score.engine import TechnicalStatisticsEngine
+
+            self._technical_statistics_engine = TechnicalStatisticsEngine(self.settings)
+        return self._technical_statistics_engine
 
     def _log_progress(self, message: str) -> None:
         if self.settings.progress_log:
@@ -129,7 +138,7 @@ class AnalysisService:
             self.model.to(device)
         self.model.eval()
         return self.model
-        
+
     def run_analysis(
         self,
         request: AnalysisRequest,
@@ -203,9 +212,15 @@ class AnalysisService:
         """Run the full hybrid analysis pipeline blockingly."""
         started_at = time.time()
         effective_vid_stride = request.vid_stride if request.vid_stride is not None else self.settings.vid_stride
-        effective_low_confidence = request.low_confidence if request.low_confidence is not None else self.settings.low_confidence
-        effective_high_confidence = request.high_confidence if request.high_confidence is not None else self.settings.high_confidence
-        effective_tracking_fps = request.tracking_fps if request.tracking_fps is not None else self.settings.tracking_fps
+        effective_low_confidence = (
+            request.low_confidence if request.low_confidence is not None else self.settings.low_confidence
+        )
+        effective_high_confidence = (
+            request.high_confidence if request.high_confidence is not None else self.settings.high_confidence
+        )
+        effective_tracking_fps = (
+            request.tracking_fps if request.tracking_fps is not None else self.settings.tracking_fps
+        )
         effective_yolo_imgsz = request.yolo_imgsz if request.yolo_imgsz is not None else self.settings.yolo_imgsz
         effective_max_players = (
             request.max_players_per_segment
@@ -216,9 +231,7 @@ class AnalysisService:
         effective_tracker_backend = request.tracker_backend or self.settings.tracker_backend
         effective_tracker_config = request.yolo_tracker_config or self.settings.yolo_tracker_config
         effective_reid_enabled = (
-            request.yolo_reid_enabled
-            if request.yolo_reid_enabled is not None
-            else self.settings.yolo_reid_enabled
+            request.yolo_reid_enabled if request.yolo_reid_enabled is not None else self.settings.yolo_reid_enabled
         )
         effective_reid_model = request.yolo_reid_model or self.settings.yolo_reid_model
         effective_identity_backend = request.identity_embedding_backend or self.settings.identity_embedding_backend
@@ -237,7 +250,7 @@ class AnalysisService:
         inference_device = self._resolve_r2plus1d_device(request)
         model = self._ensure_model_device(inference_device)
         self._emit_progress(progress_callback, 12)
-        
+
         # 1. Video Tracking
         self._log_progress(
             "Starting tracking: "
@@ -285,13 +298,13 @@ class AnalysisService:
             player_clips, player_clip_indices = crop_result
         else:
             player_clips = crop_result
-            player_clip_indices = {
-                player: list(range(len(clips))) for player, clips in player_clips.items()
-            }
+            player_clip_indices = {player: list(range(len(clips))) for player, clips in player_clips.items()}
         self._emit_progress(progress_callback, 45)
-        
+
         # 3. Model Inference
-        self._log_progress(f"Running R(2+1)D inference on {inference_device} with batch_size={self.settings.batch_size}.")
+        self._log_progress(
+            f"Running R(2+1)D inference on {inference_device} with batch_size={self.settings.batch_size}."
+        )
         predictions = predict_player_clips(
             model=model,
             player_clips=player_clips,
@@ -299,7 +312,7 @@ class AnalysisService:
             batch_size=self.settings.batch_size,
         )
         self._emit_progress(progress_callback, 65)
-        
+
         # 4. VLM Initialization
         verifier: Optional[OllamaVLMVerifier] = None
         if request.vlm_mode != "off":
@@ -336,7 +349,7 @@ class AnalysisService:
                     seq_length=self.settings.seq_length,
                     vid_stride=effective_vid_stride,
                 )
-                
+
                 vlm_decision = None
                 if verifier and should_call_vlm(
                     request.vlm_mode,
@@ -346,9 +359,9 @@ class AnalysisService:
                     self.settings.max_vlm_clips,
                 ):
                     from app.analysis.vlm import select_keyframes
+
                     frames = select_keyframes(
-                        player_clips[player][prediction_index],
-                        max_frames=self.settings.vlm_frames
+                        player_clips[player][prediction_index], max_frames=self.settings.vlm_frames
                     )
                     vlm_decision = verifier.verify(frames, prediction, motion)
                     vlm_used_count += 1
@@ -360,17 +373,21 @@ class AnalysisService:
                     low_confidence=effective_low_confidence,
                 )
                 final_prediction_ids[player][clip_index] = final.action_id
-                
-                output_records.append({
-                    "player": player,
-                    "clip_index": clip_index,
-                    "start_frame": clip_index * effective_vid_stride,
-                    "end_frame": min(clip_index * effective_vid_stride + self.settings.seq_length - 1, len(video_frames) - 1),
-                    "r2plus1d": prediction,
-                    "motion": motion,
-                    "vlm": vlm_decision,
-                    "final": final,
-                })
+
+                output_records.append(
+                    {
+                        "player": player,
+                        "clip_index": clip_index,
+                        "start_frame": clip_index * effective_vid_stride,
+                        "end_frame": min(
+                            clip_index * effective_vid_stride + self.settings.seq_length - 1, len(video_frames) - 1
+                        ),
+                        "r2plus1d": prediction,
+                        "motion": motion,
+                        "vlm": vlm_decision,
+                        "final": final,
+                    }
+                )
                 processed_predictions += 1
                 if total_predictions > 0 and (
                     processed_predictions == total_predictions
@@ -384,7 +401,7 @@ class AnalysisService:
         # 6. Temporal Smoothing
         apply_temporal_smoothing(output_records, final_prediction_ids, self.settings.smoothing_confidence)
         self._emit_progress(progress_callback, 84)
-        
+
         # Build Response
         summary_dict = summarize_records(output_records)
         player_identity_features = self._extract_player_identity_features(
@@ -399,11 +416,22 @@ class AnalysisService:
         )
         self._emit_progress(progress_callback, 90)
         identity_embedding_model = (
-            player_identity_features[0].embedding_model
-            if player_identity_features
-            else effective_identity_backend
+            player_identity_features[0].embedding_model if player_identity_features else effective_identity_backend
         )
-        
+
+        box_score = None
+        if request.enable_box_score or self.settings.box_score_enabled:
+            try:
+                box_score = self.technical_statistics_engine.generate_box_score(
+                    video_path=request.video_path,
+                    records=[AnalysisRecordResponse(**r) for r in output_records],
+                    vlm_mode=request.vlm_mode,
+                    minimum_confidence=request.box_score_min_confidence,
+                    ruleset=request.box_score_ruleset,
+                )
+            except Exception as exc:
+                LOGGER.warning("TechnicalStatisticsEngine failed in single analysis: %s", exc)
+
         response = AnalysisResponse(
             video=request.video_path,
             created_at_unix=started_at,
@@ -412,7 +440,8 @@ class AnalysisService:
             seq_length=self.settings.seq_length,
             vid_stride=effective_vid_stride,
             tracker_backend=effective_tracker_backend,
-            tracker_config=effective_tracker_config or ("botsort.yaml" if effective_tracker_backend == "botsort" else "bytetrack.yaml"),
+            tracker_config=effective_tracker_config
+            or ("botsort.yaml" if effective_tracker_backend == "botsort" else "bytetrack.yaml"),
             reid_enabled=bool(effective_reid_enabled),
             identity_embedding_backend=effective_identity_backend,
             identity_embedding_model=identity_embedding_model,
@@ -421,6 +450,7 @@ class AnalysisService:
             records=[AnalysisRecordResponse(**r) for r in output_records],
             summary=AnalysisSummaryResponse(**summary_dict),
             player_identity_features=player_identity_features,
+            box_score=box_score,
         )
 
         analysis_id = str(uuid4().hex)
@@ -428,6 +458,7 @@ class AnalysisService:
         # 8. Video Generation (Write video first to avoid orphan JSON on failure)
         if request.generate_video:
             import cv2
+
             fps = 30.0
             cap = cv2.VideoCapture(request.video_path)
             try:
@@ -494,17 +525,13 @@ class AnalysisService:
             request.vid_stride
             if request.vid_stride is not None
             else (
-                request.action_vid_stride
-                if request.action_vid_stride is not None
-                else self.settings.action_vid_stride
+                request.action_vid_stride if request.action_vid_stride is not None else self.settings.action_vid_stride
             )
         )
         effective_tracker_backend = request.tracker_backend or self.settings.tracker_backend
         effective_tracker_config = request.yolo_tracker_config or self.settings.yolo_tracker_config
         effective_reid_enabled = (
-            request.yolo_reid_enabled
-            if request.yolo_reid_enabled is not None
-            else self.settings.yolo_reid_enabled
+            request.yolo_reid_enabled if request.yolo_reid_enabled is not None else self.settings.yolo_reid_enabled
         )
         self._log_progress(
             "Starting segmented analysis: "
@@ -708,17 +735,13 @@ class AnalysisService:
         registered_display_names = {
             identity_map[player_id]: feature.gallery_display_name
             for player_id, feature in player_identity_features.items()
-            if identity_map.get(player_id)
-            and feature.gallery_person_id
-            and feature.gallery_display_name
+            if identity_map.get(player_id) and feature.gallery_person_id and feature.gallery_display_name
         }
         player_summaries = [
             summary.model_copy(
                 update={
                     "global_player_id": identity_map.get(summary.player_id),
-                    "registered_display_name": registered_display_names.get(
-                        identity_map.get(summary.player_id, "")
-                    ),
+                    "registered_display_name": registered_display_names.get(identity_map.get(summary.player_id, "")),
                     "identity_confidence": identity_confidences.get(summary.player_id, 0.0),
                     "identity_method": (
                         "face_gallery_direct_v1"
@@ -764,9 +787,7 @@ class AnalysisService:
         event_candidates = self._detect_event_candidates(
             merged_records,
             segment_audits={
-                segment.segment_id: segment.vlm_audit
-                for segment in segment_outputs
-                if segment.vlm_audit is not None
+                segment.segment_id: segment.vlm_audit for segment in segment_outputs if segment.vlm_audit is not None
             },
         )
         player_summaries = self._attach_event_candidate_counts(player_summaries, event_candidates)
@@ -792,6 +813,45 @@ class AnalysisService:
             frame_count=frame_count,
         )
 
+        box_score = None
+        if request.enable_box_score or self.settings.box_score_enabled:
+            try:
+                temp_long_video = LongVideoAnalysisResponse(
+                    duration_sec=duration_sec,
+                    fps=fps,
+                    frame_count=frame_count,
+                    segment_duration_sec=segment_duration,
+                    segment_overlap_sec=segment_overlap,
+                    segments=segment_outputs,
+                    players=player_summaries,
+                    event_candidates=event_candidates,
+                    identity_duplicate_candidates=identity_duplicate_candidates,
+                    identity_merge_decisions=identity_merge_decisions,
+                    confirmed_identity_merges=confirmed_identity_merges,
+                    merged_players=merged_player_summaries,
+                    identity_graph_summary=IdentityGraphSummaryResponse(),
+                    scoreboard_summary=scoreboard_summary,
+                    audit_summary=audit_summary,
+                )
+                box_score = self.technical_statistics_engine.generate_box_score(
+                    video_path=request.video_path,
+                    records=merged_records,
+                    long_video_response=temp_long_video,
+                    vlm_mode=request.vlm_mode,
+                    minimum_confidence=request.box_score_min_confidence,
+                    ruleset=request.box_score_ruleset,
+                    fps=fps,
+                )
+                if box_score is not None:
+                    player_summaries = self.technical_statistics_engine.enrich_player_summaries(
+                        player_summaries, box_score
+                    )
+                    merged_player_summaries = self.technical_statistics_engine.enrich_player_summaries(
+                        merged_player_summaries, box_score
+                    )
+            except Exception as exc:
+                LOGGER.warning("TechnicalStatisticsEngine failed in long video analysis: %s", exc)
+
         response = AnalysisResponse(
             video=request.video_path,
             created_at_unix=started_at,
@@ -800,7 +860,8 @@ class AnalysisService:
             seq_length=self.settings.seq_length,
             vid_stride=effective_vid_stride,
             tracker_backend=effective_tracker_backend,
-            tracker_config=effective_tracker_config or ("botsort.yaml" if effective_tracker_backend == "botsort" else "bytetrack.yaml"),
+            tracker_config=effective_tracker_config
+            or ("botsort.yaml" if effective_tracker_backend == "botsort" else "bytetrack.yaml"),
             reid_enabled=bool(effective_reid_enabled),
             identity_embedding_backend=request.identity_embedding_backend or self.settings.identity_embedding_backend,
             identity_embedding_model=(
@@ -813,6 +874,7 @@ class AnalysisService:
             records=merged_records,
             summary=global_summary,
             player_identity_features=list(player_identity_features.values()),
+            box_score=box_score,
             long_video=LongVideoAnalysisResponse(
                 duration_sec=duration_sec,
                 fps=fps,
@@ -836,6 +898,7 @@ class AnalysisService:
                 ),
                 scoreboard_summary=scoreboard_summary,
                 audit_summary=audit_summary,
+                box_score=box_score,
             ),
         )
 
@@ -1083,22 +1146,14 @@ class AnalysisService:
         if not confirmed_merges:
             return []
 
-        by_global_id = {
-            summary.global_player_id: summary
-            for summary in player_summaries
-            if summary.global_player_id
-        }
+        by_global_id = {summary.global_player_id: summary for summary in player_summaries if summary.global_player_id}
         merged_summaries: List[MergedLongVideoPlayerSummaryResponse] = []
 
         for merge in confirmed_merges:
             canonical_id = merge.canonical_global_player_id
             requested_ids = [canonical_id, *merge.merged_global_player_ids]
             unique_requested_ids = list(dict.fromkeys(player_id for player_id in requested_ids if player_id))
-            matched = [
-                by_global_id[player_id]
-                for player_id in unique_requested_ids
-                if player_id in by_global_id
-            ]
+            matched = [by_global_id[player_id] for player_id in unique_requested_ids if player_id in by_global_id]
             if not matched:
                 continue
 
@@ -1121,11 +1176,7 @@ class AnalysisService:
                 segment_ids.update(self._segment_ids_from_player_id(summary.player_id))
                 identity_evidence.extend(summary.identity_evidence)
 
-            missing_ids = [
-                player_id
-                for player_id in unique_requested_ids
-                if player_id not in by_global_id
-            ]
+            missing_ids = [player_id for player_id in unique_requested_ids if player_id not in by_global_id]
             merge_evidence = [
                 f"confirmed merge source={merge.source}",
                 *merge.evidence,
@@ -1155,7 +1206,9 @@ class AnalysisService:
                     identity_confidence=float(merge.confidence),
                     identity_method="confirmed_identity_merge_v1",
                     identity_evidence=merge_evidence,
-                    segments_seen=len(segment_ids) if segment_ids else sum(summary.segments_seen for summary in matched),
+                    segments_seen=len(segment_ids)
+                    if segment_ids
+                    else sum(summary.segments_seen for summary in matched),
                     clip_count=total_clips,
                     action_counts=dict(actions),
                     needs_review_count=total_reviews,
@@ -1178,7 +1231,7 @@ class AnalysisService:
         prefix = "segment_"
         if not player_id.startswith(prefix):
             return []
-        segment_part = player_id[len(prefix):].split(":", 1)[0]
+        segment_part = player_id[len(prefix) :].split(":", 1)[0]
         try:
             return [int(segment_part)]
         except ValueError:
@@ -1210,16 +1263,10 @@ class AnalysisService:
                 status="vlm_not_configured",
                 notes=["Scoreboard audit requires a configured VLM verifier or OCR backend."],
             )
-        self._log_progress(
-            f"Scoreboard audit start: samples={len(frames)}, duration={duration_sec:.1f}s."
-        )
+        self._log_progress(f"Scoreboard audit start: samples={len(frames)}, duration={duration_sec:.1f}s.")
         checkpoints: List[ScoreboardCheckpointResponse] = []
         audit_statuses: List[str] = []
-        ocr_reads = (
-            [ocr_reader.read(frame) for frame in frames]
-            if ocr_reader is not None
-            else [None] * len(frames)
-        )
+        ocr_reads = [ocr_reader.read(frame) for frame in frames] if ocr_reader is not None else [None] * len(frames)
         for time_sec, frame_number, ocr_read in zip(times, frame_numbers, ocr_reads):
             if ocr_read is not None:
                 checkpoints.append(
@@ -1241,9 +1288,7 @@ class AnalysisService:
             and ocr_summary.final_time_sec is not None
             and ocr_summary.final_time_sec >= duration_sec * 0.85
         ):
-            ocr_summary.notes.append(
-                "Published late-video deterministic OCR consensus before VLM fallback."
-            )
+            ocr_summary.notes.append("Published late-video deterministic OCR consensus before VLM fallback.")
             return ocr_summary
 
         if verifier is None:
@@ -1278,10 +1323,7 @@ class AnalysisService:
                         f"same-anchor rolling-shutter phase comparison at t={anchor_time:.1f}s; "
                         f"compare complementary LED phases jointly{prior_context}"
                         if is_phase_group
-                        else (
-                            f"full_video duration={duration_sec:.1f}s; independent burst evidence"
-                            f"{prior_context}"
-                        )
+                        else (f"full_video duration={duration_sec:.1f}s; independent burst evidence{prior_context}")
                     ),
                 )
                 checkpoints.extend(audit.checkpoints)
@@ -1334,11 +1376,7 @@ class AnalysisService:
         anchor_time: float,
     ) -> str:
         """Describe an earlier reconciled score as a visual-reading constraint."""
-        earlier = [
-            checkpoint
-            for checkpoint in checkpoints
-            if checkpoint.time_sec < float(anchor_time) - 1.0
-        ]
+        earlier = [checkpoint for checkpoint in checkpoints if checkpoint.time_sec < float(anchor_time) - 1.0]
         if not earlier:
             return ""
         prior = self._reconcile_scoreboard_checkpoints(earlier)
@@ -1366,9 +1404,7 @@ class AnalysisService:
         height, width = frame.shape[:2]
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
         hue, saturation, value = cv2.split(hsv)
-        cyan = (
-            ((hue >= 42) & (hue < 110) & (saturation > 50) & (value > 120))
-        ).astype(np.uint8)
+        cyan = ((hue >= 42) & (hue < 110) & (saturation > 50) & (value > 120)).astype(np.uint8)
         component_count, _, stats, _ = cv2.connectedComponentsWithStats(cyan, connectivity=8)
         score_region_centers: List[float] = []
         for index in range(1, component_count):
@@ -1503,15 +1539,9 @@ class AnalysisService:
             panel_led = led[y : y + panel_height, x : x + panel_width]
             led_count = float(panel_led.sum())
             panel_color_count = sum(
-                float(mask[y : y + panel_height, x : x + panel_width].sum()) >= 8.0
-                for mask in (red, yellow, green)
+                float(mask[y : y + panel_height, x : x + panel_width].sum()) >= 8.0 for mask in (red, yellow, green)
             )
-            if (
-                panel_dark_ratio < 0.35
-                or panel_saturation_mean > 55.0
-                or led_count < 15.0
-                or panel_color_count < 2
-            ):
+            if panel_dark_ratio < 0.35 or panel_saturation_mean > 55.0 or led_count < 15.0 or panel_color_count < 2:
                 continue
             led_cluster_mask = cv2.dilate(
                 (panel_led > 0).astype(np.uint8) * 255,
@@ -1581,8 +1611,7 @@ class AnalysisService:
             cluster_led = led[y : y + cluster_height, x : x + cluster_width]
             led_count = float(cluster_led.sum())
             color_count = sum(
-                float(mask[y : y + cluster_height, x : x + cluster_width].sum()) >= 8.0
-                for mask in (red, yellow, green)
+                float(mask[y : y + cluster_height, x : x + cluster_width].sum()) >= 8.0 for mask in (red, yellow, green)
             )
             led_fill = led_count / max(1.0, float(cluster_width * cluster_height))
             context_left = max(0, x - cluster_width // 8)
@@ -1591,12 +1620,7 @@ class AnalysisService:
             context_bottom = min(resized_height, y + cluster_height + cluster_height // 6)
             context_value = value[context_top:context_bottom, context_left:context_right]
             context_dark_ratio = float((context_value < 150).mean())
-            if (
-                color_count < 3
-                or led_count < 80.0
-                or not 0.01 <= led_fill <= 0.30
-                or context_dark_ratio < 0.18
-            ):
+            if color_count < 3 or led_count < 80.0 or not 0.01 <= led_fill <= 0.30 or context_dark_ratio < 0.18:
                 continue
             led_y, led_x = np.where(cluster_led > 0)
             pad_x = max(6, int(cluster_width * 0.08))
@@ -1622,10 +1646,8 @@ class AnalysisService:
             _, box = candidate
             center = (box[0] + box[2] / 2.0, box[1] + box[3] / 2.0)
             if any(
-                abs(center[0] - (existing[1][0] + existing[1][2] / 2.0))
-                <= max(box[2], existing[1][2]) * 0.35
-                and abs(center[1] - (existing[1][1] + existing[1][3] / 2.0))
-                <= max(box[3], existing[1][3]) * 0.35
+                abs(center[0] - (existing[1][0] + existing[1][2] / 2.0)) <= max(box[2], existing[1][2]) * 0.35
+                and abs(center[1] - (existing[1][1] + existing[1][3] / 2.0)) <= max(box[3], existing[1][3]) * 0.35
                 for existing in deduplicated
             ):
                 continue
@@ -1695,9 +1717,7 @@ class AnalysisService:
         # can score below a global percentile dominated by earlier close-ups,
         # while still being much stronger than other tail detections.
         late_cutoff = min_time + time_span * 0.80
-        late_candidates = [
-            candidate for candidate in eligible if float(candidate["time_sec"]) >= late_cutoff
-        ]
+        late_candidates = [candidate for candidate in eligible if float(candidate["time_sec"]) >= late_cutoff]
         if late_candidates:
             selected.append(max(late_candidates, key=lambda item: float(item["score"])))
         # Fill the main budget by evidence quality, not simply by walking
@@ -1709,10 +1729,7 @@ class AnalysisService:
         for candidate in ranked:
             if candidate in selected:
                 continue
-            if all(
-                abs(float(candidate["time_sec"]) - float(item["time_sec"])) >= 6.0
-                for item in selected
-            ):
+            if all(abs(float(candidate["time_sec"]) - float(item["time_sec"])) >= 6.0 for item in selected):
                 selected.append(candidate)
                 if len(selected) >= high_quality_slots:
                     break
@@ -1770,20 +1787,14 @@ class AnalysisService:
             has_separable_digits = self._scoreboard_crop_has_separable_score_digits(normalized_probe)
             hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
             hue, saturation, value = cv2.split(hsv)
-            led = (
-                (((hue < 42) | ((hue >= 42) & (hue < 110))) & (saturation > 60) & (value > 120))
-            )
+            led = ((hue < 42) | ((hue >= 42) & (hue < 110))) & (saturation > 60) & (value > 120)
             led_density = float(led.mean()) * (0.5 + float((value < 135).mean()))
-            sharpness = float(
-                cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
-            )
+            sharpness = float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
             side_spans: List[float] = []
             for side_mask in (led[:, : led.shape[1] // 3], led[:, -led.shape[1] // 3 :]):
                 side_y, _ = np.where(side_mask)
                 side_spans.append(
-                    (float(side_y.max() - side_y.min() + 1) / max(1, side_mask.shape[0]))
-                    if side_y.size
-                    else 0.0
+                    (float(side_y.max() - side_y.min() + 1) / max(1, side_mask.shape[0])) if side_y.size else 0.0
                 )
             readability = (
                 led_density
@@ -1817,11 +1828,7 @@ class AnalysisService:
             if all(item[1] != existing[1] for existing in sharp):
                 sharp.append(item)
         central_burst = sorted(
-            (
-                item
-                for item in burst
-                if abs(int(item[1]) - anchor_frame_number) <= 6
-            ),
+            (item for item in burst if abs(int(item[1]) - anchor_frame_number) <= 6),
             key=lambda item: item[0],
             reverse=True,
         )
@@ -1903,17 +1910,12 @@ class AnalysisService:
                 tracked_box[1] + tracked_box[3] / 2.0,
             )
             displacement = (
-                (fresh_center[0] - tracked_center[0]) ** 2
-                + (fresh_center[1] - tracked_center[1]) ** 2
+                (fresh_center[0] - tracked_center[0]) ** 2 + (fresh_center[1] - tracked_center[1]) ** 2
             ) ** 0.5
             if displacement > max(fresh_box[2], tracked_box[2]) * 1.25:
                 return fresh_box
             return tracked_box
-        return (
-            tracked_box
-            or self._locate_scoreboard_leds_near_box(frame, anchor_box)
-            or anchor_box
-        )
+        return tracked_box or self._locate_scoreboard_leds_near_box(frame, anchor_box) or anchor_box
 
     def _track_scoreboard_template(
         self,
@@ -2065,9 +2067,7 @@ class AnalysisService:
                         continue
                     evidence = side_candidates[side][value]
                     evidence["count"] += 1
-                    evidence["weight"] += (
-                        2.0 if checkpoint.source.startswith("rapidocr_scoreboard") else 1.0
-                    )
+                    evidence["weight"] += 2.0 if checkpoint.source.startswith("rapidocr_scoreboard") else 1.0
                     evidence["confidence"] = max(
                         float(evidence["confidence"]),
                         float(checkpoint.confidence),
@@ -2090,8 +2090,7 @@ class AnalysisService:
             left_value, left_evidence = selected_sides["left"]
             right_value, right_evidence = selected_sides["right"]
             if any(
-                checkpoint.left_score == left_value and checkpoint.right_score == right_value
-                for checkpoint in group
+                checkpoint.left_score == left_value and checkpoint.right_score == right_value for checkpoint in group
             ):
                 continue
             support_count = int(left_evidence["count"]) + int(right_evidence["count"])
@@ -2158,18 +2157,11 @@ class AnalysisService:
                 int(checkpoint.right_score),
             )
             strong_component_fusion = (
-                checkpoint.source == "scoreboard_component_fusion_v1"
-                and checkpoint.confidence >= 0.8
+                checkpoint.source == "scoreboard_component_fusion_v1" and checkpoint.confidence >= 0.8
             )
-            if (
-                key in consensus_keys
-                or (
-                    not strong_component_fusion
-                    and (
-                        not checkpoint.source.startswith("rapidocr_scoreboard")
-                        or checkpoint.confidence < 0.98
-                    )
-                )
+            if key in consensus_keys or (
+                not strong_component_fusion
+                and (not checkpoint.source.startswith("rapidocr_scoreboard") or checkpoint.confidence < 0.98)
             ):
                 continue
             consensus.append((checkpoint, 1, checkpoint.confidence, 1))
@@ -2193,8 +2185,7 @@ class AnalysisService:
             average_confidence = sum(item.confidence for item in independent_matches) / len(independent_matches)
             consensus.append((chosen, len(independent_matches), average_confidence, len(recent_anchors)))
             notes.append(
-                f"Cross-anchor consensus at t={anchors[-2]:.1f}s and t={anchors[-1]:.1f}s: "
-                f"{pair[0]}-{pair[1]}."
+                f"Cross-anchor consensus at t={anchors[-2]:.1f}s and t={anchors[-1]:.1f}s: {pair[0]}-{pair[1]}."
             )
 
         if not consensus:
@@ -2218,13 +2209,11 @@ class AnalysisService:
             checkpoint = candidate[0]
             truncated_from: Optional[ScoreboardCheckpointResponse] = None
             for earlier, _, _, _ in untruncated_consensus:
-                left_truncated = (
-                    earlier.right_score == checkpoint.right_score
-                    and self._scoreboard_value_is_truncated(earlier.left_score, checkpoint.left_score)
+                left_truncated = earlier.right_score == checkpoint.right_score and self._scoreboard_value_is_truncated(
+                    earlier.left_score, checkpoint.left_score
                 )
-                right_truncated = (
-                    earlier.left_score == checkpoint.left_score
-                    and self._scoreboard_value_is_truncated(earlier.right_score, checkpoint.right_score)
+                right_truncated = earlier.left_score == checkpoint.left_score and self._scoreboard_value_is_truncated(
+                    earlier.right_score, checkpoint.right_score
                 )
                 if left_truncated or right_truncated:
                     truncated_from = earlier
@@ -2251,7 +2240,10 @@ class AnalysisService:
         for index, (checkpoint, count, average_confidence, independent_anchors) in enumerate(consensus):
             clock_seconds = self._parse_scoreboard_clock(checkpoint.game_clock)
             quality = min(count, 2) * 1.0 + independent_anchors * 1.5 + average_confidence
-            if checkpoint.source.startswith("rapidocr_scoreboard") or checkpoint.source == "scoreboard_component_fusion_v1":
+            if (
+                checkpoint.source.startswith("rapidocr_scoreboard")
+                or checkpoint.source == "scoreboard_component_fusion_v1"
+            ):
                 quality += 2.0
                 notes.append(f"Prioritized deterministic OCR evidence at t={checkpoint.time_sec:.1f}s.")
             quality += 0.75 if clock_seconds is not None else 0.0
@@ -2271,10 +2263,7 @@ class AnalysisService:
                 for earlier, _, _, _ in consensus[:index]:
                     if earlier.time_sec >= checkpoint.time_sec:
                         continue
-                    if (
-                        checkpoint.left_score < earlier.left_score
-                        or checkpoint.right_score < earlier.right_score
-                    ):
+                    if checkpoint.left_score < earlier.left_score or checkpoint.right_score < earlier.right_score:
                         continue
                     elapsed = max(0.0, float(checkpoint.time_sec) - float(earlier.time_sec))
                     max_jump = max(
@@ -2295,9 +2284,7 @@ class AnalysisService:
         final_quality = qualities[strongest_index]
         for index in range(strongest_index + 1, len(consensus)):
             candidate = consensus[index][0]
-            non_decreasing = (
-                candidate.left_score >= final.left_score and candidate.right_score >= final.right_score
-            )
+            non_decreasing = candidate.left_score >= final.left_score and candidate.right_score >= final.right_score
             elapsed = max(0.0, float(candidate.time_sec) - float(final.time_sec))
             left_jump = int(candidate.left_score) - int(final.left_score)
             right_jump = int(candidate.right_score) - int(final.right_score)
@@ -2325,11 +2312,7 @@ class AnalysisService:
                 f"Ignored lower-quality non-monotonic consensus at t={candidate.time_sec:.1f}s: "
                 f"{candidate.left_score}-{candidate.right_score}."
             )
-        earlier_consensus = [
-            candidate[0]
-            for candidate in consensus
-            if candidate[0].time_sec < final.time_sec - 1.0
-        ]
+        earlier_consensus = [candidate[0] for candidate in consensus if candidate[0].time_sec < final.time_sec - 1.0]
         final_independent_anchors = max(
             (
                 candidate[3]
@@ -2340,9 +2323,10 @@ class AnalysisService:
             ),
             default=1,
         )
-        if final_independent_anchors < 2 and earlier_consensus and not any(
-            self._scoreboard_transition_is_plausible(earlier, final)
-            for earlier in earlier_consensus
+        if (
+            final_independent_anchors < 2
+            and earlier_consensus
+            and not any(self._scoreboard_transition_is_plausible(earlier, final) for earlier in earlier_consensus)
         ):
             notes.append(
                 f"Rejected late OCR consensus at t={final.time_sec:.1f}s because it has no "
@@ -2385,9 +2369,8 @@ class AnalysisService:
         if left_jump < 0 or right_jump < 0:
             return False
         elapsed = float(later.time_sec) - float(earlier.time_sec)
-        return (
-            max(left_jump, right_jump) <= max(8.0, elapsed * 0.25)
-            and left_jump + right_jump <= max(12.0, elapsed * 0.35)
+        return max(left_jump, right_jump) <= max(8.0, elapsed * 0.25) and left_jump + right_jump <= max(
+            12.0, elapsed * 0.35
         )
 
     def _scoreboard_value_is_truncated(self, earlier_value: int, later_value: int) -> bool:
@@ -2426,9 +2409,7 @@ class AnalysisService:
                 and checkpoint.right_score is not None
                 and checkpoint.confidence >= 0.65
             ):
-                grouped[round(checkpoint.time_sec, 1)].append(
-                    (int(checkpoint.left_score), int(checkpoint.right_score))
-                )
+                grouped[round(checkpoint.time_sec, 1)].append((int(checkpoint.left_score), int(checkpoint.right_score)))
         for time_sec in sorted(grouped, reverse=True):
             pairs = list(dict.fromkeys(grouped[time_sec]))
             if len(pairs) >= 2:
@@ -2602,14 +2583,10 @@ class AnalysisService:
             embedding_result = embedder.embed_crops(crops)
             embedding = embedding_result.embedding
             face_identity_result = (
-                face_identity_adapter.embed_player_crops(crops)
-                if face_identity_adapter is not None
-                else None
+                face_identity_adapter.embed_player_crops(crops) if face_identity_adapter is not None else None
             )
             face_embedding_result = (
-                embedder.embed_crops(face_crops)
-                if face_identity_adapter is None and face_crops
-                else None
+                embedder.embed_crops(face_crops) if face_identity_adapter is None and face_crops else None
             )
             jersey_number_candidates = []
             if jersey_number_verifier is not None:
@@ -2661,15 +2638,9 @@ class AnalysisService:
                         else None
                     ),
                     face_sample_count=(
-                        face_identity_result.sample_count
-                        if face_identity_result is not None
-                        else len(face_crops)
+                        face_identity_result.sample_count if face_identity_result is not None else len(face_crops)
                     ),
-                    face_embedding_quality=(
-                        face_identity_result.quality
-                        if face_identity_result is not None
-                        else 0.0
-                    ),
+                    face_embedding_quality=(face_identity_result.quality if face_identity_result is not None else 0.0),
                     track_coverage=valid_frames / max(1, sample_count),
                     method=embedding_result.method,
                     sampled_boxes=sampled_boxes,
@@ -2725,7 +2696,9 @@ class AnalysisService:
         weights: Optional[str] = None,
         device: Optional[str] = None,
     ) -> BaseIdentityEmbedder:
-        effective_backend = backend or getattr(self.settings, "identity_embedding_backend", "torchvision_mobilenet_v3_small")
+        effective_backend = backend or getattr(
+            self.settings, "identity_embedding_backend", "torchvision_mobilenet_v3_small"
+        )
         effective_weights = weights or getattr(self.settings, "identity_embedding_weights", "default")
         effective_device = device or getattr(self.settings, "identity_embedding_device", "mps_if_available")
         effective_batch_size = int(getattr(self.settings, "identity_embedding_batch_size", 16) or 16)
@@ -2886,8 +2859,7 @@ class AnalysisService:
                     update={
                         "gallery_match_status": "rejected_bootstrap_disabled",
                         "gallery_match_reason": (
-                            "single-image bootstrap gallery requires "
-                            "face_gallery_allow_single_image_bootstrap=true"
+                            "single-image bootstrap gallery requires face_gallery_allow_single_image_bootstrap=true"
                         ),
                     }
                 )
@@ -2896,9 +2868,7 @@ class AnalysisService:
                 matched_features[local_player_id] = feature.model_copy(
                     update={
                         "gallery_match_status": "rejected_quality",
-                        "gallery_match_reason": (
-                            f"requires face_sample_count>=2 and quality>={minimum_quality:.2f}"
-                        ),
+                        "gallery_match_reason": (f"requires face_sample_count>=2 and quality>={minimum_quality:.2f}"),
                     }
                 )
                 continue
@@ -2926,9 +2896,7 @@ class AnalysisService:
                 matched_features[local_player_id] = feature.model_copy(
                     update={
                         "gallery_match_status": "rejected_threshold",
-                        "gallery_match_reason": (
-                            f"threshold={similarity_threshold:.2f}; margin={minimum_margin:.2f}"
-                        ),
+                        "gallery_match_reason": (f"threshold={similarity_threshold:.2f}; margin={minimum_margin:.2f}"),
                     }
                 )
                 continue
@@ -3013,9 +2981,7 @@ class AnalysisService:
         }
         propagated_gallery_claims: set[tuple[int, str]] = set()
         try:
-            minimum_gallery_quality = float(
-                getattr(self.settings, "face_enrolled_minimum_quality", 0.65)
-            )
+            minimum_gallery_quality = float(getattr(self.settings, "face_enrolled_minimum_quality", 0.65))
         except (TypeError, ValueError):
             minimum_gallery_quality = 0.65
         minimum_gallery_quality = max(0.0, min(1.0, minimum_gallery_quality))
@@ -3065,9 +3031,7 @@ class AnalysisService:
                     "direct high-quality face evidence; no body-only identity propagation",
                 ]
                 if current_feature.gallery_team_id:
-                    identity_evidence[summary.player_id].append(
-                        f"gallery_team={current_feature.gallery_team_id}"
-                    )
+                    identity_evidence[summary.player_id].append(f"gallery_team={current_feature.gallery_team_id}")
                 if current_feature.gallery_jersey_number:
                     identity_evidence[summary.player_id].append(
                         f"gallery_jersey={current_feature.gallery_jersey_number}"
@@ -3096,9 +3060,7 @@ class AnalysisService:
                 if previous_is_gallery_anchor:
                     previous_feature = player_identity_features.get(previous_player_id)
                     current_face_quality = (
-                        float(current_feature.face_embedding_quality)
-                        if current_feature is not None
-                        else 0.0
+                        float(current_feature.face_embedding_quality) if current_feature is not None else 0.0
                     )
                     face_similarity = self._face_similarity(previous_feature, current_feature)
                     gallery_claim_key = (segment_id, global_player_id)
@@ -3135,8 +3097,7 @@ class AnalysisService:
                 )
                 local_index_bonus = 1.0 if previous_local_index == local_index else 0.0
                 has_identity_features = (
-                    previous_player_id in player_identity_features
-                    and summary.player_id in player_identity_features
+                    previous_player_id in player_identity_features and summary.player_id in player_identity_features
                 )
                 if has_identity_features:
                     previous_feature = player_identity_features.get(previous_player_id)
@@ -3170,11 +3131,7 @@ class AnalysisService:
                         # match corroborated by the same jersey darkness can.
                         # Keep this deliberately narrow so similarly dressed
                         # teammates are not merged from body appearance alone.
-                        if (
-                            face_similarity is None
-                            or face_similarity < 0.55
-                            or jersey_dark_gap > 0.20
-                        ):
+                        if face_similarity is None or face_similarity < 0.55 or jersey_dark_gap > 0.20:
                             continue
                         score = (
                             face_similarity * 0.65
@@ -3391,9 +3348,7 @@ class AnalysisService:
                     0.0,
                     1.0 - float(np.linalg.norm(left_center - right_center)) / 250.0,
                 )
-                overlap_scores.append(
-                    self._identity_box_iou(left_box, right_box) * 0.70 + center_similarity * 0.30
-                )
+                overlap_scores.append(self._identity_box_iou(left_box, right_box) * 0.70 + center_similarity * 0.30)
         if overlap_scores:
             overlap_scores.sort(reverse=True)
             return sum(overlap_scores[:2]) / min(2, len(overlap_scores))
@@ -3420,9 +3375,8 @@ class AnalysisService:
     ) -> bool:
         if left is None or right is None:
             return False
-        return (
-            any("time_sec" in box for box in left.sampled_boxes)
-            and any("time_sec" in box for box in right.sampled_boxes)
+        return any("time_sec" in box for box in left.sampled_boxes) and any(
+            "time_sec" in box for box in right.sampled_boxes
         )
 
     def _identity_box_iou(self, left: Dict[str, float], right: Dict[str, float]) -> float:
@@ -3430,8 +3384,12 @@ class AnalysisService:
         left_y2 = float(left.get("y", 0.0)) + float(left.get("h", 0.0))
         right_x2 = float(right.get("x", 0.0)) + float(right.get("w", 0.0))
         right_y2 = float(right.get("y", 0.0)) + float(right.get("h", 0.0))
-        intersection_width = max(0.0, min(left_x2, right_x2) - max(float(left.get("x", 0.0)), float(right.get("x", 0.0))))
-        intersection_height = max(0.0, min(left_y2, right_y2) - max(float(left.get("y", 0.0)), float(right.get("y", 0.0))))
+        intersection_width = max(
+            0.0, min(left_x2, right_x2) - max(float(left.get("x", 0.0)), float(right.get("x", 0.0)))
+        )
+        intersection_height = max(
+            0.0, min(left_y2, right_y2) - max(float(left.get("y", 0.0)), float(right.get("y", 0.0)))
+        )
         intersection = intersection_width * intersection_height
         union = (
             float(left.get("w", 0.0)) * float(left.get("h", 0.0))
@@ -3696,10 +3654,7 @@ class AnalysisService:
             for candidate in candidates
             if self._event_candidate_supported_by_vlm_audit(candidate, segment_audits or {})
         ]
-        candidates = [
-            self._attach_event_owner_candidates(candidate, sorted_records)
-            for candidate in candidates
-        ]
+        candidates = [self._attach_event_owner_candidates(candidate, sorted_records) for candidate in candidates]
         candidates.sort(key=lambda event: (event.start_frame, event.event_type, event.player_id or ""))
         return candidates[:500]
 
@@ -3733,8 +3688,7 @@ class AnalysisService:
         return candidate.model_copy(
             update={
                 "owner_candidates": [
-                    EventOwnerCandidateResponse(**owner_candidate)
-                    for owner_candidate in owner_candidates
+                    EventOwnerCandidateResponse(**owner_candidate) for owner_candidate in owner_candidates
                 ]
             }
         )
@@ -3752,7 +3706,9 @@ class AnalysisService:
             grouped[self._record_player_key(record)].append(record)
 
         candidates: List[EventCandidateResponse] = []
-        max_gap = int(self.settings.seq_length) + int(getattr(self.settings, "action_vid_stride", self.settings.vid_stride))
+        max_gap = int(self.settings.seq_length) + int(
+            getattr(self.settings, "action_vid_stride", self.settings.vid_stride)
+        )
         for player_id, player_records in grouped.items():
             current: List[AnalysisRecordResponse] = []
             for record in sorted(player_records, key=lambda item: item.start_frame):
@@ -3834,11 +3790,7 @@ class AnalysisService:
     ) -> List[EventCandidateResponse]:
         possession_actions = {"ball in hand", "dribble"}
         pressure_actions = {"defense", "block"}
-        possession_records = [
-            record
-            for record in records
-            if record.final.action in possession_actions
-        ]
+        possession_records = [record for record in records if record.final.action in possession_actions]
         candidates: List[EventCandidateResponse] = []
         for previous, current in zip(possession_records, possession_records[1:]):
             previous_player = self._record_player_key(previous)
@@ -3901,9 +3853,7 @@ class AnalysisService:
             )
             if primary_owner is not None:
                 local_ids = [
-                    local_id
-                    for local_id in primary_owner.local_player_ids
-                    if local_id in summaries_by_local_id
+                    local_id for local_id in primary_owner.local_player_ids if local_id in summaries_by_local_id
                 ]
             if not local_ids and event.player_id in summaries_by_local_id:
                 local_ids = [event.player_id]
@@ -4032,11 +3982,11 @@ class AnalysisService:
             "confirmed_identity_merges or high-confidence VLM merge decisions are required before merged_players are emitted",
         ]
         if duplicate_candidates:
-            notes.append("duplicate candidates are ranked by appearance, team color, action, temporal compatibility, and bbox conflict checks")
+            notes.append(
+                "duplicate candidates are ranked by appearance, team color, action, temporal compatibility, and bbox conflict checks"
+            )
         direct_match_count = sum(
-            1
-            for feature in (player_identity_features or {}).values()
-            if feature.gallery_person_id
+            1 for feature in (player_identity_features or {}).values() if feature.gallery_person_id
         )
         rejected_match_count = sum(
             1
@@ -4044,17 +3994,11 @@ class AnalysisService:
             if feature.gallery_match_status.startswith("rejected_")
         )
         anchor_propagation_count = sum(
-            1
-            for summary in player_summaries
-            if summary.identity_method == "face_gallery_anchor_propagation_v1"
+            1 for summary in player_summaries if summary.identity_method == "face_gallery_anchor_propagation_v1"
         )
         if face_gallery is not None:
-            notes.append(
-                "face gallery is hash-sealed; only direct high-quality SFace matches create registered IDs"
-            )
-            notes.append(
-                "unmatched, low-quality, model-mismatched, and same-segment collision tracks remain anonymous"
-            )
+            notes.append("face gallery is hash-sealed; only direct high-quality SFace matches create registered IDs")
+            notes.append("unmatched, low-quality, model-mismatched, and same-segment collision tracks remain anonymous")
         return IdentityGraphSummaryResponse(
             node_count=len([summary for summary in player_summaries if summary.global_player_id]),
             duplicate_candidate_count=len(duplicate_candidates),
@@ -4156,18 +4100,14 @@ class AnalysisService:
 
         notes: List[str] = []
         if vlm_audit.player_count_min is not None and player_count < vlm_audit.player_count_min:
-            notes.append(
-                f"AGU counted {player_count} players, VLM saw at least {vlm_audit.player_count_min}."
-            )
+            notes.append(f"AGU counted {player_count} players, VLM saw at least {vlm_audit.player_count_min}.")
             return "fail_player_under_count", notes
 
         model_actions = set(summary.action_counts)
         audit_actions = {self._normalize_audit_action(action) for action in vlm_audit.actions}
         audit_actions.discard(None)
         if audit_actions and model_actions and not (audit_actions & model_actions):
-            notes.append(
-                f"AGU actions {sorted(model_actions)} did not overlap VLM actions {sorted(audit_actions)}."
-            )
+            notes.append(f"AGU actions {sorted(model_actions)} did not overlap VLM actions {sorted(audit_actions)}.")
             return "fail_action_mismatch", notes
 
         if vlm_audit.confidence < 0.5:

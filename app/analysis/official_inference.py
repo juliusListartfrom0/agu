@@ -20,7 +20,7 @@ from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
 import numpy as np
 
 from app.analysis.action_ownership import ActionOwnerModel
-from app.analysis.box_score import EventLedger
+from app.analysis.box_score.ledger import EventLedger
 from app.analysis.official_evaluation import (
     AUTONOMOUS_INFERENCE_MODE,
     AUTONOMOUS_PRODUCER,
@@ -137,9 +137,7 @@ class OllamaOfficialEventReviewer:
         cached_labels = dict(cached.get("labels") or {})
         cached_observables = dict(cached.get("observables") or {})
         if self.review_mode == "event_semantics":
-            present = _gate_semantic_event_presence(
-                event, present, cached_observables
-            )
+            present = _gate_semantic_event_presence(event, present, cached_observables)
         parsed_cached = {
             **cached_labels,
             **cached_observables,
@@ -219,11 +217,7 @@ class OllamaOfficialEventReviewer:
             if self.frame_positions_resolver is not None
             else []
         )
-        resolved_frame_bounds = (
-            self.frame_bounds_resolver(event)
-            if self.frame_bounds_resolver is not None
-            else None
-        )
+        resolved_frame_bounds = self.frame_bounds_resolver(event) if self.frame_bounds_resolver is not None else None
         frame_start, frame_end = resolved_frame_bounds or (event.start_frame, event.end_frame)
         for source_key, target_key in (
             ("release_frame_index", "release_frame"),
@@ -492,15 +486,16 @@ def adjudicate_official_candidates(
     frame_provider: FrameProvider,
     minimum_confidence: float,
     progress_callback: Callable[[int, int, GameEventResponse, OfficialVLMResult], None] | None = None,
+    ledger: EventLedger | None = None,
 ) -> list[GameEventResponse]:
     """Apply AGU VLM decisions without allowing incomplete confirmations."""
 
-    ledger = EventLedger(events)
-    original_events = _causal_adjudication_order(ledger.latest_events())
+    active_ledger = ledger if ledger is not None else EventLedger(events)
+    original_events = _causal_adjudication_order(active_ledger.latest_events())
     for index, event in enumerate(original_events, start=1):
         if event.status not in {"candidate", "needs_review", "vision_confirmed"} or event.reviewer:
             raise ValueError(f"autonomous adjudication refuses pre-reviewed event {event.event_id}: {event.status}")
-        review_event = _event_with_related_context(event, ledger)
+        review_event = _event_with_related_context(event, active_ledger)
         result = reviewer.review(review_event, frame_provider(review_event))
         if progress_callback is not None:
             progress_callback(index, len(original_events), event, result)
@@ -511,13 +506,13 @@ def adjudicate_official_candidates(
             minimum_confidence=minimum_confidence,
             validation_event=review_event,
             related_events={
-                event_id: ledger.latest(event_id)
+                event_id: active_ledger.latest(event_id)
                 for event_id in event.related_event_ids
-                if event_id in {item.event_id for item in ledger.latest_events()}
+                if event_id in {item.event_id for item in active_ledger.latest_events()}
             },
         )
-        ledger.apply_decision(decision)
-    return ledger.latest_events()
+        active_ledger.apply_decision(decision)
+    return active_ledger.latest_events()
 
 
 def _event_with_related_context(event: GameEventResponse, ledger: EventLedger) -> GameEventResponse:
@@ -529,10 +524,7 @@ def _event_with_related_context(event: GameEventResponse, ledger: EventLedger) -
         parent = ledger.latest(event.related_event_ids[0])
     except KeyError:
         return event
-    if (
-        parent.event_type not in {"field_goal_attempt", "free_throw_attempt"}
-        or parent.outcome != "missed"
-    ):
+    if parent.event_type not in {"field_goal_attempt", "free_throw_attempt"} or parent.outcome != "missed":
         return event
     parent_observations = [
         dict(item)
@@ -729,27 +721,17 @@ def _decision_from_vlm_result(
         action = "needs_review"
     elif causal_action == "needs_review":
         action = "needs_review"
-        if not (
-            result.event_present is True
-            and result.available
-            and result.confidence >= minimum_confidence
-        ):
+        if not (result.event_present is True and result.available and result.confidence >= minimum_confidence):
             labels = {}
     elif result.event_present is True and result.confidence >= minimum_confidence and complete:
         action = "revise" if labels else "confirm"
     else:
         action = "needs_review"
-        if not (
-            result.event_present is True
-            and result.available
-            and result.confidence >= minimum_confidence
-        ):
+        if not (result.event_present is True and result.available and result.confidence >= minimum_confidence):
             labels = {}
     broadcast_reason = "AGU broadcast gate: candidate is replay, highlight, studio, or game break"
     unresolved_broadcast_reason = "AGU broadcast gate: live game action is not proven"
-    reclassification_reason = (
-        "AGU semantic category gate: live field-goal candidate reclassified as free_throw_attempt"
-    )
+    reclassification_reason = "AGU semantic category gate: live field-goal candidate reclassified as free_throw_attempt"
     decision_reason = (
         broadcast_reason
         if action == "reject" and _broadcast_non_live(result)
@@ -757,8 +739,7 @@ def _decision_from_vlm_result(
         if action == "needs_review" and _broadcast_gate_unresolved(result)
         else reclassification_reason
         if reclassified_event_type is not None
-        else
-        causal_reason
+        else causal_reason
         if causal_action == "reject" or (causal_action == "needs_review" and action == "needs_review")
         else result.reason
     )
@@ -786,10 +767,7 @@ def _semantic_event_reclassification(
 
     observables = result.observables or {}
     normalized_reason = result.reason.casefold().replace("-", " ")
-    free_throw_explanation = any(
-        phrase in normalized_reason
-        for phrase in ("free throw", "foul line", "lane slot")
-    )
+    free_throw_explanation = any(phrase in normalized_reason for phrase in ("free throw", "foul line", "lane slot"))
     if (
         event.event_type == "field_goal_attempt"
         and result.available
@@ -960,9 +938,7 @@ def _validated_vlm_labels(
             outcome = str(parsed.get("outcome") or "").lower()
             if outcome in {"made", "missed", "unknown"}:
                 labels["outcome"] = (
-                    _quality_gated_visual_outcome(outcome, parsed)
-                    if require_visual_outcome_evidence
-                    else outcome
+                    _quality_gated_visual_outcome(outcome, parsed) if require_visual_outcome_evidence else outcome
                 )
         try:
             shot_value = int(parsed.get("shot_value"))

@@ -206,6 +206,9 @@ CLI 预设：
 | --- | --- | --- |
 | `generate_video` | `true` | 生成标注视频。 |
 | `vlm_mode` | `low-confidence` | 仅审核低置信度候选；也支持 `off`、`always`。 |
+| `enable_box_score` | `false` | 生成官方技术统计（Box Score，PTS/FGM/FGA/3PM/REB/AST/BLK/STL/TO）。 |
+| `box_score_ruleset` | `conservative-amateur-v1` | 技术统计规则集（`fiba`、`nba`、`streetball`）。 |
+| `box_score_min_confidence` | `0.75` | 技术统计事件最低置信度阈值。 |
 | `segmented_analysis` | `true` | 启用分段处理。 |
 | `segment_duration_sec` | `15` | 分段长度。 |
 | `segment_overlap_sec` | `2` | 相邻分段重叠。 |
@@ -1002,6 +1005,9 @@ CLI presets:
 | --- | --- | --- |
 | `generate_video` | `true` | Generate an annotated video. |
 | `vlm_mode` | `low-confidence` | Review low-confidence candidates; `off` and `always` are also supported. |
+| `enable_box_score` | `false` | Generate official technical statistics (Box Score with PTS/FGM/FGA/3PM/REB/AST/BLK/STL/TO). |
+| `box_score_ruleset` | `conservative-amateur-v1` | Technical statistics ruleset (`fiba`, `nba`, `streetball`). |
+| `box_score_min_confidence` | `0.75` | Minimum confidence threshold for box score events. |
 | `segmented_analysis` | `true` | Enable segmented processing. |
 | `segment_duration_sec` | `15` | Segment duration. |
 | `segment_overlap_sec` | `2` | Adjacent-segment overlap. |

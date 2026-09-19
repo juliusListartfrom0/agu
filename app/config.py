@@ -95,6 +95,16 @@ class Settings(BaseSettings):
     official_audio_asr_model: str = ""
     official_audio_asr_language: str = "en"
 
+    # --- Box Score / Technical Statistics ---
+    box_score_enabled: bool = False
+    box_score_min_confidence: float = 0.80
+    box_score_vlm_verification: bool = True
+    box_score_ruleset: str = "conservative-amateur-v1"
+    box_score_vlm_backend: str = "auto"  # auto | mlx | ollama | rules
+    mlx_vlm_model_path: str = ""
+    real_match_data_dir: str = ""
+    real_match_raw_videos_dir: str = ""
+
     # --- VLM (Ollama) ---
     vlm_mode: str = "low-confidence"  # off | low-confidence | always
     ollama_model: str = "qwen3-vl:4b"

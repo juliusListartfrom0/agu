@@ -63,7 +63,10 @@ Request body:
   "segment_end_sec": null,
   "max_segments": null,
   "vlm_audit": true,
-  "vlm_audit_frames": 6
+  "vlm_audit_frames": 6,
+  "enable_box_score": false,
+  "box_score_ruleset": "conservative-amateur-v1",
+  "box_score_min_confidence": 0.75
 }
 ```
 

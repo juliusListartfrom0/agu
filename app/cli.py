@@ -102,9 +102,7 @@ def _compact_event_candidate_details(details: Any) -> list[dict[str, Any]]:
             "method": str(detail.get("method") or "unknown"),
             "status": str(detail.get("status") or "candidate"),
             "owner_global_player_id": str(detail.get("owner_global_player_id") or ""),
-            "owner_local_player_ids": [
-                str(item) for item in (detail.get("owner_local_player_ids") or [])[:8]
-            ],
+            "owner_local_player_ids": [str(item) for item in (detail.get("owner_local_player_ids") or [])[:8]],
             "owner_rank": detail.get("owner_rank", 1),
             "owner_score": detail.get("owner_score", 0.0),
             "owner_clip_count": detail.get("owner_clip_count", 0),
@@ -130,11 +128,7 @@ def _event_candidate_details_by_owner(event_candidates: Any) -> dict[str, list[d
         if not isinstance(owners, list):
             continue
         owner = next(
-            (
-                item
-                for item in owners
-                if isinstance(item, dict) and item.get("rank") == 1
-            ),
+            (item for item in owners if isinstance(item, dict) and item.get("rank") == 1),
             None,
         )
         if owner is None:
@@ -172,10 +166,7 @@ def _event_candidate_details_by_owner(event_candidates: Any) -> dict[str, list[d
                 ],
             }
         )
-    return {
-        owner_id: _compact_event_candidate_details(details)
-        for owner_id, details in details_by_owner.items()
-    }
+    return {owner_id: _compact_event_candidate_details(details) for owner_id, details in details_by_owner.items()}
 
 
 def _compact_player_summaries(
@@ -228,12 +219,77 @@ def _compact_player_summaries(
     return compact_players
 
 
-def _print_status_summary(payload: dict[str, Any]) -> None:
+def _format_box_score_table(box_score: dict[str, Any]) -> str:
+    players = box_score.get("players") or []
+    lines = [
+        "=" * 104,
+        "                                      BASKETBALL TECHNICAL STATISTICS",
+        "=" * 104,
+        f"{'Player ID':<16} {'Team':<10} {'PTS':>5} {'FGM/FGA':>9} {'FG%':>7} {'3PM/3PA':>9} {'3P%':>7} {'REB(O/D)':>10} {'AST':>5} {'STL':>5} {'BLK':>5} {'TO':>5}",
+        "-" * 104,
+    ]
+    tot_pts = tot_fgm = tot_fga = tot_3pm = tot_3pa = tot_reb = tot_oreb = tot_dreb = tot_ast = tot_stl = tot_blk = (
+        tot_to
+    ) = 0
+    for p in players:
+        pid = str(p.get("player_id", "unknown"))
+        tid = str(p.get("team_id", "-"))
+        pts = int(p.get("points", 0))
+        fgm = int(p.get("field_goals_made", 0))
+        fga = int(p.get("field_goals_attempted", 0))
+        fg_pct = f"{100.0 * fgm / fga:.1f}%" if fga > 0 else "-%"
+        tpm = int(p.get("three_pt_made", 0))
+        tpa = int(p.get("three_pt_attempted", 0))
+        tp_pct = f"{100.0 * tpm / tpa:.1f}%" if tpa > 0 else "-%"
+        reb = int(p.get("rebounds", 0))
+        oreb = int(p.get("offensive_rebounds", 0))
+        dreb = int(p.get("defensive_rebounds", 0))
+        ast = int(p.get("assists", 0))
+        stl = int(p.get("steals", 0))
+        blk = int(p.get("blocks", 0))
+        to = int(p.get("turnovers", 0))
+
+        tot_pts += pts
+        tot_fgm += fgm
+        tot_fga += fga
+        tot_3pm += tpm
+        tot_3pa += tpa
+        tot_reb += reb
+        tot_oreb += oreb
+        tot_dreb += dreb
+        tot_ast += ast
+        tot_stl += stl
+        tot_blk += blk
+        tot_to += to
+
+        reb_str = f"{reb}({oreb}/{dreb})"
+        lines.append(
+            f"{pid:<16} {tid:<10} {pts:>5} {fgm:>4}/{fga:<4} {fg_pct:>7} {tpm:>4}/{tpa:<4} {tp_pct:>7} {reb_str:>10} {ast:>5} {stl:>5} {blk:>5} {to:>5}"
+        )
+
+    lines.append("-" * 104)
+    tot_fg_pct = f"{100.0 * tot_fgm / tot_fga:.1f}%" if tot_fga > 0 else "-%"
+    tot_tp_pct = f"{100.0 * tot_3pm / tot_3pa:.1f}%" if tot_3pa > 0 else "-%"
+    tot_reb_str = f"{tot_reb}({tot_oreb}/{tot_dreb})"
+    lines.append(
+        f"{'TOTAL':<16} {'-':<10} {tot_pts:>5} {tot_fgm:>4}/{tot_fga:<4} {tot_fg_pct:>7} {tot_3pm:>4}/{tot_3pa:<4} {tot_tp_pct:>7} {tot_reb_str:>10} {tot_ast:>5} {tot_stl:>5} {tot_blk:>5} {tot_to:>5}"
+    )
+    lines.append("=" * 104)
+    status = box_score.get("status", "unknown")
+    accepted_count = len(box_score.get("accepted_event_ids") or [])
+    reconcil = box_score.get("reconciliation") or {}
+    valid = reconcil.get("valid", False)
+    lines.append(f"Status: {status} | Confirmed Events: {accepted_count} | Reconciliation Valid: {valid}")
+    return "\n".join(lines)
+
+
+def _print_status_summary(payload: dict[str, Any], show_box_score_table: bool = False) -> None:
     result = payload.get("result") or {}
     summary = result.get("summary") or {}
     long_video = result.get("long_video") or {}
     players = long_video.get("players") or []
     merged_players = long_video.get("merged_players") or []
+    box_score = result.get("box_score") or long_video.get("box_score")
     event_candidate_details_by_owner = _event_candidate_details_by_owner(long_video.get("event_candidates"))
     compact = {
         "task_id": payload.get("task_id"),
@@ -247,10 +303,13 @@ def _print_status_summary(payload: dict[str, Any]) -> None:
         "player_count": len(players),
         "players": _compact_player_summaries(players, event_candidate_details_by_owner),
         "merged_players": _compact_player_summaries(merged_players, event_candidate_details_by_owner),
+        "box_score": box_score,
         "audit_summary": long_video.get("audit_summary"),
         "scoreboard_summary": long_video.get("scoreboard_summary"),
     }
     _print_json({key: value for key, value in compact.items() if value is not None})
+    if show_box_score_table and box_score:
+        print("\n" + _format_box_score_table(box_score))
 
 
 def _apply_preset(args: argparse.Namespace) -> dict[str, Any]:
@@ -289,6 +348,9 @@ def _apply_preset(args: argparse.Namespace) -> dict[str, Any]:
         "jersey_number_vlm_frames": args.jersey_number_vlm_frames,
         "vid_stride": args.vid_stride,
         "action_vid_stride": args.action_vid_stride,
+        "enable_box_score": args.enable_box_score,
+        "box_score_ruleset": args.box_score_ruleset,
+        "box_score_min_confidence": args.box_score_min_confidence,
         "low_confidence": args.low_confidence,
         "high_confidence": args.high_confidence,
         "max_runtime_sec": args.max_runtime_sec,
@@ -340,7 +402,11 @@ def plugins(args: argparse.Namespace) -> int:
 def analyze(args: argparse.Namespace) -> int:
     payload = _apply_preset(args)
     response = _request_json("POST", f"{args.api_url.rstrip('/')}/api/v1/analysis/run", payload)
-    _print_status_summary(response) if args.summary else _print_json(response)
+    show_box_score = bool(getattr(args, "box_score", False))
+    if args.summary or show_box_score:
+        _print_status_summary(response, show_box_score_table=show_box_score)
+    else:
+        _print_json(response)
 
     if not args.poll:
         return 0
@@ -352,7 +418,10 @@ def analyze(args: argparse.Namespace) -> int:
     while True:
         time.sleep(args.poll_interval)
         status = _request_json("GET", f"{args.api_url.rstrip('/')}/api/v1/analysis/status/{task_id}")
-        _print_status_summary(status) if args.summary else _print_json(status)
+        if args.summary or show_box_score:
+            _print_status_summary(status, show_box_score_table=show_box_score)
+        else:
+            _print_json(status)
         if status.get("status") in TERMINAL_STATES:
             if args.save_result and status.get("result"):
                 Path(args.save_result).write_text(
@@ -364,7 +433,11 @@ def analyze(args: argparse.Namespace) -> int:
 
 def status(args: argparse.Namespace) -> int:
     response = _request_json("GET", f"{args.api_url.rstrip('/')}/api/v1/analysis/status/{args.task_id}")
-    _print_json(response) if args.json else _print_status_summary(response)
+    show_box_score = bool(getattr(args, "box_score", False))
+    if args.json:
+        _print_json(response)
+    else:
+        _print_status_summary(response, show_box_score_table=show_box_score)
     return 0 if response.get("status") not in {"failed", "cancelled"} else 1
 
 
@@ -480,18 +553,36 @@ def build_parser() -> argparse.ArgumentParser:
     analyze_parser.add_argument("--jersey-number-vlm-frames", type=int)
     analyze_parser.add_argument("--vid-stride", type=int)
     analyze_parser.add_argument("--action-vid-stride", type=int)
+    analyze_parser.add_argument(
+        "--enable-box-score",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Generate official technical statistics (box score)",
+    )
+    analyze_parser.add_argument(
+        "--box-score-ruleset",
+        choices=["fiba", "nba", "streetball"],
+        help="Rule set for box score (fiba, nba, streetball)",
+    )
+    analyze_parser.add_argument(
+        "--box-score-min-confidence", type=float, help="Minimum confidence threshold for box score events"
+    )
+    analyze_parser.add_argument("--box-score", action="store_true", help="Print formatted ASCII box score table")
     analyze_parser.add_argument("--low-confidence", type=float)
     analyze_parser.add_argument("--high-confidence", type=float)
     analyze_parser.add_argument("--max-runtime-sec", type=float, help="Cooperative analysis deadline; 0 disables it")
     analyze_parser.add_argument("--poll", action="store_true", help="Poll until task completion or failure")
     analyze_parser.add_argument("--poll-interval", type=float, default=2.0)
     analyze_parser.add_argument("--save-result", help="Write completed result JSON to this path when used with --poll")
-    analyze_parser.add_argument("--summary", action="store_true", help="Print compact task summaries instead of full JSON")
+    analyze_parser.add_argument(
+        "--summary", action="store_true", help="Print compact task summaries instead of full JSON"
+    )
     analyze_parser.set_defaults(func=analyze)
 
     status_parser = subparsers.add_parser("status", help="Fetch analysis task status")
     status_parser.add_argument("task_id")
     status_parser.add_argument("--json", action="store_true", help="Print full task JSON")
+    status_parser.add_argument("--box-score", action="store_true", help="Print formatted ASCII box score table")
     status_parser.set_defaults(func=status)
 
     for command in ("cancel", "retry"):
@@ -542,7 +633,9 @@ def build_parser() -> argparse.ArgumentParser:
             choices=["model", "tracker", "storage", "stage", "integration"],
         )
         if command == "doctor":
-            command_parser.add_argument("--strict", action="store_true", help="Fail when any optional plugin is unavailable")
+            command_parser.add_argument(
+                "--strict", action="store_true", help="Fail when any optional plugin is unavailable"
+            )
         else:
             command_parser.set_defaults(strict=False)
         command_parser.set_defaults(func=plugins)
