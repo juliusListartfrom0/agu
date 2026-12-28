@@ -9,7 +9,8 @@ permissions:
 
 jobs:
   codex-workflow:
-    runs-on: ubuntu-latest
+    # The Python 3.12.12 runner build is available on Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,7 +53,8 @@ jobs:
           path: build/sbom.json
 
   service:
-    runs-on: ubuntu-latest
+    # The Python 3.12.12 runner build is available on Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

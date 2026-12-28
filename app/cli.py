@@ -367,7 +367,10 @@ def _load_profile(profile_path: str | None) -> dict[str, Any]:
     if suffix == ".json":
         payload = json.loads(path.read_text(encoding="utf-8"))
     elif suffix == ".toml":
-        import tomllib
+        if sys.version_info >= (3, 11):
+            import tomllib
+        else:
+            import tomli as tomllib
 
         payload = tomllib.loads(path.read_text(encoding="utf-8"))
         payload = payload.get("analysis", payload)

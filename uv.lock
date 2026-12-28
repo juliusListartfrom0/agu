@@ -22,6 +22,7 @@ source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
 
 [package.optional-dependencies]
@@ -159,6 +160,7 @@ requires-dist = [
     { name = "scikit-learn", marker = "extra == 'inference'" },
     { name = "scikit-learn", marker = "extra == 'service'" },
     { name = "scipy", marker = "extra == 'training'" },
+    { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2" },
     { name = "torch", marker = "extra == 'inference'" },
     { name = "torch", marker = "extra == 'service'" },
     { name = "torchvision", marker = "extra == 'inference'" },

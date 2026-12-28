@@ -820,6 +820,8 @@ bash scripts/codex_harness.sh verify --scope working-tree
 
 AGU aims to identify players, actions, and box-score events autonomously from raw game footage and produce auditable structured results. For the autonomous benchmark, runtime answers must come from AGU's own conventional models and local VLMs. Codex or human-authored statistics must never be injected into inference.
 
+The core CLI supports Python 3.10 and later. TOML profiles use the tomli backport on Python 3.10 and the standard library on newer versions.
+
 For assisted game review, install the optional Python 3.12 `codex` extra. Build a [local Codex plugin](docs/codex-workflow.md) or run `agu-workflow local` with BASKETBALL_MEDIA_ROOT and BASKETBALL_WORKFLOW_ROOT. The session model interprets evidence. AGU manages video windows, identity revisions and deterministic statistics. Assisted reviews do not qualify as independent accuracy measurements.
 
 The opt-in `agu-workflow handoff` server requires BASKETBALL_HANDOFF_URL, BASKETBALL_HANDOFF_ENVIRONMENT and BASKETBALL_HANDOFF_TOKEN. The [separate operator package](integrations/cloudbase/README.md) requires deployment and explicit permission for publication and rollback. FastAPI does not publish results.
