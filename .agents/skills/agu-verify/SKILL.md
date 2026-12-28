@@ -12,19 +12,19 @@ Use this skill as the final gate for non-trivial AGU work.
 Run structural harness checks:
 
 ```bash
-python scripts/verify_harness.py
+.venv/bin/python scripts/verify_harness.py
 ```
 
 Run structural checks plus the full pytest suite:
 
 ```bash
-python scripts/verify_harness.py --run-tests
+.venv/bin/python scripts/verify_harness.py --run-tests
 ```
 
 Run structural checks plus a focused test command:
 
 ```bash
-python scripts/verify_harness.py --test-command "pytest tests/test_inference.py"
+.venv/bin/python scripts/verify_harness.py --test-command "pytest tests/test_inference.py"
 ```
 
 ## What The Gate Checks

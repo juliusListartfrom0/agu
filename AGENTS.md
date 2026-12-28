@@ -4,6 +4,10 @@
 
 AGU is a Python basketball video analysis project. The FastAPI service lives in `app/`: `app/main.py` starts the API, `app/analysis/` contains tracking, inference, fusion, VLM review, and task orchestration, `app/models/` contains R(2+1)D model and preprocessing code, and `app/video/` writes annotated outputs. The single training entry point is `train_mac.py`; `dataset.py`, support scripts in `scripts/`, and shared helpers in `utils/` provide dataset and training utilities. Tests live in `tests/`. Example media is in `examples/`; generated outputs and large local data should stay in `dataset/`, `model_checkpoints/`, `analysis_outputs/`, and `output_videos/`.
 
+## Assisted basketball workflow
+
+For Codex video review follow [the workflow](docs/codex-workflow.md) and the agu-video-review, agu-stat-audit and agu-cloudbase-handoff skills. Keep session judgments separate from autonomous model evaluation. Never infer reviewed coverage from decoding or historical imports. Use anonymous actors until a binding has independent evidence. Do not publish data or enable handoff by default. Keep ledgers, media, plugin builds and credentials private. Validate with synthetic or authorized data and isolated storage. Preserve the v3 contract and retained model paths until independent comparisons support retirement.
+
 ## Build, Test, and Development Commands
 
 AGU has exactly one canonical local virtual environment: `.venv`, running

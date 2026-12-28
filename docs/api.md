@@ -1,6 +1,8 @@
 # AGU API Contract
 
-AGU exposes a minimal FastAPI surface for basketball video action analysis. It does not implement authentication, RBAC, API gateway behavior, grouping, player profile management, or business database writes.
+The optional [Codex workflow](codex-workflow.md) runs over stdio. Its separate operator integration does not add HTTP routes to FastAPI.
+
+The AGU HTTP service exposes a minimal FastAPI surface for basketball video action analysis. It does not implement authentication, RBAC, API gateway behavior, grouping, player profile management, or business database writes.
 
 ## Health
 

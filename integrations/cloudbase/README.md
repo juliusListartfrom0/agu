@@ -1,0 +1,11 @@
+# Optional AGU results writer
+
+This is a standalone Node.js function package for the basketball operator environment. Installing the Codex plugin does not deploy it. No client or production settings ship here.
+
+Use Node 20 or later and install the pinned dependency in package.json when preparing an authorized deployment. Route only authenticated POST requests to index.main. Set BASKETBALL_ENV, AGU_REVIEWER_IDS and AGU_PUBLISHER_IDS on the server. The two allowlists contain comma-separated CloudBase UIDs. The handler verifies the bearer session against the environment's user endpoint. Reviewers may read, stage private chunks and seal a draft. Only publishers can commit or roll back. Keep the handoff MCP separate from local video access and configure a per-tool approval for mutations.
+
+Private collections are agu_game_events for content-addressed chunks, agu_analysis_jobs for sealed manifests and agu_stat_revisions for publication receipts with rollback snapshots. All require server-only access. Existing players, matches and player_match_stats keep their names. The writer projects five nullable statistics and preserves unrelated fields. It does not invent jersey numbers, quarter totals, MVP awards, schedules or player records. Existing records with conflicting teams, non-participants, duplicate indexes or unsupported projections require separate review.
+
+The [CloudBase transaction contract](https://docs.cloudbase.net/database/transaction) limits the transaction to document operations and ten seconds. Candidate and index discovery happens before the transaction. The writer reads the exact target document IDs again inside the transaction and checks the preview digest. Use one authorized writer per match, including during initial import of historical indexes. Other tools creating random-ID index documents concurrently are outside that lock. Large or ambiguous matches fail closed. Keep the original request ID when reconciling a network timeout.
+
+Run node --test integrations/cloudbase/test.js from the repository root. These tests use synthetic data and an isolated transactional double. Before enabling any real operator, verify the SDK, authenticated gateway, access rules, latency, conflict handling and readback against a disposable environment. Do not use production as a test target.

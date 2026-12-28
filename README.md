@@ -14,9 +14,13 @@ AGU is an open-source basketball video analysis component built with Python, Fas
 
 ### 1. 项目定位
 
-AGU 的目标是从比赛原片中自主识别球员、动作和技术统计，并输出可审计的结构化结果。运行时答案必须来自 AGU 自身的传统模型与本地 VLM，不能由 Codex 或人工技术统计直接注入。
+AGU 的目标是从比赛原片中自主识别球员、动作和技术统计，并输出可审计的结构化结果。在独立自主验收中，运行时答案必须来自 AGU 自身的传统模型与本地 VLM，不能由 Codex 或人工技术统计直接注入。
 
-Codex 仅承担两个隔离角色：
+日常比赛复核可以在 Codex 中使用 Astra 和[篮球工作流插件](docs/codex-workflow.md)。安装 Python 3.12 的 `codex` 可选依赖，用 `scripts/build_workflow_plugin.py` 生成本机插件。也可直接运行 `agu-workflow local`。设置 BASKETBALL_MEDIA_ROOT 和 BASKETBALL_WORKFLOW_ROOT 指定原片和私有账本目录。会话中的模型判断动作与身份，AGU 负责证据、修订和统计。已解码、已审阅和独立验收分开计算。
+
+独立的 `agu-workflow handoff` 默认关闭。只有配置 BASKETBALL_HANDOFF_URL、BASKETBALL_HANDOFF_ENVIRONMENT、BASKETBALL_HANDOFF_TOKEN 并部署[专用服务](integrations/cloudbase/README.md)后才可交接。发布与回退需分别授权。FastAPI 不写入业务数据库。
+
+本地自主验收路径对 Codex 的使用限于以下两个角色。
 
 - 训练前：辅助框选、动作标注和人脸候选审核，并生成可追溯、与验收比赛隔离的标注清单。
 - 模型冻结后：对独立原片结果做验收、误差归因和报告，不向推理过程提供答案。
@@ -814,9 +818,13 @@ bash scripts/codex_harness.sh verify --scope working-tree
 
 ### 1. Project purpose
 
-AGU aims to identify players, actions, and box-score events autonomously from raw game footage and produce auditable structured results. Runtime answers must come from AGU's own conventional models and local VLMs. Codex or human-authored statistics must never be injected into inference.
+AGU aims to identify players, actions, and box-score events autonomously from raw game footage and produce auditable structured results. For the autonomous benchmark, runtime answers must come from AGU's own conventional models and local VLMs. Codex or human-authored statistics must never be injected into inference.
 
-Codex has only two isolated roles:
+For assisted game review, install the optional Python 3.12 `codex` extra. Build a [local Codex plugin](docs/codex-workflow.md) or run `agu-workflow local` with BASKETBALL_MEDIA_ROOT and BASKETBALL_WORKFLOW_ROOT. The session model interprets evidence. AGU manages video windows, identity revisions and deterministic statistics. Assisted reviews do not qualify as independent accuracy measurements.
+
+The opt-in `agu-workflow handoff` server requires BASKETBALL_HANDOFF_URL, BASKETBALL_HANDOFF_ENVIRONMENT and BASKETBALL_HANDOFF_TOKEN. The [separate operator package](integrations/cloudbase/README.md) requires deployment and explicit permission for publication and rollback. FastAPI does not publish results.
+
+The autonomous benchmark limits Codex to two isolated roles.
 
 - Before training: assist with boxes, action labels, and face-candidate review, producing traceable annotations kept disjoint from benchmark games.
 - After model freeze: audit independent raw-footage results, attribute errors, and produce acceptance reports without supplying answers to inference.

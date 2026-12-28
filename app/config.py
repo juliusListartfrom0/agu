@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,13 @@ class Settings(BaseSettings):
         env_prefix="BASKETBALL_",
         case_sensitive=False,
     )
+
+    # --- Optional Codex review and handoff ---
+    workflow_root: str = "analysis_outputs/workflow"
+    media_root: str = ""
+    handoff_url: str = ""
+    handoff_environment: str = ""
+    handoff_token: str = Field(default="", repr=False, exclude=True)
 
     # --- Model checkpoint ---
     model_path: str = "model_checkpoints/r2plus1d_v3/"

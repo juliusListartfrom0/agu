@@ -9,6 +9,8 @@ Use this skill to select focused verification for AGU changes.
 
 ## Test Selection
 
+- For the optional Codex workflow, install the codex and dev extras on Python 3.12. Run `.venv/bin/python -m pytest -q tests/test_workflow*.py` and `node --test integrations/cloudbase/test.js`. Check for skipped dependencies. Keep all publication tests isolated.
+
 - Inference or preprocessing changes: run `pytest tests/test_inference.py`.
 - Training loop, checkpoint, dataset, sampler, or Mac training changes: run `pytest tests/test_train_mac.py tests/test_train_mac_resilience.py`.
 - Analysis service, router, task manager, fusion, tracking, VLM, or video writer changes: run `pytest tests/test_hybrid_analysis.py`.

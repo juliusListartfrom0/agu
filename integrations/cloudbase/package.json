@@ -1,0 +1,8 @@
+{
+  "name": "agu-results-writer",
+  "private": true,
+  "version": "0.1.0",
+  "main": "index.js",
+  "scripts": { "test": "node --test test.js" },
+  "dependencies": { "@cloudbase/node-sdk": "4.2.1" }
+}
