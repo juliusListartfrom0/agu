@@ -5,14 +5,15 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from uuid import uuid4
 
 from pydantic import TypeAdapter
 
-from .facts import Fact, Key, Review, Team, aggregate
-from .media import Index, clip, fingerprint, inspect
+from .evidence import cached_clip
+from .facts import Fact, Key, Review, Team, aggregate, complete
+from .media import Index, fingerprint, inspect
 
 DDL = """
 CREATE TABLE IF NOT EXISTS games(game TEXT PRIMARY KEY, rules TEXT NOT NULL, revision INTEGER DEFAULT 0);
@@ -29,6 +30,19 @@ CREATE TABLE IF NOT EXISTS events(
  PRIMARY KEY(game,id,version));
 CREATE TABLE IF NOT EXISTS mappings(
  game TEXT,actor TEXT,version INTEGER,player TEXT,reason TEXT,PRIMARY KEY(game,actor,version));
+CREATE TABLE IF NOT EXISTS rechecks(
+ game TEXT,sha TEXT,start INTEGER,claim TEXT UNIQUE,expires REAL,receipt TEXT,
+ PRIMARY KEY(game,sha,start));
+CREATE TABLE IF NOT EXISTS checkpoints(
+ seq INTEGER PRIMARY KEY,game TEXT,sha TEXT,start INTEGER,request TEXT,claim TEXT,
+ base INTEGER,body TEXT,created REAL,closed INTEGER,UNIQUE(game,request));
+CREATE TABLE IF NOT EXISTS patches(claim TEXT PRIMARY KEY,request_hash TEXT,revision INTEGER);
+CREATE TABLE IF NOT EXISTS review_notes(
+ game TEXT, revision INTEGER, task TEXT, status TEXT, note TEXT, created REAL,
+ PRIMARY KEY(game,revision,task));
+CREATE INDEX IF NOT EXISTS window_checkpoints ON checkpoints(game,sha,start,closed,seq);
+CREATE INDEX IF NOT EXISTS window_events ON events(game,sha,start,version);
+
 """
 key = TypeAdapter(Key).validate_python
 
@@ -124,30 +138,43 @@ class Store:
             raise ValueError("source has changed since indexing")
         return path, idx
 
-    def claim(self, game, ttl=900, *, retry=None):
-        if not 1 <= ttl <= 7200:
-            raise ValueError("invalid lease duration")
+    def claim(self, game, ttl=900, *, retry=None, source=None, start=None):
+        """Keep the committed snapshot intact while a replacement is being prepared."""
+        if not 1 <= ttl <= 7200 or (source is None) != (start is None):
+            raise ValueError("invalid lease duration or incomplete target")
         with self.connect(True) as db:
             one(db, "SELECT game FROM games WHERE game=?", game)
+            now = time.time()
             if retry is not None:
                 old = one(db, "SELECT * FROM windows WHERE game=? AND claim=? AND completed=1", game, retry)
-                db.execute("UPDATE windows SET claim=NULL,completed=0 WHERE claim=?", (retry,))
-                bump(db, game)
+                if source is not None and (source, start) != (old["sha"], old["start"]):
+                    raise ValueError("recheck target mismatch")
+                source, start = old["sha"], old["start"]
             row = db.execute(
-                """SELECT w.*,s.period,s.ordinal FROM windows w JOIN sources s USING(game,sha)
-                WHERE w.game=? AND completed=0 AND (claim IS NULL OR expires<=?)
-                AND (? IS NULL OR (w.sha=? AND w.start=?)) ORDER BY ordinal,start LIMIT 1""",
-                (game, time.time(), retry, old["sha"] if retry else None, old["start"] if retry else None),
+                """SELECT w.*,s.period FROM windows w JOIN sources s USING(game,sha)
+                LEFT JOIN rechecks r USING(game,sha,start)
+                WHERE w.game=? AND (? IS NULL OR (w.sha=? AND w.start=?))
+                AND ((w.completed=0 AND (w.claim IS NULL OR w.expires<=?))
+                    OR (w.completed=1 AND (r.expires<=? OR (r.claim IS NULL AND ? IS NOT NULL))))
+                ORDER BY s.ordinal,w.start LIMIT 1""",
+                (game, source, source, start, now, now, retry),
             ).fetchone()
             if not row:
                 return None
             _, idx = self.source(db, game, row["sha"])
             token = uuid4().hex
-            expires = time.time() + ttl
-            db.execute(
-                "UPDATE windows SET claim=?,expires=?,receipt=NULL WHERE game=? AND sha=? AND start=?",
-                (token, expires, game, row["sha"], row["start"]),
-            )
+            expires = now + ttl
+            if row["completed"]:
+                db.execute(
+                    "INSERT OR REPLACE INTO rechecks VALUES(?,?,?,?,?,NULL)",
+                    (game, row["sha"], row["start"], token, expires),
+                )
+                bump(db, game)
+            else:
+                db.execute(
+                    "UPDATE windows SET claim=?,expires=?,receipt=NULL WHERE game=? AND sha=? AND start=?",
+                    (token, expires, game, row["sha"], row["start"]),
+                )
             return dict(
                 game=game,
                 claim=token,
@@ -158,19 +185,33 @@ class Store:
                 stop=row["stop"],
                 start_sec=idx.seconds(row["start"]),
                 stop_sec=idx.seconds(row["stop"]),
+                recheck=bool(row["completed"]),
             )
 
     @staticmethod
     def lease(db, token):
-        return one(db, "SELECT * FROM windows WHERE claim=? AND expires>? AND completed=0", token, time.time())
+        return one(
+            db,
+            """SELECT * FROM windows WHERE claim=? AND completed=0 AND expires>?
+            UNION ALL SELECT w.game,w.sha,w.start,w.stop,r.claim,r.expires,r.receipt,w.completed
+            FROM rechecks r JOIN windows w USING(game,sha,start) WHERE r.claim=? AND r.expires>?""",
+            token,
+            time.time(),
+            token,
+            time.time(),
+        )
 
     def release(self, token):
         with self.connect(True) as db:
-            self.lease(db, token)
-            db.execute("UPDATE windows SET claim=NULL,expires=NULL,receipt=NULL WHERE claim=?", (token,))
+            w = self.lease(db, token)
+            if w["completed"]:
+                db.execute("DELETE FROM rechecks WHERE claim=?", (token,))
+                bump(db, w["game"])
+            else:
+                db.execute("UPDATE windows SET claim=NULL,expires=NULL,receipt=NULL WHERE claim=?", (token,))
         return {"released": True}
 
-    def evidence(self, token, padding=0):
+    def evidence(self, token, padding=0, progress=None):
         if not 0 <= padding <= 5:
             raise ValueError("invalid context padding")
         with self.connect() as db:
@@ -179,15 +220,18 @@ class Store:
         start = idx.frame_at(max(0, idx.seconds(w["start"]) - padding))
         finish = idx.seconds(w["stop"]) + padding
         stop = idx.frame_at(finish) if finish < idx.seconds(len(idx.pts)) else len(idx.pts)
-        data = clip(path, idx, start, max(stop, w["stop"]), self.root / "clips")
+        data = cached_clip(path, idx, start, max(stop, w["stop"]), self.root / "clips", progress)
+        if progress:
+            progress(data["end_frame"] - data["start_frame"])
         with self.connect(True) as db:
-            self.lease(db, token)
-            db.execute("UPDATE windows SET receipt=? WHERE claim=?", (data["sha256"], token))
+            lease = self.lease(db, token)
+            table = "rechecks" if lease["completed"] else "windows"
+            db.execute(f"UPDATE {table} SET receipt=? WHERE claim=?", (data["sha256"], token))
         return data
 
-    def commit(self, token, review: Review):
+    def commit(self, token, review: Review, *, expected_checkpoint: int | None = None, transaction=None):
         body = review.model_dump_json()
-        with self.connect(True) as db:
+        with self.connect(True) if transaction is None else nullcontext(transaction) as db:
             old = db.execute("SELECT body,revision FROM decisions WHERE claim=?", (token,)).fetchone()
             if old:
                 if body != old[0]:
@@ -196,6 +240,12 @@ class Store:
             w = self.lease(db, token)
             game = w["game"]
             self.source(db, game, w["sha"])
+            target = (game, w["sha"], w["start"])
+            latest = db.execute(
+                "SELECT max(seq) FROM checkpoints WHERE game=? AND sha=? AND start=? AND closed IS NULL", target
+            ).fetchone()[0]
+            if (latest or 0) != (expected_checkpoint or 0):
+                raise ValueError("stale checkpoint, resume before submitting")
             if review.origin != "historical" and review.evidence != w["receipt"]:
                 raise ValueError("missing or mismatched clip receipt")
             if review.origin == "historical" and review.disposition != "uncertain":
@@ -204,7 +254,9 @@ class Store:
             for span in sorted(review.reads, key=lambda item: item.first):
                 if span.first < w["start"] or span.stop > w["stop"] or span.first < cursor:
                     raise ValueError("read outside lease or overlapping read")
-                if review.disposition != "uncertain" and span.first != cursor:
+                if review.disposition != "uncertain" and (
+                    span.first != cursor or span.samples != span.stop - span.first
+                ):
                     raise ValueError("coverage gap")
                 cursor = span.stop
             if review.disposition != "uncertain" and cursor != w["stop"]:
@@ -219,8 +271,12 @@ class Store:
             missing = {k for k, v in prior.items() if json.loads(v)["state"] != "void"} - {f.id for f in review.facts}
             if missing:
                 raise ValueError("repeat review must explicitly keep or void existing facts")
+            if len({f.id for f in review.facts}) != len(review.facts):
+                raise ValueError("duplicate event ID")
             rev = bump(db, game)
             for f in review.facts:
+                if f.id in prior and Fact.model_validate_json(prior[f.id]) == f:
+                    continue
                 if not w["start"] <= f.frame < w["stop"]:
                     raise ValueError("anchor outside owning window")
                 if (
@@ -233,7 +289,14 @@ class Store:
                     (game, f.id, rev, w["sha"], w["start"], f.model_dump_json(), review.reviewer),
                 )
             db.execute("INSERT INTO decisions VALUES (?,?,?,?,?,?)", (token, game, w["sha"], w["start"], body, rev))
-            db.execute("UPDATE windows SET completed=1 WHERE claim=?", (token,))
+            db.execute(
+                "UPDATE windows SET completed=1, claim=?, expires=?,receipt=? WHERE game=? AND sha=? AND start=?",
+                (token, w["expires"], w["receipt"], *target),
+            )
+            db.execute("DELETE FROM rechecks WHERE claim=?", (token,))
+            db.execute(
+                "UPDATE checkpoints SET closed=? WHERE game=? AND sha=? AND start=? AND closed IS NULL", (rev, *target)
+            )
             return rev
 
     def revise(self, game, expected: int, fact: Fact, reviewer: str):
@@ -246,6 +309,10 @@ class Store:
                 row["sha"],
                 row["start"],
             )
+            if db.execute(
+                "SELECT 1 FROM rechecks WHERE game=? AND sha=? AND start=?", (game, row["sha"], row["start"])
+            ).fetchone():
+                raise ValueError("window under review")
             if expected != row["version"]:
                 raise ValueError("stale event version")
             stop = one(
@@ -285,12 +352,12 @@ class Store:
             if v
         }
 
-    def report(self, game, final_score=None, *, detail=False):
+    def report(self, game, final_score=None, *, detail=False, snapshot=None):
         if final_score is not None and (
             len(final_score) != 2 or any(type(s) is not int or not 0 <= s <= 999 for s in final_score)
         ):
             raise ValueError("invalid final score")
-        with self.connect() as db:
+        with self.connect() if snapshot is None else nullcontext(snapshot) as db:
             report = dict(one(db, "SELECT * FROM games WHERE game=?", game))
             bindings = self.bindings(db, game)
             sources = [
@@ -300,11 +367,33 @@ class Store:
                 )
             ]
             windows = db.execute(
-                """SELECT w.completed,d.body FROM windows w LEFT JOIN decisions d ON w.claim=d.claim
-                           WHERE w.game=?""",
+                """SELECT w.completed,w.sha,w.start,w.stop,d.body FROM windows w LEFT JOIN decisions d ON w.claim=d.claim
+                           WHERE w.game=? ORDER BY w.sha,w.start""",
                 (game,),
             ).fetchall()
-            reviews = [Review.model_validate_json(w["body"]) for w in windows if w["completed"]]
+            rechecks = {
+                (x["sha"], x["start"]) for x in db.execute("SELECT sha,start FROM rechecks WHERE game=?", (game,))
+            }
+            verified = {}
+            submitted = 0
+            entries = []
+            for w in windows:
+                sha, start, stop = w["sha"], w["start"], w["stop"]
+                item = dict(source=sha, start=start, stop=stop)
+                if w["completed"]:
+                    submitted += 1
+                    review = Review.model_validate_json(w["body"])
+                    full = (sha, start) not in rechecks and complete(review, start, stop)
+                    if full:
+                        verified.setdefault(sha, []).append((start, stop))
+                    if detail:
+                        item.update(
+                            origin=review.origin,
+                            reads=[x.model_dump() for x in review.reads],
+                            evidence=review.evidence,
+                            disposition=review.disposition if full else "uncertain",
+                        )
+                entries.append(item)
             rows = db.execute(
                 """SELECT e.*,s.period FROM events e JOIN sources s USING(game,sha)
                WHERE e.game=? AND version=(SELECT max(version) FROM events f WHERE e.game=f.game AND e.id=f.id)
@@ -312,40 +401,31 @@ class Store:
                 (game,),
             ).fetchall()
             events = [(r["sha"], r["period"], Fact.model_validate_json(r["body"])) for r in rows]
-            report.update(aggregate(events, bindings, final_score))
+            report.update(aggregate(events, bindings, final_score, reviewed_windows=verified))
             report.update(
                 sources=sources,
                 bindings=bindings,
                 windows=len(windows),
-                submitted=len(reviews),
-                reviewed=sum(r.disposition != "uncertain" for r in reviews),
+                submitted=submitted,
+                reviewed=sum(map(len, verified.values())),
                 events=len(rows),
                 final_score=final_score,
                 independent_acceptance_passed=False,
             )
+            if rechecks:
+                report["rechecking"] = len(rechecks)
+            drafts = db.execute("SELECT count(*) FROM checkpoints WHERE game=? AND closed IS NULL", (game,)).fetchone()[
+                0
+            ]
+            if drafts:
+                report["open_drafts"] = drafts
             if detail:
                 for source in sources:
                     idx = Index.load(self.root / (source["sha"] + ".json"))
                     if idx.sha != source["sha"]:
                         raise ValueError("inconsistent source manifest")
                     source.update(frames=len(idx.pts), bytes=idx.signature[2], time_base=[idx.num, idx.den])
-                report["reviews"] = [
-                    {
-                        "source": r["sha"],
-                        "start": r["start"],
-                        "stop": r["stop"],
-                        **{
-                            k: v
-                            for k, v in json.loads(r["body"] or "{}").items()
-                            if k in ("origin", "reads", "evidence", "disposition")
-                        },
-                    }
-                    for r in db.execute(
-                        """SELECT w.*,d.body FROM windows w LEFT JOIN decisions d ON w.claim=d.claim
-                           WHERE w.game=? ORDER BY w.sha,w.start""",
-                        (game,),
-                    )
-                ]
+                report["reviews"] = entries
                 report["facts"] = [
                     dict(source=r["sha"], version=r["version"], period=r["period"], **json.loads(r["body"]))
                     for r in rows
@@ -367,6 +447,13 @@ class Store:
                      LEFT JOIN decisions d ON w.claim=d.claim WHERE w.game=? ORDER BY ordinal,start LIMIT 51 OFFSET ?""",
                     (game, offset),
                 )
+            busy = (
+                set()
+                if history
+                else {
+                    (r["sha"], r["start"]) for r in db.execute("SELECT sha,start FROM rechecks WHERE game=?", (game,))
+                }
+            )
             items = []
             for row in rows:
                 item = dict(row)
@@ -377,6 +464,11 @@ class Store:
                     if not item["completed"]:
                         item.pop("claim")
                     item["status"] = body.get("disposition", "unreviewed")
+                    if any(r["stop"] - r["first"] != r["samples"] for r in body.get("reads", [])):
+                        item["status"] = "uncertain"
+                    if (item["sha"], item["start"]) in busy:
+                        item["status"] = "uncertain"
+                        item["rechecking"] = True
                     item["reads"] = body.get("reads", [])
                     item["event_ids"] = [x["id"] for x in body.get("facts", [])]
                 items.append(item)

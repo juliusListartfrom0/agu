@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import threading
-from concurrent.futures import ThreadPoolExecutor
+import asyncio
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from mcp.server.fastmcp import FastMCP
 
@@ -15,13 +15,32 @@ from app.config import Settings
 
 from .facts import Fact, Review, Team
 from .media import inspect
+from .runtime import Runtime
 from .store import Store
+from .tools import register_review_tools
 
 
 def local_server(store: Store):
-    mcp = FastMCP("AGU local review", log_level="WARNING")
-    pool = ThreadPoolExecutor(max_workers=1)
-    jobs = {}
+    runtime = Runtime()
+
+    @asynccontextmanager
+    async def lifespan(server):
+        try:
+            yield {}
+        finally:
+            runtime.close()
+
+    class LocalMCP(FastMCP):
+        async def call_tool(self, name, arguments):
+            started = time.monotonic()
+            result = None
+            try:
+                result = await super().call_tool(name, arguments)
+                return result
+            finally:
+                runtime.exchange(name, arguments, result, time.monotonic() - started)
+
+    mcp = LocalMCP("AGU local review", log_level="WARNING", lifespan=lifespan)
 
     @mcp.tool()
     def create_game(game: str, rules: str = "assisted-v1") -> dict[str, Any]:
@@ -47,35 +66,33 @@ def local_server(store: Store):
     ) -> dict[str, Any]:
         """Start full decode and SHA-256 of one file. Use unique ordinal. Excluded sources get no windows."""
         video = store.resolve(path)
-        request = uuid4().hex
-        cancel = threading.Event()
 
-        def run():
-            idx = inspect(video, cancel.is_set)
-            if cancel.is_set():
-                raise InterruptedError("cancelled")
+        def run(progress):
+            idx = inspect(
+                video,
+                progress=lambda n: progress(n, phase="decoding"),
+                hash_progress=lambda n: progress(0, phase="hashing", processed_bytes=n),
+            )
+            progress(len(idx.pts), phase="registering")
             return store.register(game, path, period, ordinal, window_seconds, exclude_reason, verified=idx)
 
-        jobs[request] = (pool.submit(run), cancel)
-        return {"job": request}
+        return runtime.submit("index_video", run)
 
     @mcp.tool()
     def index_status(job: str, cancel: bool = False) -> dict[str, Any]:
-        """Poll or cancel an index job. Only completed registrations persist across process restarts."""
-        future, flag = jobs[job]
-        if cancel and not future.done():
-            flag.set()
-            future.cancel()
-        if future.cancelled() or (future.done() and isinstance(future.exception(), InterruptedError)):
-            return {"status": "cancelled"}
-        if not future.done():
-            return {"status": "cancelling" if flag.is_set() else "running"}
-        return {"status": "complete", **future.result()}
+        """Poll or cancel an index or evidence job. Only finished artefacts survive restart."""
+        return runtime.status(job, cancel)
 
     @mcp.tool()
-    def claim_window(game: str, ttl_seconds: int = 900, reopen_completed_claim: str | None = None) -> dict[str, Any]:
+    def claim_window(
+        game: str,
+        ttl_seconds: int = 900,
+        reopen_completed_claim: str | None = None,
+        source: str | None = None,
+        start: int | None = None,
+    ) -> dict[str, Any]:
         """Lease a half-open source frame interval. Null means busy or exhausted. Explicitly reopen for corrections."""
-        return {"window": store.claim(game, ttl_seconds, retry=reopen_completed_claim)}
+        return {"window": store.claim(game, ttl_seconds, retry=reopen_completed_claim, source=source, start=start)}
 
     @mcp.tool()
     def release_window(claim: str) -> dict[str, Any]:
@@ -83,9 +100,11 @@ def local_server(store: Store):
         return store.release(claim)
 
     @mcp.tool()
-    def evidence_clip(claim: str, padding_seconds: int = 2) -> dict[str, Any]:
+    async def evidence_clip(claim: str, padding_seconds: int = 2, background: bool = False) -> dict[str, Any]:
         """Export a silent clip with frame and PTS provenance. Export alone does not certify viewing."""
-        return store.evidence(claim, padding_seconds)
+        if background:
+            return runtime.submit("evidence_clip", lambda progress: store.evidence(claim, padding_seconds, progress))
+        return await asyncio.to_thread(runtime.measure, "evidence_clip", store.evidence, claim, padding_seconds)
 
     @mcp.tool()
     def locate_frame(game: str, source: str, source_seconds: float) -> dict[str, Any]:
@@ -96,11 +115,11 @@ def local_server(store: Store):
             return {"frame": f, "pts": idx.pts[f], "second": idx.seconds(f)}
 
     @mcp.tool()
-    def submit_window(claim: str, review: Review) -> dict[str, Any]:
+    def submit_window(claim: str, review: Review, expected_checkpoint: int | None = None) -> dict[str, Any]:
         """Commit one observed, empty or uncertain window. Evidence is the last exported clip SHA. Retry unchanged."""
         if review.origin == "historical":
             raise ValueError("use offline replay for historical data")
-        return {"revision": store.commit(claim, review)}
+        return {"revision": store.commit(claim, review, expected_checkpoint=expected_checkpoint)}
 
     @mcp.tool()
     def revise_event(game: str, expected_version: int, fact: Fact, reviewer: str) -> dict[str, Any]:
@@ -124,6 +143,7 @@ def local_server(store: Store):
         """Recompute observed counts, minutes evidence and score differences. No write or acceptance."""
         return store.report(game, final_score)
 
+    register_review_tools(mcp, store, runtime)
     return mcp
 
 

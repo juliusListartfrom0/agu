@@ -1,5 +1,6 @@
 # ruff: noqa: E402 -- optional dependencies must be checked before importing the workflow.
 import asyncio
+import json
 import os
 import sys
 
@@ -27,6 +28,14 @@ def test_stdio_restart(tmp_path):
 
             tools = {t.name for t in (await c.list_tools()).tools}
             assert "publish_game" not in tools
+            assert {
+                "save_checkpoint",
+                "submit_patch",
+                "review_health",
+                "review_receipt",
+                "review_summary",
+                "evidence_detail",
+            } <= tools
             if first:
                 assert "a.mkv" in (await call("list_media"))["paths"]
                 await call("create_game", game="test")
@@ -36,7 +45,8 @@ def test_stdio_restart(tmp_path):
                     if info["status"] == "complete":
                         break
                     await asyncio.sleep(0.02)
-                assert info["frames"] == 20
+                assert info["frames"] == 20 and info["phase"] == "finished"
+                assert info["processed_bytes"] == (tmp_path / "a.mkv").stat().st_size
             win = (await call("claim_window", game="test"))["window"]
             assert win["start"] == (0 if first else 10)
             clip = await call("evidence_clip", claim=win["claim"])
@@ -55,6 +65,38 @@ def test_stdio_restart(tmp_path):
                 ),
             )
             assert (await call("box_score", game="test"))["reviewed"] == (1 if first else 2)
+            assert (await call("review_receipt", game="test", claim=win["claim"]))["status"] == "committed"
+            summary = await call("review_summary", game="test")
+            assert summary["reviewed"] == (1 if first else 2)
+            health = await call("review_health", game="test")
+            usage = health["exchanges"][-1]
+            assert usage["tool"] == "review_summary" and usage["input_bytes"] == len('{"game":"test"}')
+            assert usage["output_bytes"] == len(json.dumps(summary, ensure_ascii=False, separators=(",", ":")).encode())
+            assert win["claim"] not in json.dumps(health)
+            if not first:
+                lease = (await call("claim_window", game="test", reopen_completed_claim=win["claim"]))["window"]
+                saved = await call(
+                    "save_checkpoint",
+                    claim=lease["claim"],
+                    request_id="retry1",
+                    previous=0,
+                    draft=dict(reviewer="test", note="private observation", next_frame=win["start"]),
+                )
+                draft = await call("resume_review", game="test", request_id="retry1")
+                assert draft["claim"] == lease["claim"] and draft["checkpoint"] == saved["checkpoint"]
+                assert (await call("evidence_clip", claim=lease["claim"]))["cached"]
+                patch = dict(
+                    reviewer="test",
+                    origin="human",
+                    versions={},
+                    prior_submission=draft["last_submitted"],
+                    expected_checkpoint=draft["checkpoint"],
+                    evidence=clip["sha256"],
+                )
+                receipt = await call("submit_patch", claim=lease["claim"], patch=patch)
+                assert receipt == await call("submit_patch", claim=lease["claim"], patch=patch)
+                assert (await call("review_summary", game="test"))["reviewed"] == 1
+                assert "private observation" not in json.dumps(await call("review_health", game="test"))
 
     asyncio.run(run(True))
     asyncio.run(run(False))

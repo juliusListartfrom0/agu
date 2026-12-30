@@ -96,3 +96,14 @@ def test_rapidocr_reader_disables_orientation_for_seven_segment_scores():
     assert result is not None
     assert (result.left_score, result.right_score) == (21, 19)
     assert result.confidence == 0.93
+
+
+def test_board_direction_is_fixed_before_digit_pair_filtering():
+    class FixedUprightOCR:
+        def __call__(self, image, **kwargs):
+            assert kwargs.get("use_cls") is False
+            return [], []
+
+    reader = _reader([])
+    reader._ocr = FixedUprightOCR()
+    assert reader.read(np.zeros((20, 20, 3), dtype=np.uint8)) is None

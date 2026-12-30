@@ -16,7 +16,11 @@ AGU is an open-source basketball video analysis component built with Python, Fas
 
 AGU 的目标是从比赛原片中自主识别球员、动作和技术统计，并输出可审计的结构化结果。在独立自主验收中，运行时答案必须来自 AGU 自身的传统模型与本地 VLM，不能由 Codex 或人工技术统计直接注入。
 
-日常比赛复核可以在 Codex 中使用 Astra 和[篮球工作流插件](docs/codex-workflow.md)。安装 Python 3.12 的 `codex` 可选依赖，用 `scripts/build_workflow_plugin.py` 生成本机插件。也可直接运行 `agu-workflow local`。设置 BASKETBALL_MEDIA_ROOT 和 BASKETBALL_WORKFLOW_ROOT 指定原片和私有账本目录。会话中的模型判断动作与身份，AGU 负责证据、修订和统计。已解码、已审阅和独立验收分开计算。
+日常复核可在 Codex 中使用 Astra 6.3 和[篮球工作流插件](docs/codex-workflow.md)。模型结合实际收到的画面、声音与赛钟判断动作。AGU 管理原片索引、证据缓存、身份候选、修订和独立复算。已解码、已抽样、连续读帧声明与自主验收分开统计。
+
+- **本地启动**　使用项目 Python 3.12 环境和 `codex` 可选依赖，设置 `BASKETBALL_MEDIA_ROOT` 与 `BASKETBALL_WORKFLOW_ROOT`。用 `scripts/build_workflow_plugin.py` 生成本机插件，或运行 stdio 服务 `agu-workflow local`。记分牌候选另需 `ocr` 依赖。
+- **接续复核**　从 `review_summary` 定位到一个未决动作，按需取预览、连续片段或原声。用 `save_checkpoint` 保存未计分草稿，`resume_review` 恢复，`review_receipt` 核实提交。重审保留旧提交，稀疏抽样不计作连续覆盖。
+- **离线验算**　用 `score_gap_review` 定位差额，用 `export_review` 生成私有 HTML、明细表和校验清单。[只读复验命令](docs/codex-workflow.md#在只读原账本上复验)可以核对同版本参考结果。缺分、候选身份和候选上场时间不会自动转成确认统计。
 
 独立的 `agu-workflow handoff` 默认关闭。只有配置 BASKETBALL_HANDOFF_URL、BASKETBALL_HANDOFF_ENVIRONMENT、BASKETBALL_HANDOFF_TOKEN 并部署[专用服务](integrations/cloudbase/README.md)后才可交接。发布与回退需分别授权。FastAPI 不写入业务数据库。
 
@@ -822,7 +826,10 @@ AGU aims to identify players, actions, and box-score events autonomously from ra
 
 The core CLI supports Python 3.10 and later. TOML profiles use the tomli backport on Python 3.10 and the standard library on newer versions.
 
-For assisted game review, install the optional Python 3.12 `codex` extra. Build a [local Codex plugin](docs/codex-workflow.md) or run `agu-workflow local` with BASKETBALL_MEDIA_ROOT and BASKETBALL_WORKFLOW_ROOT. The session model interprets evidence. AGU manages video windows, identity revisions and deterministic statistics. Assisted reviews do not qualify as independent accuracy measurements.
+For assisted review with Astra 6.3 in Codex, install the Python 3.12 `codex` extra. Build a [local Codex plugin](docs/codex-workflow.md) or run `agu-workflow local` with `BASKETBALL_MEDIA_ROOT` and `BASKETBALL_WORKFLOW_ROOT`. The session model interprets the available images, clips and audio. AGU tracks source frames, identity revisions and the supporting evidence. The optional `ocr` extra enables scoreboard suggestions.
+
+- Start with `review_summary` and inspect one question with `next_review` or `score_gap_review`. Use `save_checkpoint` for unscored drafts. After interruption, check `review_receipt` and `resume_review` before retrying.
+- Use `export_review` for a private HTML, CSV and JSON bundle. To compare an existing ledger without modifying it, run `.venv/bin/python -B scripts/verify_workflow_copy.py GAME NEW_OUTPUT` in the configured environment. Sampled frames cannot certify full coverage. Assisted reviews stay separate from independent model evaluation.
 
 The opt-in `agu-workflow handoff` server requires BASKETBALL_HANDOFF_URL, BASKETBALL_HANDOFF_ENVIRONMENT and BASKETBALL_HANDOFF_TOKEN. The [separate operator package](integrations/cloudbase/README.md) requires deployment and explicit permission for publication and rollback. FastAPI does not publish results.
 

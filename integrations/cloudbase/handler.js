@@ -47,6 +47,8 @@ function validate(p) {
     a.independent_acceptance_passed === false &&
       a.windows > 0 &&
       a.windows === a.reviewed &&
+      (a.open_drafts ?? 0) === 0 &&
+      (a.rechecking ?? 0) === 0 &&
       a.submitted === a.windows &&
       a.issues.length === 0 &&
       a.final_gap.length === 2 &&
@@ -73,7 +75,10 @@ function validate(p) {
           r.stop > r.start &&
           r.reads.reduce((at, span) => {
             ensure(
-              span.first === at && span.stop > at && span.samples > 0 && span.samples <= span.stop - at,
+              span.first === at &&
+                Number.isSafeInteger(span.stop) &&
+                span.stop > at &&
+                span.samples === span.stop - at,
               'coverage gap'
             )
             return span.stop
@@ -121,6 +126,9 @@ function validate(p) {
         ['made', 'missed'].includes(f.outcome) && (f.kind === 'shot' ? [2, 3] : [1]).includes(f.value),
         'partial shot'
       )
+      if (f.ruling === 'cancelled') {
+        ensure(f.kind === 'free_throw' && f.outcome === 'missed', 'invalid cancelled attempt')
+      }
       if (f.outcome === 'made') c.points = (c.points || 0) + f.value
     } else {
       ensure(['assist', 'rebound', 'steal', 'block', 'turnover', 'foul'].includes(f.kind), 'unexpected event')

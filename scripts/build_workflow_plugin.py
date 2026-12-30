@@ -36,8 +36,8 @@ def build(destination: Path, media: Path, state: Path, with_handoff: bool = Fals
         }
     identity = {
         "name": NAME,
-        "version": "0.1.0",
-        "description": "Review basketball footage in Codex with a local AGU ledger.",
+        "version": "0.2.0",
+        "description": "Review basketball evidence in Codex, resume from private checkpoints and reconcile scores in AGU.",
     }
     dump(package / "plugin.json", identity)
     dump(package / ".codex-plugin/plugin.json", {**identity, "skills": "./skills/", "mcpServers": "./mcp.json"})

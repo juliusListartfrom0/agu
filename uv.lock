@@ -36,6 +36,7 @@ audio-mlx = [
 codex = [
     { name = "av", marker = "python_full_version >= '3.12'" },
     { name = "mcp", marker = "python_full_version >= '3.12'" },
+    { name = "pillow", marker = "python_full_version >= '3.12'" },
 ]
 detection-rfdetr = [
     { name = "rfdetr" },
@@ -144,6 +145,7 @@ requires-dist = [
     { name = "opencv-python", marker = "extra == 'service'", specifier = "<5" },
     { name = "opencv-python", marker = "extra == 'tracking-ultralytics'", specifier = "<5" },
     { name = "pandas", marker = "extra == 'training'" },
+    { name = "pillow", marker = "python_full_version >= '3.12' and extra == 'codex'" },
     { name = "pillow", marker = "extra == 'inference'" },
     { name = "pillow", marker = "extra == 'service'" },
     { name = "pip", marker = "extra == 'dev'", specifier = ">=26.2" },

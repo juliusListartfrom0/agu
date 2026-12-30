@@ -8,7 +8,6 @@ from typing import Any, Optional
 import cv2
 import numpy as np
 
-
 LOGGER = logging.getLogger(__name__)
 _DIGITS = re.compile(r"^\d{1,3}$")
 
@@ -31,7 +30,7 @@ class RapidOCRScoreboardReader:
         self.confidence_threshold = max(0.0, min(1.0, float(confidence_threshold)))
 
     def read(self, image_bgr: np.ndarray) -> Optional[ScoreboardOCRRead]:
-        results, _ = self._ocr(image_bgr)
+        results, _ = self._ocr(image_bgr, use_cls=False)
         if not results:
             return None
         candidates: list[dict[str, Any]] = []
@@ -59,9 +58,7 @@ class RapidOCRScoreboardReader:
             confidence = upright_confidence
             hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
             hue, saturation, value = cv2.split(hsv)
-            cyan_ratio = float(
-                (((hue >= 42) & (hue < 110)) & (saturation > 50) & (value > 120)).mean()
-            )
+            cyan_ratio = float((((hue >= 42) & (hue < 110)) & (saturation > 50) & (value > 120)).mean())
             if cyan_ratio < 0.12:
                 continue
             candidates.append(
@@ -102,9 +99,7 @@ class RapidOCRScoreboardReader:
         if best_pair is None:
             return None
         _, left, right = best_pair
-        if max(int(left["value"]), int(right["value"])) >= 30 and min(
-            int(left["value"]), int(right["value"])
-        ) < 10:
+        if max(int(left["value"]), int(right["value"])) >= 30 and min(int(left["value"]), int(right["value"])) < 10:
             return None
         confidence = min(float(left["confidence"]), float(right["confidence"]))
         return ScoreboardOCRRead(

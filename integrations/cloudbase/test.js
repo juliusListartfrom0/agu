@@ -64,7 +64,7 @@ function setup() {
           start: 0,
           stop: 10,
           disposition: 'events',
-          reads: [{ first: 0, stop: 10, samples: 8 }],
+          reads: [{ first: 0, stop: 10, samples: 10 }],
         },
       ],
       facts: [
@@ -212,4 +212,23 @@ test('a draft cannot omit a window or count events in excluded or empty footage'
   s.excluded = false
   pkg.analysis.reviews[0].disposition = 'empty'
   await assert.rejects(call('preview', await save()), /missing window/)
+})
+
+test('preview rejects sparse samples, pending drafts, rechecks and cancelled makes', async () => {
+  const { pkg, call, save } = setup()
+  const a = pkg.analysis
+  a.reviews[0].reads[0].samples = 8
+  await assert.rejects(call('preview', await save()), /coverage gap/)
+  a.reviews[0].reads = [
+    { first: 0, stop: 3, samples: 3 },
+    { first: 3, stop: 10, samples: 7 },
+  ]
+  await call('preview', await save())
+  for (const flag of ['open_drafts', 'rechecking']) {
+    a[flag] = 1
+    await assert.rejects(call('preview', await save()), /incomplete evidence/)
+    delete a[flag]
+  }
+  a.facts[0].ruling = 'cancelled'
+  await assert.rejects(call('preview', await save()), /invalid cancelled attempt/)
 })

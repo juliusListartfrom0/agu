@@ -16,6 +16,12 @@ Use this skill to select focused verification for AGU changes.
 - Analysis service, router, task manager, fusion, tracking, VLM, or video writer changes: run `pytest tests/test_hybrid_analysis.py`.
 - Cross-cutting behavior or uncertainty: run `pytest`.
 
+## Resumable review checks
+
+- Reproduce the shortest failing sequence with synthetic, variable-rate media. Test a draft before restart, a lost response after commit, stale writers, expired leases, duplicate requests, interrupted encoding and timestamp holes in audio. Compare events, history, coverage and score after each operation.
+- Exercise both missing optional OCR and conflicting reads. For changes to the shared scoreboard reader, include `.venv/bin/python -m pytest -q tests/test_scoreboard_ocr.py` with the OCR dependencies installed.
+- For an authorized real case use `scripts/verify_workflow_copy.py` in a new private destination. Never run a mutating recovery test on the original ledger. Compare full facts and counts locally. Share concise measurements, a counterexample and outstanding limitations.
+
 ## Procedure
 
 1. Identify the changed files and affected behavior.

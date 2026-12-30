@@ -61,10 +61,17 @@ class Index:
         return cls(**data)
 
 
-def inspect(path: Path, cancelled=None) -> Index:
+def inspect(path: Path, cancelled=None, *, progress=None, hash_progress=None) -> Index:
     before = fingerprint(path)
     with path.open("rb") as handle:
-        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        hasher = hashlib.sha256()
+        while chunk := handle.read(4 * 1024 * 1024):
+            if cancelled and cancelled():
+                raise InterruptedError("indexing cancelled")
+            hasher.update(chunk)
+            if hash_progress:
+                hash_progress(handle.tell())
+        digest = hasher.hexdigest()
     pts = []
     with av.open(str(path), options={"protocol_whitelist": "file"}) as container:
         stream = container.streams.video[0]
@@ -75,6 +82,8 @@ def inspect(path: Path, cancelled=None) -> Index:
             if frame.is_corrupt or frame.pts is None or (pts and frame.pts <= pts[-1]):
                 raise ValueError("corrupt frame or invalid timestamp")
             pts.append(frame.pts)
+            if progress and len(pts) % 60 == 0:
+                progress(len(pts))
             duration = frame.duration
         if not pts or (stream.frames and stream.frames != len(pts)):
             raise ValueError("incomplete video or inconsistent frame count")
@@ -88,7 +97,7 @@ def inspect(path: Path, cancelled=None) -> Index:
     return Index(digest, before, tb.numerator, tb.denominator, pts, pts[-1] + duration)
 
 
-def clip(path: Path, index: Index, start: int, end: int, folder: Path) -> dict:
+def clip(path: Path, index: Index, start: int, end: int, folder: Path, progress=None) -> dict:
     """Use source PTS as clip time base. Validate all encoded frame times before handing off."""
     if not 0 <= start < end <= len(index.pts) or index.seconds(end) - index.seconds(start) > 130:
         raise ValueError("invalid clip interval")
@@ -122,6 +131,8 @@ def clip(path: Path, index: Index, start: int, end: int, folder: Path) -> dict:
                 for packet in video.encode(frame):
                     out.mux(packet)
                 i += 1
+                if progress and ((i - start) % 30 == 0 or i == end):
+                    progress(i - start)
                 if i == end:
                     break
             if i != end:
@@ -129,7 +140,11 @@ def clip(path: Path, index: Index, start: int, end: int, folder: Path) -> dict:
             for packet in video.encode():
                 out.mux(packet)
         with av.open(name) as check:
-            times = [f.pts * f.time_base for f in check.decode(video=0)]
+            times = []
+            for f in check.decode(video=0):
+                times.append(f.pts * f.time_base)
+                if progress and len(times) % 60 == 0:
+                    progress(end - start)
         if times != [(p - first) * tb for p in index.pts[start:end]] or fingerprint(path) != index.signature:
             raise ValueError("encoded evidence failed timing validation")
         with open(name, "rb") as handle:

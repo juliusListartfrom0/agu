@@ -31,11 +31,23 @@ class Fact(BaseModel):
     continuous_from_previous: bool = False
     clock_ms: int | None = Field(None, ge=0, le=7200000)
     reason: str = Field(min_length=1, max_length=1000)
+    ruling: Literal["cancelled", "retained", "and_one", "next_attempt", "dead_ball"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def valid(self):
         if not self.reason.strip() or (self.actor and not self.team):
             raise ValueError("evidence and actor team required")
+        if self.ruling:
+            if self.ruling == "and_one":
+                if self.kind != "shot" or self.outcome != "made":
+                    raise ValueError("and_one requires a made field goal")
+            elif self.ruling == "dead_ball":
+                if self.kind not in ("shot", "free_throw") or self.outcome != "missed":
+                    raise ValueError("dead_ball requires an unsuccessful attempt")
+            elif self.kind != "free_throw" or (self.ruling == "cancelled" and self.outcome != "missed"):
+                raise ValueError("invalid free throw ruling")
         if self.kind == "shot" and self.value == 1 or self.kind == "free_throw" and self.value != 1:
             raise ValueError("invalid shot value")
         if self.kind not in ("shot", "free_throw") and (self.outcome or self.value):
@@ -83,6 +95,33 @@ class Review(BaseModel):
         return self
 
 
+def complete(review: Review, start: int, stop: int):
+    if review.origin == "historical" or review.disposition == "uncertain":
+        return False
+    cursor = start
+    for span in sorted(review.reads, key=lambda r: r.first):
+        if span.first != cursor or span.samples != span.stop - span.first:
+            return False
+        cursor = span.stop
+    return cursor == stop
+
+
+def covers(windows, source, first, last):
+    """Require both lineup observations and every intervening window to be reviewed."""
+    if first >= last:
+        return False
+    if windows is None:
+        return True
+    cursor = first
+    for start, stop in windows.get(source, []):
+        if start > cursor:
+            break
+        cursor = max(cursor, stop)
+        if cursor > last:
+            return True
+    return False
+
+
 def counts(f: Fact) -> Counter:
     c = Counter()
     if f.kind in ("shot", "free_throw"):
@@ -102,7 +141,7 @@ def counts(f: Fact) -> Counter:
     return c
 
 
-def aggregate(rows, bindings, final_score=None):
+def aggregate(rows, bindings, final_score=None, *, reviewed_windows=None):
     """Observed counts only. Missing counters are unavailable, not measured zero."""
     teams = defaultdict(Counter)
     anonymous = defaultdict(Counter)
@@ -112,6 +151,7 @@ def aggregate(rows, bindings, final_score=None):
     issues = []
     scores = []
     previous = {}
+    participants = defaultdict(set)
     seconds = Counter()
     seen = set()
     linked = set()
@@ -141,14 +181,30 @@ def aggregate(rows, bindings, final_score=None):
             k = (source, period, f.team)
             prior = previous.get(k)
             previous[k] = f
+            members = {bindings.get(f.team + "/" + a, f.team + "/" + a) for a in f.players}
+            if len(members) != 5:
+                issues.append([f.id, "duplicate_lineup_identity"])
             if prior:
                 delta = prior.clock_ms - f.clock_ms
-                if delta < 0 or (delta and (not f.continuous_from_previous or set(prior.players) != set(f.players))):
+                if delta < 0 or (
+                    delta
+                    and (
+                        not f.continuous_from_previous
+                        or not covers(reviewed_windows, source, prior.frame, f.frame)
+                        or set(prior.players) != set(f.players)
+                        or len(members) != 5
+                        or not participants[k] <= members
+                    )
+                ):
                     issues.append([f.id, "unproven_lineup_interval"])
                 elif delta:
                     for person in prior.players:
                         seconds[f.team + "/" + person] += delta
+            participants[k].clear()
             continue
+        if f.actor:
+            person = f.team + "/" + f.actor
+            participants[source, period, f.team].add(bindings.get(person, person))
         anchor = (source, f.frame, f.team, f.kind, f.actor)
         if anchor in seen:
             issues.append([f.id, "duplicate_anchor"])

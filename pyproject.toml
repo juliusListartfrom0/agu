@@ -69,6 +69,7 @@ service = [
 ]
 dev = ["fastapi", "httpx", "pytest", "ruff", "mypy", "build", "pip-audit", "pip>=26.2"]
 codex = [
+    "Pillow ; python_full_version >= '3.12'",
     "av>=19.0.2,<20 ; python_full_version >= '3.12'",
     "mcp>=1.23,<2 ; python_full_version >= '3.12'",
 ]

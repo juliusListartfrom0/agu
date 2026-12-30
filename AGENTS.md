@@ -4,9 +4,14 @@
 
 AGU is a Python basketball video analysis project. The FastAPI service lives in `app/`: `app/main.py` starts the API, `app/analysis/` contains tracking, inference, fusion, VLM review, and task orchestration, `app/models/` contains R(2+1)D model and preprocessing code, and `app/video/` writes annotated outputs. The single training entry point is `train_mac.py`; `dataset.py`, support scripts in `scripts/`, and shared helpers in `utils/` provide dataset and training utilities. Tests live in `tests/`. Example media is in `examples/`; generated outputs and large local data should stay in `dataset/`, `model_checkpoints/`, `analysis_outputs/`, and `output_videos/`.
 
-## Assisted basketball workflow
+## Codex and Astra 6.3
 
-For Codex video review follow [the workflow](docs/codex-workflow.md) and the agu-video-review, agu-stat-audit and agu-cloudbase-handoff skills. Keep session judgments separate from autonomous model evaluation. Never infer reviewed coverage from decoding or historical imports. Use anonymous actors until a binding has independent evidence. Do not publish data or enable handoff by default. Keep ledgers, media, plugin builds and credentials private. Validate with synthetic or authorized data and isolated storage. Preserve the v3 contract and retained model paths until independent comparisons support retirement.
+Start with the requested outcome and the tools available in this session. Let the model reason across observed evidence, test competing explanations and follow through to a verified result. Keep repeatable calculations, paging and job progress in AGU. Check model and tool availability separately. Never upload material when the request is local only.
+
+- For raw footage and interrupted reviews use [agu-video-review](.agents/skills/agu-video-review/SKILL.md). Start existing games with `review_summary`. Match game, rules, source digest and revision. Compare action, outcome, whistle, referee, clock and subsequent control when relevant. Label missing modalities. Inspect a decisive interval at full detail before relying on a preview.
+- For numbers, identities and readiness use [agu-stat-audit](.agents/skills/agu-stat-audit/SKILL.md). Separate candidates, evidence, player bindings, conditional estimates and independent acceptance. Never award points from a score gap, identify a player from a jersey alone or infer viewing from decoding. Verify writes by receipt and delta. Assisted evidence stays out of autonomous evaluation.
+- For authorized handoff planning use [agu-cloudbase-handoff](.agents/skills/agu-cloudbase-handoff/SKILL.md). Check the receiving project's projection rules when available. Keep the operator server off by default. Analysis or a Git push provides no authority to write drafts, publish or roll back. Keep media, identities, credentials and generated packages private.
+- For engineering changes reproduce a small failure first. Exercise both the Python boundary and the actual caller, then use [agu-test](.agents/skills/agu-test/SKILL.md) and [agu-verify](.agents/skills/agu-verify/SKILL.md). Test recovery on a copy. Preserve the v3 preprocessing contract and retained model paths until independent comparisons support retirement. Refer to the [local workflow](docs/codex-workflow.md) for CLI and tool contracts.
 
 ## Build, Test, and Development Commands
 
@@ -160,8 +165,6 @@ Copy `.env.example` to `.env` for local settings and keep secrets, generated out
    - 同一阶段任一核心指标连续 3 分钟异常触发 => 立即暂停放量并回退旧网关地址。
    - 回退路径需可在 5 分钟内切换完成，并保留 `request_id` 与 trace 日志用于对账。
 
-## Codex Harness Rules
-
 ## Codex LLM Wiki Hooks
 
 Every AGU development task must use the following two Codex hooks.
@@ -171,12 +174,12 @@ Every AGU development task must use the following two Codex hooks.
    - Read wiki entries relevant to the user request, touched modules, API contracts, model/preprocessing behavior, deployment notes, and previous task decisions.
    - Treat wiki content as project memory and context, not as a replacement for reading current code.
    - If `llm-wiki` is unavailable, record that in the working notes or final response and continue with repository-local docs.
-   - For non-trivial work, mention the wiki context source or fallback in `docs/harness/TASK-BOARD.md` or the matching task artifact.
+   - Keep task state, reasoning notes, test diaries and retrospectives in llm-wiki only. Put durable product contracts and operating instructions in the relevant repository guides.
 
 2. Post-development knowledge hook
    - After development and verification, summarize the implementation, decisions, changed files, verification commands, failures, and lessons learned.
    - Write that summary back into `llm-wiki` using the `llm-wiki` skill when it is available.
-   - If `llm-wiki` is unavailable, append a pending entry to `docs/harness/LLM-WIKI-PENDING.md` so the knowledge can be imported later.
+   - If the wiki is unavailable, say so in the response. Avoid substitute process logs in the repository.
    - Keep secrets, private paths, tokens, datasets, checkpoints, and generated outputs out of wiki summaries.
 
 ## Codex Local Runtime Hook
@@ -193,30 +196,14 @@ Use the repeatable procedure in `docs/harness/LOCAL-SERVICE-CURL-HOOK.md`. If lo
 
 Use the workflow in `docs/harness/WORKFLOW.md` for changes that affect API contracts, inference preprocessing, training behavior, configuration, output JSON/video formats, or task orchestration. Small documentation-only or narrowly scoped test changes may use the compact workflow.
 
-## Codex Session and Memory Hygiene
+## Codex session health and recovery
 
-Prevent the host memory-pressure hang diagnosed on 2026-08-20 (see
-`docs/harness/TASK-BOARD.md` TASK-0272 and wiki
-`agu-codex-memory-crash-root-cause-2026-08-20`): a single 3.79 GB Codex session
-plus 27 parallel ~210 MB duplicates of the same task, held by Codex renderers,
-froze a 16 GB machine (57.7 GB RSS, no kernel panic).
-
-- Do not open Codex with `~` as the workspace root; use a project directory so
-  session logs stay bounded and writable scope stays small.
-- Prefer scripts for large-file edits or deletes so full file contents do not
-  enter tool `changes` payloads in session logs (a single 101.5 MB tool result
-  was the main driver of the 3.79 GB session).
-- Do not re-run the same prompt in many parallel windows; reuse one session or
-  start a fresh one instead.
-- Restart Codex periodically and close idle huge sessions; a renderer holds the
-  whole conversation in memory (~4.5 GB per renderer in the incident).
-- If a session log grows beyond ~100 MB, archive it out of `~/.codex/sessions/`
-  (e.g. to `~/Codex-Session-Archive/`) so Codex stops loading it.
-
-Keep `AGENTS.md` focused on durable rules. Put repeatable procedures in repo skills under `.agents/skills/`, and put task state or project maps under `docs/harness/`.
+- Work in the project directory. Keep bulk diffs, raw logs, serialized histories and repeated frames on disk. Return bounded counts and changed IDs. Prefer one session and a durable checkpoint over duplicate runs. For long reviews save progress after each contested play or about 30–60 seconds of game content.
+- Check AGU heartbeats, lease state, receipts and optional host counters separately. A live compaction heartbeat is progress. A large log alone cannot prove a stalled request or memory exhaustion. Use `scripts/monitor_codex_memory.py --json` for read-only host diagnostics. Avoid opening historical sessions, relocating logs or terminating work as an automatic recovery step.
+- If streaming repeatedly fails without progress, pause new media, protect active writes and verify receipts. Resume from the smallest unresolved interval. If host counters are unavailable, say so. Never infer server failure or resource pressure from AGU timings alone.
 
 Do not mark implementation work complete until relevant verification has run or the reason for not running it is recorded. Prefer focused pytest runs while iterating; run broader checks when shared behavior changes.
 
-When changing public behavior, update the matching harness documentation or task board entry. In particular, API, model/preprocessing, training, configuration, and output-contract changes should leave a durable note outside the chat.
+When changing public behavior, align the README and relevant product guides with shipped API, model, training, configuration and output contracts. The wiki-only rule above applies to process notes throughout the harness.
 
 Preserve the v3 inference preprocessing contract unless training code and regression tests are updated together.

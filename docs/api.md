@@ -1,6 +1,6 @@
 # AGU API Contract
 
-The optional [Codex workflow](codex-workflow.md) runs over stdio. Its separate operator integration does not add HTTP routes to FastAPI.
+The optional [Codex workflow](codex-workflow.md) runs over stdio. Start a private review with `review_summary`, page with `review_delta` and keep unsubmitted observations in `save_checkpoint`. Resolve uncertain writes with `review_receipt` before replaying. `export_review` returns a private local path and manifest digest. These tools and the separate operator integration do not add HTTP routes to FastAPI. Assisted exports cannot satisfy autonomous evaluation.
 
 The AGU HTTP service exposes a minimal FastAPI surface for basketball video action analysis. It does not implement authentication, RBAC, API gateway behavior, grouping, player profile management, or business database writes.
 
