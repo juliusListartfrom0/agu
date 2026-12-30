@@ -697,8 +697,13 @@ def _publish_recoverable_attempt(
 
 def _rename_exclusive(source: Path, destination: Path) -> None:
     """Atomically publish without any overwrite-capable rename fallback."""
+    if sys.platform == "linux":
+        from app.analysis.task0258_v2_fs import publish_no_clobber
+
+        publish_no_clobber(source, destination)
+        return
     if sys.platform != "darwin":
-        raise RuntimeError("exclusive directory publication requires macOS renamex_np")
+        raise RuntimeError("exclusive directory publication requires renameat2 or renamex_np")
     libc = ctypes.CDLL(None, use_errno=True)
     renamex_np = libc.renamex_np
     renamex_np.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)

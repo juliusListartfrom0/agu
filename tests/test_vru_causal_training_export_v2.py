@@ -74,6 +74,7 @@ def test_v2_export_contract_is_additive() -> None:
     assert callable(export_script.main)
 
 
+@pytest.mark.local_asset(PARENT_ROOT)
 def test_parent_chain_replays_index_and_all_six_children() -> None:
     parent = _verify_parent_chain(
         parent_export_path=PARENT_ROOT / "training_export.json",
@@ -99,6 +100,7 @@ def test_parent_chain_rejects_wrong_receipt_before_read(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.local_asset(PARENT_ROOT)
 def test_parent_chain_rejects_child_content_drift(tmp_path: Path) -> None:
     for filename in (
         "hazen_candidate_bundle_v1.json",
@@ -121,6 +123,7 @@ def test_parent_chain_rejects_child_content_drift(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.local_asset(PARENT_ROOT)
 def test_parent_chain_rejects_wrong_parent_file_bytes_or_external_receipt(tmp_path: Path) -> None:
     drifted_index = tmp_path / "training_export.json"
     drifted_index.write_bytes((PARENT_ROOT / "training_export.json").read_bytes() + b"\n")
@@ -142,6 +145,7 @@ def test_parent_chain_rejects_wrong_parent_file_bytes_or_external_receipt(tmp_pa
 
 
 @pytest.mark.parametrize("mutation", ("missing", "renamed"))
+@pytest.mark.local_asset(PARENT_ROOT)
 def test_parent_chain_rejects_missing_or_renamed_child(tmp_path: Path, mutation: str) -> None:
     for filename in FROZEN_PARENT_CHILD_SHA256:
         shutil.copyfile(PARENT_ROOT / filename, tmp_path / filename)
@@ -160,6 +164,7 @@ def test_parent_chain_rejects_missing_or_renamed_child(tmp_path: Path, mutation:
         )
 
 
+@pytest.mark.local_asset(HARWOOD_ROOT)
 def test_harwood_chain_replays_source_video_and_all_jpegs() -> None:
     harwood = _verify_harwood_chain(
         harwood_selection_path=HARWOOD_ROOT / "selection.json",
@@ -211,6 +216,7 @@ def test_harwood_chain_rejects_wrong_external_receipt_before_read(
 
 
 @pytest.mark.parametrize("mutation", ("shot_negative_swap", "uncertain_to_negative"))
+@pytest.mark.local_asset(HARWOOD_ROOT)
 def test_self_resealed_harwood_label_reclassification_is_rejected(mutation: str) -> None:
     plan = json.loads((HARWOOD_ROOT / "review_plan.json").read_text(encoding="utf-8"))
     original = json.loads((HARWOOD_ROOT / "sealed_review.json").read_text(encoding="utf-8"))
@@ -247,6 +253,7 @@ def test_self_resealed_harwood_label_reclassification_is_rejected(mutation: str)
         _verify_harwood_review_partition(review=resealed, plan=plan)
 
 
+@pytest.mark.local_asset(HARWOOD_ROOT)
 def test_harwood_chain_rejects_source_video_size_and_hash_drift(tmp_path: Path) -> None:
     manifest_path = tmp_path / "source_manifest.json"
     shutil.copyfile(HARWOOD_ROOT / "source_manifest.json", manifest_path)
@@ -278,6 +285,7 @@ def test_harwood_chain_rejects_source_video_size_and_hash_drift(tmp_path: Path) 
         _verify_harwood_chain(**_harwood_chain_kwargs(source_manifest_path=manifest_path))
 
 
+@pytest.mark.local_asset(HARWOOD_ROOT)
 def test_harwood_raw_manifest_rejects_missing_changed_and_extra_jpegs(tmp_path: Path) -> None:
     raw_manifest = json.loads((HARWOOD_ROOT / "raw_frames_manifest.json").read_text(encoding="utf-8"))
     plan = json.loads((HARWOOD_ROOT / "review_plan.json").read_text(encoding="utf-8"))
@@ -321,6 +329,7 @@ def test_harwood_raw_manifest_rejects_missing_changed_and_extra_jpegs(tmp_path: 
         _verify_harwood_raw_manifest(raw_manifest, **verifier_kwargs)
 
 
+@pytest.mark.local_asset(PARENT_ROOT, HARWOOD_ROOT)
 def test_real_chain_builds_only_additive_harwood_children(tmp_path: Path) -> None:
     frozen_v1_paths = {
         "training_export.json": PARENT_ROOT / "training_export.json",

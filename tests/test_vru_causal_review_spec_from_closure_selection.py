@@ -28,6 +28,9 @@ SOURCE_MANIFEST = (
 )
 
 
+pytestmark = pytest.mark.local_asset(SOURCE_MANIFEST.parent)
+
+
 @pytest.fixture(scope="module")
 def real_selection() -> dict[str, Any]:
     return build_causal_closure_selection(

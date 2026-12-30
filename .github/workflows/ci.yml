@@ -122,7 +122,12 @@ jobs:
           enable-cache: true
       - name: Install canonical service and test environment
         run: uv sync --locked --all-extras
+      - name: Verify the shared OpenCV namespace includes contrib trackers
+        run: |
+          # Both dependencies ship cv2. Restore the locked contrib build last on a clean install.
+          uv sync --locked --all-extras --reinstall-package opencv-contrib-python-headless
+          .venv/bin/python -c "import cv2; cv2.legacy.MultiTracker_create(); cv2.legacy.TrackerCSRT_create()"
       - run: .venv/bin/python -m pip check
-      - run: .venv/bin/python -m pytest
+      - run: .venv/bin/python -m pytest --public-checkout -rs
       - run: .venv/bin/python scripts/verify_harness.py
       - run: .venv/bin/python scripts/smoke_open_source.py

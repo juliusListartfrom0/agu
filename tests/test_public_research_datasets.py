@@ -1127,6 +1127,7 @@ def test_public_research_catalog_registers_sportvu_as_trajectory_only_auxiliary(
     )
 
 
+@pytest.mark.local_asset("dataset/public_sources/nba_tracking_15_16_tiny_v1")
 def test_sportvu_tiny_manifest_and_retained_payloads_are_hash_bound() -> None:
     root = Path("dataset/public_sources/nba_tracking_15_16_tiny_v1")
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
@@ -1193,6 +1194,7 @@ def test_current_source_gate_keeps_hctv_seed_below_causal_gate() -> None:
     assert source["exhaustive_non_shot_hard_negatives"] is False
 
 
+@pytest.mark.local_asset("dataset/public_sources/wikimedia_hctv_fullgame_v1")
 def test_wikimedia_hctv_manifest_keeps_seed_offline_only() -> None:
     manifest = json.loads(
         Path("dataset/public_sources/wikimedia_hctv_fullgame_v1/manifest.json").read_text(
@@ -1278,6 +1280,7 @@ def test_current_source_gate_keeps_hctv_randolph_and_three_seed_set_below_causal
     assert three_seed["exhaustive_non_shot_hard_negatives"] is False
 
 
+@pytest.mark.local_asset("dataset/public_sources/wikimedia_hctv_randolph_v1")
 def test_wikimedia_hctv_randolph_manifest_keeps_seed_offline_only() -> None:
     manifest = json.loads(
         Path("dataset/public_sources/wikimedia_hctv_randolph_v1/manifest.json").read_text(
@@ -1311,6 +1314,7 @@ def test_current_source_gate_records_vtv_and_two_production_pair_but_denies_labe
     assert pair["exhaustive_non_shot_hard_negatives"] is False
 
 
+@pytest.mark.local_asset("dataset/public_sources/wikimedia_vtv_fullgame_v1")
 def test_wikimedia_vtv_manifest_keeps_independent_seed_offline_only() -> None:
     manifest = json.loads(
         Path("dataset/public_sources/wikimedia_vtv_fullgame_v1/manifest.json").read_text(

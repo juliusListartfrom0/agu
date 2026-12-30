@@ -396,7 +396,7 @@ def _provision_lock_identity_xattr_at(directory_fd: int, lock_name: str, leaf_id
     if sys.platform == "darwin":
         result = _FSETXATTR(directory_fd, name, buffer, len(raw), 0, 2)
     else:
-        result = _FSETXATTR(directory_fd, name, buffer, len(raw), 2)
+        result = _FSETXATTR(directory_fd, name, buffer, len(raw), os.XATTR_CREATE)
     if result == 0:
         return
     error_number = ctypes.get_errno()
@@ -648,19 +648,19 @@ def _validate_fixed_stage_name(stage_name: str) -> None:
         raise ValueError("fixed generation stage name is invalid")
 
 
-def _rename_no_clobber_darwin(staged: Path, final: Path, *, directory_fd: int) -> None:
-    """Atomic no-clobber rename via macOS ``renameatx_np(RENAME_EXCL)``.
-
-    On success the stage is gone and only ``final`` exists (no crash window).
-    On an existing target it raises ``FileExistsError`` and the stage remains.
-    """
-    # sys/stdio.h: RENAME_SECLUDE=0x1, RENAME_SWAP=0x2, RENAME_EXCL=0x4
-    RENAME_EXCL = 0x4
-    libc = ctypes.CDLL("libc.dylib", use_errno=True)
-    fn = libc.renameatx_np
+def _rename_no_clobber(staged: Path, final: Path, *, directory_fd: int) -> None:
+    """Use the native atomic exclusive rename or fail without moving either entry."""
+    if sys.platform == "darwin":
+        fn = _LIBC.renameatx_np
+        flags = 0x4  # RENAME_EXCL
+    elif sys.platform == "linux" and hasattr(_LIBC, "renameat2"):
+        fn = _LIBC.renameat2
+        flags = 0x1  # RENAME_NOREPLACE
+    else:
+        raise OSError(errno.ENOTSUP, "atomic no-clobber rename unavailable")
     fn.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
     fn.restype = ctypes.c_int
-    rc = fn(directory_fd, os.fsencode(staged.name), directory_fd, os.fsencode(final.name), RENAME_EXCL)
+    rc = fn(directory_fd, os.fsencode(staged.name), directory_fd, os.fsencode(final.name), flags)
     if rc != 0:
         err = ctypes.get_errno()
         if err == errno.EEXIST:
@@ -671,7 +671,7 @@ def _rename_no_clobber_darwin(staged: Path, final: Path, *, directory_fd: int) -
 def publish_no_clobber(staged: Path, final: Path) -> None:
     """Atomically publish ``staged`` to ``final`` without overwriting.
 
-    On macOS this is ``renameatx_np(RENAME_EXCL)`` — an atomic no-clobber
+    On macOS and Linux this uses the native atomic no-clobber
     rename: ``final`` either appears exactly once or the stage is left intact.
     On other platforms it falls back to hardlink+unlink.
     """
@@ -681,8 +681,8 @@ def publish_no_clobber(staged: Path, final: Path) -> None:
         raise ValueError("no-clobber publication requires sibling paths")
     parent_fd = _open_existing_directory_no_follow(staged.parent)
     try:
-        if sys.platform == "darwin":
-            _rename_no_clobber_darwin(staged, final, directory_fd=parent_fd)
+        if sys.platform in ("darwin", "linux"):
+            _rename_no_clobber(staged, final, directory_fd=parent_fd)
         else:
             os.link(staged.name, final.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
             os.unlink(staged.name, dir_fd=parent_fd)
@@ -761,8 +761,8 @@ def _publish_no_clobber_at(directory_fd: int, staged_name: str, final_name: str)
     """Publish two sibling names through one already-open directory FD."""
     _validate_leaf_name(staged_name)
     _validate_leaf_name(final_name)
-    if sys.platform == "darwin":
-        _rename_no_clobber_darwin(Path(staged_name), Path(final_name), directory_fd=directory_fd)
+    if sys.platform in ("darwin", "linux"):
+        _rename_no_clobber(Path(staged_name), Path(final_name), directory_fd=directory_fd)
     else:
         os.link(staged_name, final_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
         os.unlink(staged_name, dir_fd=directory_fd)
@@ -1033,7 +1033,7 @@ def _remove_directory_tree_at(
 
 def _publish_generation_directory_locked(staged: Path, final: Path) -> None:
     verify_absent(final)
-    if sys.platform != "darwin":
+    if sys.platform not in ("darwin", "linux"):
         # A portable directory rename has no no-clobber primitive. Refuse
         # the trust-boundary operation instead of silently relying on the
         # cooperative flock against an unrelated publisher.
@@ -1044,7 +1044,7 @@ def _publish_generation_directory_locked(staged: Path, final: Path) -> None:
 def _publish_generation_directory_locked_at(directory_fd: int, staged_name: str, final_name: str) -> None:
     """Publish a generation using one stable parent descriptor."""
     _verify_absent_at(directory_fd, final_name)
-    if sys.platform != "darwin":
+    if sys.platform not in ("darwin", "linux"):
         raise OSError("atomic no-clobber directory publication is unavailable on this platform")
     _publish_no_clobber_at(directory_fd, staged_name, final_name)
 

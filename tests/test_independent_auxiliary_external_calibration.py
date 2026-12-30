@@ -63,6 +63,7 @@ def test_evaluate_labeled_scores_rejects_missing_boolean_labels() -> None:
         )
 
 
+@pytest.mark.local_asset("analysis_outputs/public_research/wikimedia_hctv_hazen_randolph_vtv_pilot_annotation_v6")
 def test_sealed_external_calibration_keeps_target_labels_out_of_predictions() -> None:
     path = Path(
         "analysis_outputs/public_research/wikimedia_hctv_hazen_randolph_vtv_pilot_annotation_v6/"

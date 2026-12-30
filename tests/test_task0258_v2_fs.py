@@ -61,6 +61,17 @@ def test_publish_no_clobber(tmp_path):
     assert final.read_text() == "data"  # unchanged
 
 
+def test_exclusive_directory_rename_preserves_existing_empty_target(tmp_path):
+    stage, target = tmp_path / "stage", tmp_path / "target"
+    stage.mkdir()
+    target.mkdir()
+    original = target.stat().st_ino
+    with pytest.raises(FileExistsError):
+        publish_no_clobber(stage, target)
+    assert stage.is_dir()
+    assert target.stat().st_ino == original
+
+
 def test_atomic_write_bytes(tmp_path):
     final = tmp_path / "f.json"
     atomic_write_bytes(final, b'{"a":1}\n')

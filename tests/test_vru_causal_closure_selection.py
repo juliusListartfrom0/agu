@@ -77,6 +77,7 @@ def _all_keys(value: Any) -> set[str]:
     return set()
 
 
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_freezes_the_audited_24_centers_without_label_fields() -> None:
     artifact = _build()
 
@@ -110,6 +111,7 @@ def test_selection_freezes_the_audited_24_centers_without_label_fields() -> None
     ]
 
 
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_records_non_identifying_dedup_counts_and_excludes_smoke() -> None:
     artifact = _build()
 
@@ -125,6 +127,7 @@ def test_selection_records_non_identifying_dedup_counts_and_excludes_smoke() -> 
     assert "distinct_observation_sha256s" not in _all_keys(artifact)
 
 
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_honors_source_prior_and_temporal_quotas_without_overlap() -> None:
     artifact = _build()
 
@@ -157,6 +160,7 @@ def test_selection_honors_source_prior_and_temporal_quotas_without_overlap() -> 
             assert left["end_seconds"] <= right["start_seconds"]
 
 
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_is_deterministic_and_canonically_sealed() -> None:
     first = _build()
     second = _build()
@@ -175,6 +179,7 @@ def test_selection_is_deterministic_and_canonically_sealed() -> None:
     assert hashlib.sha256(encoded).hexdigest() == claimed
 
 
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_verifier_rejects_a_reintroduced_label_field() -> None:
     artifact = _build()
     artifact["windows"][0]["outcome"] = "made"
@@ -184,6 +189,7 @@ def test_selection_verifier_rejects_a_reintroduced_label_field() -> None:
 
 
 @pytest.mark.parametrize("location", ("top", "audit", "window"))
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_verifier_rejects_noncanonical_hidden_payloads(
     location: str,
 ) -> None:
@@ -207,6 +213,7 @@ def test_selection_verifier_rejects_noncanonical_hidden_payloads(
         verify_causal_closure_selection(artifact)
 
 
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_verifier_rejects_duplicate_physical_windows() -> None:
     artifact = _build()
     first = artifact["windows"][0]
@@ -234,6 +241,7 @@ def test_selection_verifier_rejects_duplicate_physical_windows() -> None:
 
 
 @pytest.mark.parametrize("field", ("clip_id", "source_video_filename"))
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_verifier_rejects_nested_payload_in_scalar_window_field(
     field: str,
 ) -> None:
@@ -254,6 +262,7 @@ def test_selection_verifier_rejects_nested_payload_in_scalar_window_field(
         verify_causal_closure_selection(artifact)
 
 
+@pytest.mark.local_asset(SOURCE_MANIFEST.parent)
 def test_selection_verifier_rejects_nested_payload_in_input_id() -> None:
     artifact = _build()
     artifact["inputs"][0]["input_id"] = {

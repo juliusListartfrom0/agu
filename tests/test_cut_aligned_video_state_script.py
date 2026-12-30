@@ -4,11 +4,15 @@ import copy
 import json
 from pathlib import Path
 
+import pytest
+
 from app.analysis.cut_aligned_video_state import (
     seal_cut_aligned_video_embedding_artifact,
 )
 from scripts.extract_cut_aligned_visual_state_embeddings import run_extraction
 from scripts.screen_cut_aligned_visual_state_embeddings import run_screen
+
+pytestmark = pytest.mark.local_asset("analysis_outputs/public_research/pbp_visual_state_codex_review_v1")
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_SHA = "100f7d9a07251fe133f3f1b7fc18a9b147997862e39a2ad5864eed5f96478a64"
