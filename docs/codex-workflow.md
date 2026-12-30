@@ -4,17 +4,7 @@ Codex 中的模型负责读片和解释。AGU 提供本地证据、候选、断�
 
 ## 安装本地插件
 
-需要 Python 3.12 和项目的 `.venv`。从仓库根目录运行，替换下方授权视频目录并选择新的输出目录。
-
-```bash
-uv sync --locked --extra codex --extra dev
-.venv/bin/python scripts/build_workflow_plugin.py analysis_outputs/marketplace /path/to/authorized/videos analysis_outputs/ledger
-codex plugin marketplace add "$PWD/analysis_outputs/marketplace"
-codex plugin add agu-basketball@agu-local
-codex mcp list
-```
-
-已安装模型推理等其他 extras 的开发环境用 `uv sync --locked --all-extras` 保留这些依赖。生成的市场清单绑定当前主机、解释器、代码位置和素材目录，不应提交。换机器或位置后重新生成。市场包含三个业务技能。默认只启用本地工具。升级时重新生成到新目录，更新本机市场中的插件包并再次安装。新会话检查版本、技能和工具清单。已打开会话可能仍保留旧的工具定义。
+参阅[安装、示例、升级和卸载](workflow-install.md)及[所有本地工具调用示例](workflow-tools.md)。插件 0.3.0 默认只装 `agu-video-review`、`agu-stat-audit` 和本地服务器。只有显式选择 `--with-handoff` 才加入交接 Skill 与独立服务器。使用 `--prepare-only` 可以先检查本机清单。清单含绝对路径，不得作为发行包。修改路径或升级后需重新注册并打开新会话。
 
 独立测试可以直接启动 `.venv/bin/python -B -m app.workflow.server local`。STDIO 协议使用 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)。客户端按 [Codex MCP](https://developers.openai.com/codex/mcp/) 配置。命令只读进程环境变量，避免读取其他项目的 .env。
 
@@ -38,7 +28,7 @@ codex mcp list
 | 选一个问题 | `next_review` 默认返回 5 项。按 gap、pending、scoring、identity、unassigned、distance、outcome、duplicate、relationship、rotation 或 coverage 选择。身份任务按未绑定轨迹得分排序。`note_review_task` 保存当前版本的 waiting、checked 或 open，include_deferred 可查看全部。注记不会修改得分或消除审计疑点。 |
 | 查看差异 | `review_delta` 的 facts、history、bindings、windows 支持 since，表示严格大于给定版本。facts 返回各事件最新版本，包含已撤销记录，history 含被替代的版本。可按源摘要和帧区间缩小范围。reads 提供相交的已登记、未登记或稀疏区间。issues、checkpoints、scores、timeline 与技术关系按需翻页。 |
 | 对齐牌面 | `score_gap_review` 只列累计差额变化的位置、之前与之后的读牌、区间得分和拍摄接缝。设备时钟有偏差，剪辑可改变容器日期。检查换边、计分延迟和判罚。缺分保持未归属。 |
-| 回读旧版 | `box_score` 和 `review_page` 保留兼容。全量分页先在本机脚本过滤。需要新提交的事实时优先用 `review_delta`。窗口复核可以增加提交版本而不新增事实版本。 |
+| 回读旧版 | `box_score` 和 `review_page` 保留兼容。`box_score` 仅返回当前版本内的球员代号和计入统计的绑定。排除原因仅返回是否排除。全量分页先在本机脚本过滤。需要新提交的事实时优先用 `review_delta`。窗口复核可以增加提交版本而不新增事实版本。 |
 
 分页用返回的 next 作为下一次 cursor，保持其他参数相同。每页 1–50 行，上限 32 KiB。预算按单个结构化 JSON 计算，不含 MCP 封装、文件或模型输入。游标与内容和版本绑定，变更后从摘要重新定位。连续读取缓存最近一次投影，数据库变更、租约过期或素材变化时重新核验。单行超出预算时查看本地导出。
 
@@ -46,7 +36,7 @@ codex mcp list
 
 1. `claim_window` 领取 [start,stop) 原片帧，按 source 和 start 可定向领取。返回空时检查在审租约。复核已交窗口用其 reopen_completed_claim，旧提交保持可读，重审期间不能宣布连续覆盖。到期后可重新领取。`release_window` 释放租约，保留草稿。
 2. `evidence_preview` 返回一张本地 JPEG 的路径、帧号和 PTS，可指定 1–12 帧及原图像素 [x,y,width,height]。分歧按需用 `evidence_detail` 的 video 获取至多 130 秒静音画面，audio 获取至多 30 秒 16 kHz 单声道 WAV。recorded_samples 为有音轨的半开采样区间，空洞补零供同步，不可视为已听到的沉默。原片时间以 PTS 和 time_base 为准。片内秒数加 offset_seconds 后可用 `locate_frame` 回到原片。
-3. 主窗口使用 `evidence_clip` 取静音片段和 SHA。指定 background=true 后通过 `index_status(job)` 查询心跳和进度，cancel=true 请求取消。细节片段默认后台处理。缓存按原片摘要、实际帧范围、尺寸、裁切、模式和实现版本隔离。复用前检查源文件签名、成品摘要及回执。索引时计算原片 SHA，后续签名检查不能替代独立的全文件校验。
+3. 主窗口使用 `evidence_clip` 取静音片段和 SHA。指定 background=true 后通过 `index_status(job)` 查询心跳和进度，cancel=true 请求取消。complete、failed、cancelled 是终态。失败时先核对原片和目录，不要无限轮询。细节片段默认后台处理。缓存按原片摘要、实际帧范围、尺寸、裁切、模式和实现版本隔离。复用前检查源文件签名、成品摘要及回执。索引时计算原片 SHA，后续签名检查不能替代独立的全文件校验。
 4. 每个争议动作或约 30–60 秒比赛内容 `save_checkpoint` 一次。首条 previous=0，之后传最新 checkpoint。draft 只写本批 next_frame、reviewer、note、carry、viewed、crop、listened 和 facts。分别记录实际看过的原片帧、已听的半开帧区间和未完球权。草稿上限 24 KiB，不进统计。用 `resume_review` 查最近一条或指定 checkpoint 和 request_id。若要恢复原租约，提供该窗口最新草稿的原 request_id。过期或已交后不得复用旧租约。
 5. `submit_window` 传 claim、review 和最新 expected_checkpoint。origin 如实区分 codex、human。evidence 使用该租约最后一次主片段 SHA。reads 的 first 含、stop 不含，samples 是实际读到的不同原片帧数。events 和 empty 要求无间隙、不重叠、样本数等于跨度。抽样、缺帧或证据不全用 uncertain。只在锚点所属窗口入账，重审全窗需明确保留或 void 旧事件。
 6. 对局部补读用 `submit_patch`，传 prior_submission、versions、changes、new_frames、expected_checkpoint、reviewer、origin 和 evidence。versions 须覆盖窗口内所有未撤销事件和要恢复的已撤销事件。只合并位置明确的帧，含糊的稀疏重叠会拒绝。补丁固定为 uncertain。只改一个事件时用 `revise_event` 和最新事件版本。确认球员才用 `bind_actor` 和最新比赛版本，传空解除绑定。
@@ -56,7 +46,7 @@ codex mcp list
 
 - `identity_candidates` 在本地比较最多 48 段轨迹的球衣、已确认身份和共现冲突。不会自动绑定。可选 `ocr` 依赖启用 `scoreboard_candidates`，仅取指定帧，建议裁至正放的两侧数码管。独立子进程运行 RapidOCR，小图按多个倍率比较。方向固定，冲突、缺少依赖、超时或无法识别时查原图。候选不会生成得分。已有本地检测结果并安装感知依赖时，可用 Python 函数 `app.workflow.candidates.shot_candidates` 在指定原片区间核对球筐附近的动作候选。缺少感知依赖返回 inference_extra_unavailable。
 - `review_delta` 的 links、checks、without_rebound、free_throws、sequences、rotations 用于核对技术关系、首次控制、罚球分组、推定球权和阵容。推定回合仍要对照原片。ruling 可表达 and_one、retained、next_attempt、dead_ball、cancelled。取消罚中且规则保留出手用 free_throw、missed、value=1、cancelled。规则不计出手时用 void 并说明原因。旧版自由文本不会自动编码。
-- 总出手含距离未知的投失，分区出手只计已确认的二分或三分。未知值留空。时间用赛钟毫秒。连续读帧、同原片同节、相邻五人相同、无身份或段内动作冲突且明确 continuous_from_previous 才累计 observed_lineup_ms。候选阵容输入 period_ms 和 intervals，段内 first、last 是两个观测帧，起止都含。每段有 source、start_clock_ms、end_clock_ms、home 和 away 各五个场上代号以及 evidence。时间估算和剩余缺口另列。
+- 保留重复事件和因果关系有误的记录。重复锚点只计一次。缺失父事件、跨原片关联或自己助攻自己的记录不计入助攻、抢断或盖帽。总出手含距离未知的投失，分区出手只计已确认的二分或三分。未知值留空。时间用赛钟毫秒。连续读帧、同原片同节、相邻五人相同、无身份或段内动作冲突且明确 continuous_from_previous 才累计 observed_lineup_ms。候选阵容输入 period_ms 和 intervals，段内 first、last 是两个观测帧，起止都含。每段有 source、start_clock_ms、end_clock_ms、home 和 away 各五个场上代号以及 evidence。时间估算和剩余缺口另列。
 - `export_review` 输出版本化私有 HTML、CSV、audit.json 和 SHA256SUMS，含窗口证据、覆盖区间、事件版本变化和独立复算差异。球员匿名号只在单次导出内使用。文件包含私有记录，不直接对外传输。独立复算一致只说明账目可重算。仍需核对原片完整性、覆盖、计分、身份、技术关系和时间，不能自动认定审核完成或自主模型准确率。
 
 ### 在只读原账本上复验

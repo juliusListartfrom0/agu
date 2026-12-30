@@ -26,6 +26,62 @@ jobs:
       - run: .venv/bin/python -m pytest -q tests/test_workflow*.py
       - run: node --test integrations/cloudbase/test.js
 
+  plugin-archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: "0.10.12"
+      - run: uv sync --locked --extra codex --no-install-project
+      - run: .venv/bin/python scripts/build_workflow_release.py dist/plugin
+      - run: cp tests/workflow_archive_smoke.py dist/plugin/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-source
+          path: dist/plugin/*
+          retention-days: 7
+
+  plugin-install:
+    needs: plugin-archive
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Only the portable archive is available here. No checkout or editable install.
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: "0.10.12"
+          enable-cache: false
+      - name: Check digest and exercise the extracted plugin
+        shell: bash
+        run: |
+          set -eu
+          uv venv --python 3.12 .venv
+          py=.venv/bin/python
+          if [ -f .venv/Scripts/python.exe ]; then py=.venv/Scripts/python.exe; fi
+          "$py" - <<'PY'
+          import hashlib, pathlib, zipfile
+          archive, = pathlib.Path(".").glob("*.zip")
+          expected = archive.with_suffix(".zip.sha256").read_text().split()[0]
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == expected
+          zipfile.ZipFile(archive).extractall("unpacked")
+          PY
+          uv pip install --python .venv --require-hashes -r unpacked/*/requirements.txt
+          "$py" unpacked/*/scripts/run_workflow.py doctor
+          "$py" workflow_archive_smoke.py unpacked/*
+
   framework-core:
     runs-on: ubuntu-latest
     strategy:

@@ -9,11 +9,11 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
-from mcp.server.fastmcp import FastMCP
 
 from app.config import Settings
 
 from .store import Store, key
+from .transport import WorkflowMCP
 
 FIELDS = ("points", "rebounds", "assists", "steals", "blocks")
 
@@ -22,6 +22,7 @@ def prepare(store, game, match_id, score, match_date, team_names):
     """Redact local paths and free text. Keep unobserved counters null."""
     key(match_id)
     r = store.report(game, score, detail=True)
+    r["bindings"] = {name: pid for name, pid in r["bindings"].items() if name in r["actors"]}
     rows = []
     for player, c in sorted(r["players"].items()):
         side = next(k.split("/")[0] for k, v in r["bindings"].items() if v == player)
@@ -93,7 +94,7 @@ def sync(gateway, package):
 
 
 def handoff_server(cfg: Settings):
-    server = FastMCP("AGU results handoff", log_level="WARNING")
+    server = WorkflowMCP("AGU results handoff", log_level="WARNING")
     gateway = Gateway(cfg)
     root = Path(cfg.workflow_root)
     if not (root / "review.db").is_file():

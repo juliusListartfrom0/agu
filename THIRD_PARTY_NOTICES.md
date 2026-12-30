@@ -6,6 +6,10 @@ deployers must review the exact versions and assets they use.
 
 | Component | AGU use | Upstream license/boundary | Distribution policy |
 | --- | --- | --- | --- |
+| MCP Python SDK | Local stdio protocol | MIT | Locked codex extra. No SDK binaries bundled. |
+| PyAV | Local decoding and encoding | BSD-3-Clause | Installed separately. Review FFmpeg libraries and codecs for the exact wheel or build before redistributing binaries. |
+| Pillow | Evidence previews | MIT-CMU | Locked codex extra. Keep upstream notices when redistributing. |
+| Pydantic and pydantic-settings | Validation and configuration | MIT | Installed separately with transitive dependencies pinned by uv. |
 | PyTorch / torchvision | Action and identity inference | BSD-style upstream licenses; pretrained weights can have separate terms | Optional `inference` extra; record weight origin and checksum |
 | OpenCV | Video IO, tracking helpers, face adapters | Apache-2.0 upstream; model files need separate provenance | Optional `inference` extra |
 | TransNetV2 / transnetv2-pytorch | Offline scene-transition research | MIT source and checkpoint port; verify the exact downloaded artifact | Research-only generated asset; not an AGU runtime dependency |

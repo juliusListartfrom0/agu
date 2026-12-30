@@ -129,3 +129,32 @@ def test_ocr_conflicts_abstain():
     assert run(candidate(9), candidate(8))["reason"] == "conflict"
     assert run(candidate(9), candidate(9))["display"] == [9, 2]
     assert run(None, None, None)["display"] is None
+
+
+def test_long_source_keeps_window_boundaries_after_restart(tmp_path):
+    # One hour of synthetic clock time at one frame per second, no real media.
+    raw = tmp_path / "hour.mkv"
+    with av.open(str(raw), "w") as out:
+        stream = out.add_stream("ffv1", rate=1)
+        stream.codec_context.width = stream.codec_context.height = 32
+        stream.codec_context.pix_fmt = "yuv420p"
+        for i in range(3600):
+            frame = av.VideoFrame(32, 32, format="yuv420p")
+            for plane in frame.planes:
+                plane.update(bytes([i % 256]) * plane.buffer_size)
+            frame.pts, frame.time_base = i, Fraction(1, 1)
+            for packet in stream.encode(frame):
+                out.mux(packet)
+        for packet in stream.encode():
+            out.mux(packet)
+    store = Store(tmp_path / "state", tmp_path)
+    store.create("long", "synthetic")
+    info = store.register("long", raw.name, 1, 1)
+    assert info["frames"] == 3600
+    reopened = Store(store.root, store.media)
+    assert reopened.report("long")["windows"] == 120
+    last = reopened.claim("long", source=info["source"], start=3570)
+    assert last["stop"] == 3600
+    clip = reopened.evidence(last["claim"], 0)
+    assert (clip["start_frame"], clip["end_frame"]) == (3570, 3600)
+    assert reopened.report("long")["reviewed"] == 0

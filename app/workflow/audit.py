@@ -131,7 +131,19 @@ def reconcile(report, facts, timeline):
         delta = difference
         makes = []
 
+    # Recompute eligibility from raw observations, without trusting aggregate's issue list.
+    anchors = set()
+    candidates = []
     for f in facts:
+        anchor = (f["source"], f["team"], f["kind"], f["frame"], f["actor"])
+        if f["state"] == "observed" and f["team"] and f["kind"] not in PASSIVE:
+            if anchor in anchors:
+                continue
+            anchors.add(anchor)
+        candidates.append(f)
+    links = relationships(candidates, bindings)["links"]
+    valid_children = {link["event"] for link in links}
+    for f in candidates:
         if f["state"] != "observed":
             continue
         if f["kind"] == "scoreboard":
@@ -139,6 +151,8 @@ def reconcile(report, facts, timeline):
             continue
         team = f["team"]
         if f["kind"] in PASSIVE or not team:
+            continue
+        if f["kind"] in {"assist", "steal", "block"} and f["id"] not in valid_children:
             continue
         contribution = _box(f)
         if contribution["points"]:

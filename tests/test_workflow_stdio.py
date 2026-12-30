@@ -13,8 +13,10 @@ from test_workflow import video
 
 
 def test_stdio_restart(tmp_path):
-    video(tmp_path / "a.mkv")
-    env = {**os.environ, "BASKETBALL_MEDIA_ROOT": str(tmp_path), "BASKETBALL_WORKFLOW_ROOT": str(tmp_path / "state")}
+    media = tmp_path / "media"
+    media.mkdir()
+    video(media / "a.mkv")
+    env = {**os.environ, "BASKETBALL_MEDIA_ROOT": str(media), "BASKETBALL_WORKFLOW_ROOT": str(tmp_path / "state")}
     server = mcp.StdioServerParameters(command=sys.executable, args=["-B", "-m", "app.workflow.server"], env=env)
 
     async def run(first):
@@ -46,7 +48,7 @@ def test_stdio_restart(tmp_path):
                         break
                     await asyncio.sleep(0.02)
                 assert info["frames"] == 20 and info["phase"] == "finished"
-                assert info["processed_bytes"] == (tmp_path / "a.mkv").stat().st_size
+                assert info["processed_bytes"] == (media / "a.mkv").stat().st_size
             win = (await call("claim_window", game="test"))["window"]
             assert win["start"] == (0 if first else 10)
             clip = await call("evidence_clip", claim=win["claim"])

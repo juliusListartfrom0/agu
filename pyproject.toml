@@ -75,7 +75,7 @@ codex = [
 ]
 
 [project.scripts]
-agu-workflow = "app.workflow.server:main"
+agu-workflow = "app.workflow.cli:main"
 agu = "app.cli:main"
 
 [project.entry-points."agu.plugins"]

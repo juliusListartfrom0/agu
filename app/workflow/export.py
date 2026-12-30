@@ -127,7 +127,10 @@ def _periods(snapshot):
     for period_key, counts in report["periods"].items():
         p, t = period_key.split("/")
         totals[(int(p), t)] = dict(period=int(p), team=t, **counts, assigned=0, anonymous=0, unassigned=0)
+    duplicates = {event for event, issue in report["issues"] if issue == "duplicate_anchor"}
     for f in snapshot.facts:
+        if f["id"] in duplicates:
+            continue
         if f["state"] != "observed" or f["outcome"] != "made" or not f["team"] or not f["value"]:
             continue
         k = (
@@ -199,7 +202,7 @@ def _tables(snapshot):
         "actors": actors,
         "players": players,
         "unassigned": [dict(team=k, **v) for k, v in r["unassigned"].items()],
-        "sources": r["sources"],
+        "sources": [{**row, "excluded": bool(row["excluded"])} for row in r["sources"]],
         "timeline": snapshot.timeline,
         "windows": windows,
         "reads": list(read_intervals(r["reviews"])),

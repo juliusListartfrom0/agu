@@ -155,7 +155,21 @@ def aggregate(rows, bindings, final_score=None, *, reviewed_windows=None):
     seconds = Counter()
     seen = set()
     linked = set()
-    by_id = {f.id: f for _, _, f in rows if f.state == "observed"}
+    # Children can appear before their parent. Resolve the first observation at
+    # each anchor before crediting any links, keeping all later copies for review.
+    by_id = {}
+    for source, _, f in rows:
+        if f.state != "observed" or not f.team or f.kind in {"note", "scoreboard", "lineup"}:
+            continue
+        anchor = (source, f.frame, f.team, f.kind, f.actor)
+        if anchor not in seen:
+            by_id[f.id] = (source, f)
+            seen.add(anchor)
+
+    def participant(f):
+        actor = f.team + "/" + f.actor if f.actor else None
+        return bindings.get(actor, actor)
+
     for source, period, f in rows:
         if f.state == "void":
             continue
@@ -205,16 +219,15 @@ def aggregate(rows, bindings, final_score=None, *, reviewed_windows=None):
         if f.actor:
             person = f.team + "/" + f.actor
             participants[source, period, f.team].add(bindings.get(person, person))
-        anchor = (source, f.frame, f.team, f.kind, f.actor)
-        if anchor in seen:
+        if f.id not in by_id:
             issues.append([f.id, "duplicate_anchor"])
             continue
-        seen.add(anchor)
         if f.kind in ("assist", "steal", "block"):
-            other = by_id.get(f.related)
+            parent_source, other = by_id.get(f.related, (None, None))
             valid = (
                 other
-                and other.team
+                and parent_source == source
+                and not (f.actor and participant(f) == participant(other))
                 and (
                     f.kind == "assist"
                     and other.team == f.team
@@ -237,6 +250,7 @@ def aggregate(rows, bindings, final_score=None, *, reviewed_windows=None):
                 linked.add(link)
             if not valid:
                 issues.append([f.id, "check_relationship"])
+                continue
         if f.kind in ("shot", "free_throw") and (not f.outcome or not f.value):
             issues.append([f.id, "unknown_outcome" if not f.outcome else "unknown_distance"])
         c = counts(f)

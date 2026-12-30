@@ -1,3 +1,4 @@
+# ruff: noqa: E402 -- resolve the checkout before importing app when run as a script.
 """Generate a host-local Codex marketplace, without copying credentials or private media."""
 
 import argparse
@@ -7,19 +8,27 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
+
+from app.workflow import PLUGIN_VERSION, local_roots
+
 NAME = "agu-basketball"
+LOCAL_SKILLS = ("agu-video-review", "agu-stat-audit")
+HANDOFF_SKILL = "agu-cloudbase-handoff"
 
 
 def dump(path, value):
     path.parent.mkdir(exist_ok=True, parents=True)
-    with path.open("x") as handle:
+    with path.open("x", encoding="utf-8") as handle:
         json.dump(value, handle, indent=2)
 
 
 def build(destination: Path, media: Path, state: Path, with_handoff: bool = False):
-    media = media.resolve(strict=True)
-    if not media.is_dir() or destination.exists():
-        raise ValueError("specify an existing media directory and a new destination")
+    media, state = local_roots(media, state)
+    if destination.exists() or destination.resolve().is_relative_to(media):
+        raise ValueError("specify a new destination outside the media root")
+    destination.mkdir(mode=0o700, parents=True)
     package = destination / "plugins" / NAME
     launch = {
         "command": sys.executable,
@@ -36,14 +45,16 @@ def build(destination: Path, media: Path, state: Path, with_handoff: bool = Fals
         }
     identity = {
         "name": NAME,
-        "version": "0.2.0",
+        "version": PLUGIN_VERSION,
         "description": "Review basketball evidence in Codex, resume from private checkpoints and reconcile scores in AGU.",
     }
     dump(package / "plugin.json", identity)
     dump(package / ".codex-plugin/plugin.json", {**identity, "skills": "./skills/", "mcpServers": "./mcp.json"})
     dump(package / "mcp.json", {"mcpServers": servers})
-    for skill in ["agu-video-review", "agu-stat-audit", "agu-cloudbase-handoff"]:
-        shutil.copytree(ROOT / ".agents/skills" / skill, package / "skills" / skill)
+    for skill in LOCAL_SKILLS + ((HANDOFF_SKILL,) if with_handoff else ()):
+        dest = package / "skills" / skill
+        dest.mkdir(parents=True)
+        shutil.copyfile(ROOT / ".agents/skills" / skill / "SKILL.md", dest / "SKILL.md")
     dump(
         destination / ".agents/plugins/marketplace.json",
         {
@@ -58,6 +69,7 @@ def build(destination: Path, media: Path, state: Path, with_handoff: bool = Fals
             ],
         },
     )
+    dump(destination / ".agu-managed.json", {"plugin": NAME, "version": PLUGIN_VERSION})
     return package
 
 

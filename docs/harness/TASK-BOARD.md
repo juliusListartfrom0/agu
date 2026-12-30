@@ -15,6 +15,22 @@ Update this file when a task uses the full workflow, changes public behavior, or
 - `Paused`: intentionally stopped.
 - `Blocked`: cannot proceed without user input or external state.
 
+### AGU Basketball plugin v0.3.0 · review and corrections
+
+- W6 Testing (2026-12-30). Review the candidate source, isolated install, CLI and stdio, data minimization, coverage, statistics and packaging. Context from llm-wiki `agu-codex-resumable-review` and the local preflight. Preserve the first candidate, original evidence and current user installation. No merges or publication.
+- Keep existing SQLite, MCP SDK, Codex CLI and stdlib packaging. Use separate output projections for the host, private reports and authorized draft handoff. Verify using temporary ledgers and profiles, fresh client restarts, tests and a separately rebuilt candidate.
+- [Results and verification](../workflow-review-0.3.0.md). Five initial regression cases reproduced. After fixes 84 focused Python and 8 isolated Node tests passed. Clean Linux ARM64 and macOS exercised 28/28 local tools. The loopback curl hook on 57485 passed health, readiness and completion at 100. Tested archive hashes and reproducibility. Windows and remote CI still outstanding. No live profile changes or publication.
+
+### AGU Basketball plugin v0.3.0 · local release preparation
+
+- W6 Testing (2026-12-30). Local candidate prepared. Scope covers portable source distribution, installer, diagnostics, synthetic example, tool reference and release validation. No merge, tag, remote push, deployment or publication.
+- Context from llm-wiki `agu-codex-resumable-review`, the current stdio implementation and the locked Codex extra. Baseline rejects the install command. Preserve review receipts, private state and the separate autonomous accuracy requirements.
+- Reuse Python 3.12 stdlib argparse/zipfile, uv locked dependency export, existing MIT MCP SDK, PyAV and Pillow. The Codex CLI manages its marketplace. AGU owns only path validation, local manifest generation and the explicit source inventory because neither uv nor Codex selects AGU skills or separates ledger data. No model weights. Support offline operation with preloaded dependencies, manual stdio without Codex, and missing OCR as unknown.
+- Checks on the workflow branch at fb2ca94 plus the uncommitted changes. 73 passed with `.venv/bin/python -m pytest -q tests/test_workflow*.py tests/test_cli.py tests/test_scoreboard_ocr.py tests/test_framework_foundation.py --tb=short -W error::DeprecationWarning`. Node operator tests passed 8/8 using isolated storage. Ruff, harness, public smoke including strict synthetic benchmark, pip check and diff checks passed.
+- The ZIP reproduced byte for byte, with 56 internal checksums and 36 locked cross-platform SBOM entries. The extracted archive ran on macOS ARM64 and in an isolated Linux ARM64 Python 3.12 container with only its locked requirements. A fresh stdio client listed 28 tools and read demo revision 2. Disposable Codex CLI 0.135.0 registration, uninstall and reinstall kept the ledger digest unchanged. A synthetic hour at 1 fps covered indexing and final-window extraction. This does not measure game accuracy or high-frame-rate throughput.
+- Local curl hook on loopback port 64781 returned health ok, ready ready. POST /api/v1/analysis/run with 60 frames, VLM off, no video output or segmentation, then GET /api/v1/analysis/status/{task_id} reached completed, progress 100, null error and an object result. README and API routes checked. No new HTTP fields.
+- Scope exclusions and open checks. No real-game review or autonomous acceptance. Windows x64 and Linux x64 wheel resolution passed, native Windows and remote CI remain unverified. The earlier full service CI baseline requires separate review. No Git history rewrite. Three historical MP4 paths predate this branch and were removed in a69f3a3. They are absent from the tracked tree and ZIP. Review historical distribution rights separately before promoting the repository. No private ledger, live Codex registration or cloud deployment was changed.
+
 ### TASK-0283: Integrate technical statistics, highlights, and reviewed face-gallery tooling
 
 - **Status**: Done (2026-09-19; merge-gate verification complete)

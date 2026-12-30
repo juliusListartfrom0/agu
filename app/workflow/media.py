@@ -51,7 +51,7 @@ class Index:
             start = end
 
     def save(self, path: Path):
-        with path.open("x") as handle:
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
             json.dump(asdict(self), handle, separators=(",", ":"))
 
     @classmethod
@@ -74,6 +74,8 @@ def inspect(path: Path, cancelled=None, *, progress=None, hash_progress=None) ->
         digest = hasher.hexdigest()
     pts = []
     with av.open(str(path), options={"protocol_whitelist": "file"}) as container:
+        if not container.streams.video:
+            raise ValueError("source has no video stream")
         stream = container.streams.video[0]
         stream.codec_context.options = {"err_detect": "explode"}
         for frame in container.decode(stream):

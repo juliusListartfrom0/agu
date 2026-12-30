@@ -5,12 +5,12 @@ description: Review authorized basketball footage, resume an interrupted AGU ses
 
 # 用原片复核一段比赛
 
-先确认用户要盘点、判断某个动作、续跑还是复核整场。盘点只列清单。使用用户指定的模型，按当前工具实际支持的图像、声音和本地读片能力执行。Astra 6.3 可以把多个时点和不同来源的线索放在一起判断。先确认实际收到哪些帧、哪些声音、能否对应到原片。授权仅限本地时，不向会上传文件的工具传入路径、图像、声音或身份资料。
+先确认用户要盘点、判断某个动作、续跑还是复核整场。盘点只列清单。使用用户指定的模型，按当前工具实际支持的图像、声音和本地读片能力执行。把多个时点和不同来源的线索放在一起判断。先确认实际收到哪些帧、哪些声音、能否对应到原片。授权仅限本地时，不向会上传文件的工具传入路径、图像、声音或身份资料。
 
 ## 选择起点
 
 - 已有场次先用 `review_summary` 核对 game、rules、manifest_sha256、revision、last_submission 和 latest_checkpoint。旧报告落后时从账本生成新报告。用 `resume_review` 回读一个草稿，按 previous 可回溯。请求号匹配当前草稿且租约有效时才拿回 claim。过期就按 source 和 start 重新领取，检查是否已有他人提交。不要重放整段会话或加载整批图片。
-- 新场次用 `list_media`、`create_game` 和 `index_video`，给每片唯一 ordinal，按赛钟与原片划 period。核对字节、摘要、PTS、总帧及首尾。检查同动作重编码、练习、回放和集锦，排除时写 exclude_reason。来源不全、缺原始校验值或时钟不可信时写明范围。轮询 `index_status`，重启只补未登记作业。
+- 新场次用 `list_media`、`create_game` 和 `index_video`，给每片唯一 ordinal，按赛钟与原片划 period。核对字节、摘要、PTS、总帧及首尾。检查同动作重编码、练习、回放和集锦，排除时写 exclude_reason。来源不全、缺原始校验值或时钟不可信时写明范围。轮询 `index_status`，遇到 complete、failed 或 cancelled 停止轮询。失败时检查原片和目录，重启只补未登记作业。
 - 用 `next_review` 每次取约 5 项。全场任务还要顺序补 `kind=coverage`，检查候选外时段。`claim_window` 返回空也可能因租约占用。已交窗口用 `reopen_completed_claim` 显式重审，旧版继续可查。工具缺失时先查当前插件版本，可在授权的本地进程中过滤旧版分页，保留原账本。
 
 ## 一次解决一个问题
@@ -24,4 +24,4 @@ description: Review authorized basketball footage, resume an interrupted AGU ses
 ## 中断与交付
 
 - 写入超时先用 `review_receipt` 查原 claim，再回读 `review_delta`。冲突时取新版本核对。切片失败先查心跳，不因摘要压缩或占用高就杀进程。用 `review_health` 区分作业进展和宿主信号。无宿主指标时控制每批图片和动作数量。接续只需场次、版本、草稿请求号和下一未判范围。
-- 分开报告已解码、实际抽样、满足连续读帧声明、仍未覆盖和原片缺失。每项争议给出最短可定位片段与所缺证据。按[统计复核](../agu-stat-audit/SKILL.md)复算。自主模型盲测排除旧表和会话判断。默认只在本地交付，涉及同步或发布时先按[交接技能](../agu-cloudbase-handoff/SKILL.md)核定授权。
+- 分开报告已解码、实际抽样、满足连续读帧声明、仍未覆盖和原片缺失。每项争议给出最短可定位片段与所缺证据。按[统计复核](../agu-stat-audit/SKILL.md)复算。自主模型盲测排除旧表和会话判断。默认只在本地交付，涉及同步或发布时先按可选的 `agu-cloudbase-handoff` 技能核定授权。

@@ -20,6 +20,7 @@ from app.workflow.export import export_review
 from app.workflow.intervals import CandidateMinutes
 from app.workflow.review import Snapshot
 from app.workflow.store import Store, key, one
+from app.workflow.transport import client_score
 
 
 def copy_game(state: Path, media: Path, game: str, target: Path):
@@ -72,6 +73,8 @@ def verify(state: Path, media: Path, game: str, output: Path, final_score=None, 
         store = copy_game(state, media, game, Path(scratch) / "state")
         snap = Snapshot(store, game, final_score)
         current = store.report(game, final_score)
+        if reference is not None and reference.get("identity_scope") == "revision":
+            current = client_score(current)
         diffs = (
             None
             if reference is None

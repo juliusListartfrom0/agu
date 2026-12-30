@@ -185,7 +185,8 @@ class Snapshot:
         self.issues = _issues(r, self.by_id)
         self.timeline = source_timeline(r["sources"], self.paths, self.indices)
         self.gaps, self.disagreements = reconcile(r, self.facts, self.timeline)
-        self.analysis = relationships(self.facts, r["bindings"])
+        duplicates = {event for event, issue in r["issues"] if issue == "duplicate_anchor"}
+        self.analysis = relationships([f for f in self.facts if f["id"] not in duplicates], r["bindings"])
         self.rotations, flags = rotation_checks(self.facts, r["bindings"], self.windows)
         self.analysis["checks"].extend(flags)
         self.tasks = self._tasks()
@@ -214,8 +215,9 @@ class Snapshot:
                 anchor=location(self.by_id[flag["event"]]),
                 check=flag["check"],
             )
+        duplicates = {event for event, issue in self.report["issues"] if issue == "duplicate_anchor"}
         for f in self.facts:
-            if f["state"] == "observed" and f["outcome"] == "made":
+            if f["state"] == "observed" and f["outcome"] == "made" and f["id"] not in duplicates:
                 add("scoring", f["id"], anchor=location(f), team=f["team"], actor=f["actor"], value=f["value"])
         unbound = defaultdict(list)
         for item in self.issues:
@@ -400,7 +402,11 @@ class Snapshot:
                 if row["source"] == source
                 and (
                     start is None
-                    or (row["stop"] > start if view == "reads" else row.get("frame", row.get("start")) >= start)
+                    or (
+                        row["stop"] > start
+                        if view in ("reads", "windows")
+                        else row.get("frame", row.get("start")) >= start
+                    )
                 )
                 and (stop is None or row.get("frame", row.get("start")) < stop)
             ]

@@ -10,6 +10,21 @@ AGU is an open-source basketball video analysis component built with Python, Fas
 
 <a id="中文"></a>
 
+## 篮球复核插件 · Codex plugin 0.3.0 (unreleased)
+
+[中英文安装与卸载指南 · Install and uninstall](docs/workflow-install.md) · [28 个工具与示例 · MCP examples](docs/workflow-tools.md) · [复核流程](docs/codex-workflow.md)
+
+从本分支运行以下命令可生成一份合成示例报告。首次使用需要 uv 和 Python 3.12。默认启用两个本地 Skill，第三个云端交接 Skill 仅在安装时加 `--with-handoff` 启用。插件与 Python 引擎 0.1.0 分别编号，使用同一份源码。模型由客户端提供，向模型发送画面、声音或工具结果前需确认授权。素材和状态目录不能相互包含。重复安装可复用相同配置。统计摘要用当前版本内的代号代替球员账号，私有报告仍可能包含复核备注。
+
+```sh
+uv sync --locked --inexact --extra codex
+.venv/bin/python scripts/run_workflow.py doctor
+.venv/bin/python scripts/run_workflow.py demo analysis_outputs/first-demo
+.venv/bin/python scripts/run_workflow.py install --media "/path/to/footage" --state "/path/to/private-state"
+```
+
+Try the synthetic report before registering a private marketplace. Replace the paths with separate directories. Open a new Codex session after installation. The local server needs neither FastAPI nor model weights. The host may send selected evidence to a remote model.
+
 ## 中文
 
 ### 1. 项目定位

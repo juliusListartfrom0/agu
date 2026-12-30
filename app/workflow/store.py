@@ -63,6 +63,12 @@ class Store:
         self.root = root.resolve()
         self.media = media.resolve(strict=True)
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        database = self.root / "review.db"
+        try:
+            database.touch(mode=0o600, exist_ok=False)
+        except FileExistsError:
+            if database.is_symlink() or not database.is_file():
+                raise ValueError("expected a local review database")
         with self.connect() as db:
             db.executescript(DDL)
 
@@ -439,7 +445,8 @@ class Store:
             one(db, "SELECT * FROM games WHERE game=?", game)
             if history:
                 rows = db.execute(
-                    "SELECT * FROM events WHERE game=? ORDER BY version,id LIMIT 51 OFFSET ?", (game, offset)
+                    "SELECT game,id,version,sha,start,body FROM events WHERE game=? ORDER BY version,id LIMIT 51 OFFSET ?",
+                    (game, offset),
                 )
             else:
                 rows = db.execute(
@@ -462,7 +469,8 @@ class Store:
                     item["fact"] = body
                 else:
                     if not item["completed"]:
-                        item.pop("claim")
+                        for field in ("claim", "receipt", "expires"):
+                            item.pop(field, None)
                     item["status"] = body.get("disposition", "unreviewed")
                     if any(r["stop"] - r["first"] != r["samples"] for r in body.get("reads", [])):
                         item["status"] = "uncertain"

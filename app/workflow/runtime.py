@@ -147,6 +147,14 @@ class Runtime:
             if future.cancelled() or (future.done() and isinstance(future.exception(), InterruptedError)):
                 return {"status": "cancelled", **state}
             if future.done():
+                error = future.exception()
+                if error is not None:
+                    reason = (
+                        str(error)
+                        if type(error) is ValueError
+                        else "Check the source, output directory and job inputs."
+                    )
+                    return {**state, "status": "failed", "error": reason}
                 return {"status": "complete", **state, **future.result()}
             status = "cancelling" if flag.is_set() else "running" if future.running() else "queued"
             return {"status": status, **state}

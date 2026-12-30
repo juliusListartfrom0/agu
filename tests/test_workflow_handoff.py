@@ -62,11 +62,18 @@ def test_private_sync(tmp_path):
 
 
 def test_local_package(tmp_path):
-    root = build(tmp_path / "market", tmp_path, tmp_path / "state")
+    media = tmp_path / "media"
+    media.mkdir()
+    root = build(tmp_path / "market", media, tmp_path / "state")
     servers = json.loads((root / "mcp.json").read_text())["mcpServers"]
     assert list(servers) == ["agu-local"]
     assert Path(servers["agu-local"]["args"][1]).exists()
-    assert len(list((root / "skills").glob("*/SKILL.md"))) == 3
+    assert {p.parent.name for p in (root / "skills").glob("*/SKILL.md")} == {"agu-video-review", "agu-stat-audit"}
+    opted = build(tmp_path / "opted", media, tmp_path / "state", with_handoff=True)
+    cfg = json.loads((opted / "mcp.json").read_text())["mcpServers"]
+    assert set(cfg) == {"agu-local", "agu-handoff"}
+    assert "BASKETBALL_MEDIA_ROOT" not in cfg["agu-handoff"]["env"]
+    assert (opted / "skills/agu-cloudbase-handoff/SKILL.md").is_file()
 
 
 def test_python_draft_round_trip_through_node_adapter(tmp_path):

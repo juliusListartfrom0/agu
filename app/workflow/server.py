@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any
-
-from mcp.server.fastmcp import FastMCP
 
 from app.config import Settings
 
+from . import local_roots
 from .facts import Fact, Review, Team
 from .media import inspect
 from .runtime import Runtime
 from .store import Store
 from .tools import register_review_tools
+from .transport import WorkflowMCP, client_score
 
 
 def local_server(store: Store):
@@ -30,7 +28,7 @@ def local_server(store: Store):
         finally:
             runtime.close()
 
-    class LocalMCP(FastMCP):
+    class LocalMCP(WorkflowMCP):
         async def call_tool(self, name, arguments):
             started = time.monotonic()
             result = None
@@ -74,7 +72,8 @@ def local_server(store: Store):
                 hash_progress=lambda n: progress(0, phase="hashing", processed_bytes=n),
             )
             progress(len(idx.pts), phase="registering")
-            return store.register(game, path, period, ordinal, window_seconds, exclude_reason, verified=idx)
+            result = store.register(game, path, period, ordinal, window_seconds, exclude_reason, verified=idx)
+            return {**result, "excluded": bool(result["excluded"])}
 
         return runtime.submit("index_video", run)
 
@@ -140,28 +139,31 @@ def local_server(store: Store):
 
     @mcp.tool()
     def box_score(game: str, final_score: list[int] | None = None) -> dict[str, Any]:
-        """Recompute observed counts, minutes evidence and score differences. No write or acceptance."""
-        return store.report(game, final_score)
+        """Recompute observed counts, minutes evidence and score differences. Player labels are local to this revision. No write or acceptance."""
+        return client_score(store.report(game, final_score))
 
     register_review_tools(mcp, store, runtime)
     return mcp
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("local", "handoff"), default="local", nargs="?")
-    args = parser.parse_args()
+def serve(mode: str):
     cfg = Settings(_env_file=None)
-    root = Path(cfg.workflow_root)
-    if args.mode == "local":
-        if not cfg.media_root:
-            parser.error("set BASKETBALL_MEDIA_ROOT to the authorized directory")
-        server = local_server(Store(root, Path(cfg.media_root)))
-    else:
+    if mode == "local":
+        media, state = local_roots(cfg.media_root, cfg.workflow_root)
+        server = local_server(Store(state, media))
+    elif mode == "handoff":
         from .handoff import handoff_server
 
         server = handoff_server(cfg)
+    else:
+        raise ValueError("unknown server mode")
     server.run(transport="stdio")
+
+
+def main():
+    from .cli import main as run
+
+    run()
 
 
 if __name__ == "__main__":
