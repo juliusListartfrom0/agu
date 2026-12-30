@@ -35,7 +35,7 @@
 - Local service on port 8876 returned `ok` and `ready`; task
   `a4dcbf1b0da14dd496b2cf97b53877f5` completed at 100%.
 - The repository contains the YuNet and SFace model assets but no legitimate
-  benchmark-disjoint annotated face list for the 20260128 players. The existing
+  benchmark-disjoint annotated face list for the Game A players. The existing
   team PNGs contain only statistics. No complete-game identity or six-stat
   accuracy claim is made until independent enrollment photos are provided.
 

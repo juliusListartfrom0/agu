@@ -38,9 +38,9 @@ The inference command may read only declared raw video files and versioned model
 
 ## Available validation assets
 
-- Game A: six raw MOV files in `20260128_原片`; complete exported reference package in `20260128_早鸟jq3`.
+- Game A: six raw MOV files in `game-a-raw`; complete exported reference package in `game-a-reference`.
 - Game B: `第一节.mov`; 17 manually labeled events and ten-player roster. This is a one-quarter, partial-category benchmark, not yet a complete second-game truth set.
-- Nine `2026-07-04` MOV files have scoreboard validation but no complete player event truth, so they are calibration/smoke assets only.
+- Nine development MOV files have scoreboard validation but no complete player event truth, so they are calibration/smoke assets only.
 
 ## Non-scope
 

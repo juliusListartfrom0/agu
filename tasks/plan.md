@@ -874,7 +874,7 @@ explicit terms and a verifiable file manifest.
       decode all files with ffprobe; inspect contact sheets for shot/background content.
 - [x] Reject import: no README, license, card, source-game provenance, frame-level causal labels,
       or exhaustive non-shot hard negatives; folder paths also leak labels.
-- [x] Move the sample to `/Users/ppt/.Trash/agu-nus-basketball-20260807`; retain only
+- [x] Move the sample to `$HOME/.Trash/agu-nus-basketball-20260807`; retain only
       `analysis_outputs/public_research/nus_basketball_detection_audit_v1.json` and the 56-source
       fail-closed catalog entry (internal SHA
       `f947fb5c702aa36de6ec631ddd5fca32efb63f6435e893860f85885e0cbc94ca`).

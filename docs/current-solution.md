@@ -3445,7 +3445,7 @@ runtime 行为、AGU checkpoint、Qwen3-VL-2B/EBQwen 研究权重、`.venv` 或�
 
 该 revision 没有 README、许可证标签、数据卡、LICENSE、源比赛标识或底层媒体再分发授权；
 目录名直接暴露类别，且没有帧级离手/篮筐接触/命中结果、球–手–篮筐标注或穷举非球 hard
-negatives。12 段样本审计后已移至 `/Users/ppt/.Trash/agu-nus-basketball-20260807`，只保留
+negatives。12 段样本审计后已移至 `$HOME/.Trash/agu-nus-basketball-20260807`，只保留
 `analysis_outputs/public_research/nus_basketball_detection_audit_v1.json`（artifact SHA
 `b10767fc5dee4d7122640705247cb50760e7db6dff3066ce74691df4f0f3d6b9`）。候选仅作目录级
 参考，`runtime_consumable=false`、`training_media_eligible=false`，未改 runtime、默认模型、

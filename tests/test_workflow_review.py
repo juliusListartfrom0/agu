@@ -140,9 +140,27 @@ def test_unrecognized_market_never_removed(tmp_path, monkeypatch):
 def test_archive_rejects_host_configuration():
     from scripts.build_workflow_release import validate_public_inputs
 
-    for data in (b"export BASKETBALL_HANDOFF_TOKEN=fixture", b"/Users/sample/recordings", b"file:///tmp/sample"):
+    for data in (b"export BASKETBALL_HANDOFF_TOKEN=fixture", b"/Users/" + b"sample/recordings", b"file:///tmp/sample"):
         with pytest.raises(ValueError) as error:
             validate_public_inputs({"README.md": data, "requirements.txt": b""})
         assert data.decode() not in str(error.value)
     with pytest.raises(ValueError, match="pinned"):
         validate_public_inputs({"requirements.txt": b"unlocked-package"})
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("analysis.ipynb", b"{}"),
+        ("demo.MP4", b"sample"),
+        ("README.md", b"data:video/" + b"mp4;base64,AAAA"),
+        ("report.json", b'{"image/' + b'png": ["AAAA"]}'),
+        ("notes.txt", b"binary\0payload"),
+        ("highlight_test_players.json", b"[]"),
+    ],
+)
+def test_release_rejects_unreviewed_media_and_private_rosters(name, content):
+    from scripts.build_workflow_release import validate_public_inputs
+
+    with pytest.raises(ValueError):
+        validate_public_inputs({name: content, "requirements.txt": b""})

@@ -14,7 +14,7 @@ The repository contains:
 - Public examples under `examples/`.
 - Docker and dependency files for self-hosted deployment.
 
-The repository does not contain:
+The current candidate source tree excludes the following. Older Git revisions retain media and identifying information. See the [v0.3.0 preflight and unresolved rights review](workflow-preflight-0.3.0.md) before distribution.
 
 - Private basketball videos.
 - Private production outputs.

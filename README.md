@@ -123,7 +123,7 @@ Ultralytics 的 AGPL/商业许可需要部署方自行确认。仓库不绑定�
 
 ### 5. 快速开始
 
-AGU 本地开发与服务固定使用 Python 3.12 的 `.venv`。模型权重、数据集和比赛视频不包含在仓库中。
+AGU 本地开发与服务固定使用 Python 3.12 的 `.venv`。当前候选源码树不含模型权重、数据集或比赛视频。旧 Git 记录仍有媒体和个人信息，详见[发布前验收](docs/workflow-preflight-0.3.0.md)。
 
 ```bash
 git clone <repository-url>
@@ -133,6 +133,10 @@ source .venv/bin/activate
 uv sync --locked --all-extras
 cp .env.example .env
 ```
+
+如全量安装后缺少 OpenCV 跟踪器，运行 `uv sync --locked --all-extras --reinstall-package opencv-contrib-python-headless` 恢复共享的 cv2 模块。服务启动需要另行准备[本地权重](docs/checkpoints.md)。
+
+公开检出可运行 `.venv/bin/python -m pytest --public-checkout -rs` 查看缺少哪些本地资产。完整回归使用默认 pytest。两个真实集锦诊断测试使用 `BASKETBALL_REAL_MATCH_DATA_DIR` 和 `BASKETBALL_REAL_MATCH_RAW_VIDEOS_DIR`。在前者指向的私有目录中用 `highlight_test_players.json` 保存事先选定的四个不同球员编号组成的 JSON 数组，首项用于分镜检查。编号必须与队伍目录中的 `highlight_<编号>.mov` 对应。请勿提交名单或录像。
 
 启动服务：
 
@@ -398,7 +402,7 @@ rights/consent ledger 和 held-out 门禁。
   --candidate-review analysis_outputs/task0274/candidate-review.json \
   --decisions analysis_outputs/task0274/candidate-decisions.sealed.json \
   --roster analysis_outputs/task0274/face-display-roster.json \
-  --video "/Users/ppt/Movies/2026-07-04 150151.mov" \
+  --video "$HOME/Movies/game.mov" \
   --detector-model /absolute/path/to/face_detection_yunet.onnx \
   --recognizer-model /absolute/path/to/face_recognition_sface.onnx \
   --output analysis_outputs/task0274/face-gallery-review-v2.json
@@ -412,7 +416,7 @@ rights/consent ledger 和 held-out 门禁。
   --analysis-status analysis_outputs/task0274/first-pass-status.json \
   --review-gallery analysis_outputs/task0274/face-gallery-review-v2.json \
   --roster analysis_outputs/task0274/face-display-roster.json \
-  --video "/Users/ppt/Movies/2026-07-04 150151.mov" \
+  --video "$HOME/Movies/game.mov" \
   --output analysis_outputs/task0274/second-pass-review-report.json
 ```
 

@@ -98,7 +98,7 @@ dataset/
 # Local untracked files and model weights
 *.pt
 analysis_output.json
-examples/adam.mp4
+highlight_test_players.json
 
 # Local environment variants and secrets
 .env.*

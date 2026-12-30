@@ -20,6 +20,7 @@ from app.workflow import PLUGIN_VERSION
 from app.workflow.server import local_server
 from app.workflow.store import Store
 from scripts.build_workflow_plugin import HANDOFF_SKILL, LOCAL_SKILLS, NAME
+from scripts.check_public_tree import check_source
 
 BASE = f"{NAME}-{PLUGIN_VERSION}"
 # Never walk the checkout, a local marketplace, the user's home or the media directory.
@@ -66,6 +67,7 @@ def schemas():
 def validate_public_inputs(files):
     """Catch local configuration pasted into otherwise allowed source or generated metadata."""
     for name, content in files.items():
+        check_source(name, content)
         if any(
             marker in content for marker in (str(ROOT).encode(), b"/Users/", b"/Volumes/", b"/home/", b"file://")
         ) or re.search(rb"(?i)[a-z]:[\\/]users[\\/]", content):

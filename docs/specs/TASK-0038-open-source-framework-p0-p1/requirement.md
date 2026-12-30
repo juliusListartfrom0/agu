@@ -43,7 +43,7 @@ and identity behavior, and the v3 inference preprocessing contract.
 
 ## Context
 
-Read `/Users/ppt/wiki/queries/agu-ground-truth-baseline-evaluator-2026-07-02.md`,
+Read `$HOME/wiki/queries/agu-ground-truth-baseline-evaluator-2026-07-02.md`,
 especially the open-source cleanup, CLI roadmap, and nine-MOV generalization
 entries. The repository-local open-source assessment and extension docs were
 also reviewed. Current uncommitted nine-MOV changes are user work and must be

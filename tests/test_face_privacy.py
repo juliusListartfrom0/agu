@@ -79,8 +79,8 @@ def test_retention_policy_rejects_unsafe_deletion_path() -> None:
 
 def test_log_redaction_removes_sensitive_values() -> None:
     message = (
-        "video=/Users/ppt/Movies/game.mov face_embedding=[0.1,0.2] "
-        "gallery_display_name=Robert source_path=/private/input.jpg"
+        "video=/opt/fixture/Movies/game.mov face_embedding=[0.1,0.2] "
+        "gallery_display_name=FixturePlayer source_path=/private/input.jpg"
     )
 
     redacted = redact_face_identity_log_message(message)
@@ -88,7 +88,7 @@ def test_log_redaction_removes_sensitive_values() -> None:
     assert "game.mov" not in redacted
     assert "0.1" not in redacted
     assert "0.2" not in redacted
-    assert "Robert" not in redacted
+    assert "FixturePlayer" not in redacted
     assert "input.jpg" not in redacted
     assert "<redacted>" in redacted
 

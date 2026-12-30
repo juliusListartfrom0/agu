@@ -148,7 +148,7 @@ gallery for this held-out benchmark.
 ## Distributed target-video feature coverage (2026-08-23)
 
 Using the supplied 805-second MOV, AGU was run with the explicit
-`BASKETBALL_ALLOWED_VIDEO_ROOTS=/Users/ppt/Movies` policy,
+`BASKETBALL_ALLOWED_VIDEO_ROOTS=$HOME/Movies` policy,
 `facenet_pytorch`, CPU, VLM off, `tracking_fps=6`, `vid_stride=4`, and at most
 180 processed frames per request. Four separated windows completed without
 errors:

@@ -11,8 +11,8 @@ def test_parse_process_table_keeps_codex_processes_and_ignores_test_processes():
     output = "\n".join(
         [
             "101 1048576 00:01 /Applications/ChatGPT.app/Codex Framework/Codex (Renderer) --type=renderer",
-            "102 2048 00:01 /Users/ppt/projects/agu/.venv/bin/pytest -q",
-            "103 4096 00:01 /Users/ppt/projects/agu/scripts/monitor_codex_memory.py --json",
+            "102 2048 00:01 /opt/fixture/projects/agu/.venv/bin/pytest -q",
+            "103 4096 00:01 /opt/fixture/projects/agu/scripts/monitor_codex_memory.py --json",
         ]
     )
 

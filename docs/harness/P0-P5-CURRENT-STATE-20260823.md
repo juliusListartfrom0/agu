@@ -47,7 +47,7 @@ boundary between local diagnostics and externally authenticated proof.
 ## Supplied target-video local VLM replay — 2026-08-23
 
 The full local task `06305e48de8b4a458f5b75e0c2fb120a` completed against
-`/Users/ppt/Movies/2026-07-04 150151.mov` using the installed Ollama
+`$HOME/Movies/game.mov` using the installed Ollama
 `qwen3-vl:2b` model. It processed `30` overlapped segments covering `805.3s`
 in `1966.4s`, returned `540` segment-level player tracks, and emitted `15`
 rank-1 owner-matched event candidates: `5` block, `5` rebound, and `5` steal.
@@ -193,7 +193,7 @@ memory check before continuing.
 ## Local API smoke — 2026-08-23
 
 The canonical local FastAPI hook was rerun with the documented `vlm_mode=off`
-field and a two-frame `examples/adam.mp4` request. An invalid
+field and a two-frame local example request. An invalid
 `vlm_mode=disabled` request returned HTTP 422 before task creation:
 
 ```text

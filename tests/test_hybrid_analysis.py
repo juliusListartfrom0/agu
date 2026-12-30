@@ -1931,11 +1931,11 @@ class HybridAnalysisTest(unittest.TestCase):
         from app.analysis.router import _video_path_is_allowed
         from app.config import Settings
 
-        settings = Settings(allowed_video_roots="/Users/example/Movies,/mnt/videos")
+        settings = Settings(allowed_video_roots="/opt/fixture/Movies,/mnt/videos")
 
-        self.assertTrue(_video_path_is_allowed("/Users/example/Movies/game.mov", settings))
+        self.assertTrue(_video_path_is_allowed("/opt/fixture/Movies/game.mov", settings))
         self.assertTrue(_video_path_is_allowed("/mnt/videos/game.mov", settings))
-        self.assertFalse(_video_path_is_allowed("/Users/example/Documents/game.mov", settings))
+        self.assertFalse(_video_path_is_allowed("/opt/fixture/Documents/game.mov", settings))
 
     def test_temporal_smoothing_non_contiguous_indices(self):
         records = [

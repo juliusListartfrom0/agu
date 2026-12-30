@@ -155,7 +155,7 @@
   detections and stores its evidence in the candidate bundle.
 - Fusing open-vocabulary ball/rim observations with specialist ball detection,
   COCO player tracking, pose and ReID yielded seven shot candidates in the
-  150151 120--240-second window. Codex accepted only green 35's drive/release
+  clip-01 120--240-second window. Codex accepted only green 35's drive/release
   and black 13's jump/release. A duplicated #16 action, merged identities,
   delayed rim contacts and incomplete release tracks were rejected.
 - Sealed training manifest v6 binds nine annotation files from seven
@@ -452,12 +452,12 @@
 
 2026-07-19 action-owner label audit and independent acceptance:
 
-- Candidate crop sheets proved that the old 151732 P03 label followed black
+- Candidate crop sheets proved that the old clip-02 P03 label followed black
   number 527 in the foreground; AGU candidate P04, white number 0, visibly
   lifts, jumps and releases. A bounded superseding label covers frames
   3334--3350. The older file remains immutable audit evidence but is excluded
-  from training. The older 153430 duplicate action is also excluded. The
-  separate 160824 white-number-13 label was visually re-audited and retained.
+  from training. The older clip-03 duplicate action is also excluded. The
+  separate clip-05 white-number-13 label was visually re-audited and retained.
 - Manifest v11 seals 16 actions from eight non-acceptance videos and retains
   `benchmark_overlap=false`. Kinetics-400 R(2+1)D embeddings were extracted by
   a reusable, training-only adapter, but embedding-only and fused experiments

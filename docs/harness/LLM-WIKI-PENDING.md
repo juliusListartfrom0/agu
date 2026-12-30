@@ -13,12 +13,12 @@ Each pending entry should be imported into `llm-wiki` later, then removed or mar
 - Key decisions: use `llm-wiki` before development for context and after verification for knowledge writeback; if unavailable, queue summaries in this file.
 - Verification: `python scripts/verify_harness.py` passed.
 - Status: imported/installed follow-up completed on 2026-06-17.
-- Notes: `llm-wiki` is now installed globally at `/Users/ppt/.codex/skills/llm-wiki` from the Hermes Agent skill at `/Users/ppt/.hermes/skills/research/llm-wiki`; Codex config includes `WIKI_PATH=/Users/ppt/Projects/wiki` to match the Hermes daily review job.
+- Notes: `llm-wiki` is now installed globally at `$HOME/.codex/skills/llm-wiki` from the Hermes Agent skill at `$HOME/.hermes/skills/research/llm-wiki`; Codex config includes `WIKI_PATH=$HOME/Projects/wiki` to match the Hermes daily review job.
 
 ### 2026-09-16 / 2026-09-19 - TASK-0279: Real Match Reconciliation & Local MLX VLM Diagnostic
 - Objective: Exercise AGU's box-score ledger and local reviewer on reviewed real-match rows and clips. The detail CSV supplies the candidate events, so this is a ground-truth-seeded diagnostic, not independent video-recognition accuracy.
 - Changed files:
-  - `app/analysis/box_score/vlm_auditor.py`: Implemented `MLXOfficialEventReviewer` with Apple Silicon Metal acceleration (`mlx_vlm`) using `/Volumes/ORICO/models/modelscope/Qwen3-VL-4B-Instruct-4bit`, fusing physical kinematic trajectory observables with visual reasoning.
+  - `app/analysis/box_score/vlm_auditor.py`: Implemented `MLXOfficialEventReviewer` with Apple Silicon Metal acceleration (`mlx_vlm`) using `<model-root>/modelscope/Qwen3-VL-4B-Instruct-4bit`, fusing physical kinematic trajectory observables with visual reasoning.
   - `app/analysis/box_score/engine.py`: Added `fps`, `player_id_map`, and `team_id_map` kwargs to `generate_box_score`.
   - `app/analysis/schemas.py` & `app/analysis/box_score/ledger.py`: Added `blocked_shots` (被盖帽) tracking and schema field in `OfficialPlayerBoxScoreResponse`.
   - `app/config.py` & `.env.example`: Added `BASKETBALL_BOX_SCORE_VLM_BACKEND` and `BASKETBALL_MLX_VLM_MODEL_PATH`.
@@ -54,8 +54,8 @@ Each pending entry should be imported into `llm-wiki` later, then removed or mar
   - 2026-09-19 boundary correction: `independent_accuracy_claim=false`, `formal_accuracy_gate_passed=false`; independent video-produced candidates remain required.
 
 ### 2026-09-17 / 2026-09-19 - TASK-0281: Player Highlight Face Gallery Generation & Match Video Verification
-- Status: imported into `/Users/ppt/wiki/queries/agu-roadmap-and-stage1-face-identity-2026-08-29.md` on 2026-09-19 after AGY remediation and independent Codex verification.
-- Objective: Using player highlight videos (`highlight_<player>.mov`) in `/Volumes/ORICO/agu-test-videos/20260128_早鸟jq3/`, construct a multi-prototype face gallery for match players, and conduct face recognition evaluation.
+- Status: imported into `$HOME/wiki/queries/agu-roadmap-and-stage1-face-identity-2026-08-29.md` on 2026-09-19 after AGY remediation and independent Codex verification.
+- Objective: Using player highlight videos (`highlight_<player>.mov`) in `<private-match-dir>/`, construct a multi-prototype face gallery for match players, and conduct face recognition evaluation.
 - Changed files:
   - `app/analysis/face_gallery_builder.py`: Implemented `PlayerHighlightFaceExtractor` and `HighlightFaceGalleryBuilder`. Following code review: defaulted to same-event review diagnostic (`benchmark_disjoint=false`, `review_only=true`, `runtime_consumable=false`, `source_role="target_video_review_only"`), bound real SHA-256 for all source video files (no path string hashing), and rejected duplicate crop content hashes (no salted hashes).
   - `scripts/evaluate_match_face_recognition.py`: Implemented `MatchVideoFaceEvaluator`. Following code review: removed circular prototype-based query filtering/label generation, reused `app.analysis.face_gallery_evaluation` contract, enforced independent sealed heldout query manifests, and implemented fail-closed CLI requiring explicit inputs.

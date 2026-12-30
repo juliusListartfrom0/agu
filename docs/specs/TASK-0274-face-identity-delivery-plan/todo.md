@@ -2,7 +2,7 @@
 
 ## P0：数据与安全边界
 
-- [x] 已将更新标注图结构化为 17 个可登记唯一 `person_id`，并记录 `face-008=hand_not_person` 排除证据；Jacky/Daoyu/球星/科比/凯皇按用户补充位置入库，状态仍保留 `needs_review`。
+- [x] 已将更新标注图结构化为 17 个可登记唯一 `person_id`，并记录 `face-008=hand_not_person` 排除证据；五条记录按用户补充位置入库，状态仍保留 `needs_review`。
 - [ ] 确认每名球员的 `person_id`、display name、team/号码和授权/同意记录。
 - [x] 已以合影建立 `single_image_bootstrap` 首版 gallery；17 个可登记 crop 均有 SHA-256，手部误检不入库。该 gallery 明确为 review-only，后续仍需每人 5–10 个独立补充样本。
 - [ ] 建立登记集、目标视频、正式 held-out query 的来源隔离。
@@ -17,7 +17,7 @@
 ## P2：真实视频识别
 
 - [x] 使用 `BASKETBALL_FACE_GALLERY_PATH` 启用分段长视频识别。
-- [x] 对 `/Users/ppt/Movies/2026-07-04 150151.mov` 执行严格首遍：只用合影 gallery，不回灌视频样本。
+- [x] 对 `$HOME/Movies/game.mov` 执行严格首遍：只用合影 gallery，不回灌视频样本。
 - [x] 输出 direct match、anchor propagation、unknown 三类结果；本轮 direct feature 8 条、anchor propagation 0 条，其他保持匿名或拒识。
 - [x] 生成按球员的时间区间、置信度、框和拒识原因报告；报告只保留审计字段，不含 face embedding。
 - [x] 生成匿名候选复核报告；当前 96 条拒识特征形成 15 个候选姓名组，仍标记 `review_only=true`，不自动晋升身份。
@@ -45,7 +45,7 @@
 ## 本轮首遍结果
 
 - 任务：`ae10fb92344a4713b6bb1a479d90cd58`，30 段、805.29 秒，运行约 491 秒。
-- 直接命中：`Robert` 1 个时段、`高神` 4 个时段、`凯皇` 3 个时段；其余 14 名登记人本轮没有高质量直接人脸证据。
+- 直接命中三名登记人，共 8 个时段；其余 14 名登记人本轮没有高质量直接人脸证据。
 - 图库状态：17 人、`single_image_bootstrap`、`review_only=true`；`face-008` 手部误检继续排除。
 - 证据文件：`analysis_outputs/task0274/first-pass-report.json`、`analysis_outputs/task0274/first-pass-status.json`。
 

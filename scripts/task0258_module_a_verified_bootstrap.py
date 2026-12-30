@@ -106,8 +106,15 @@ def _preimport_open_absolute_directory(path: str) -> int:
 def _preimport_physical_path(directory_fd: int) -> str:
     """Get the kernel-resolved path of a retained directory descriptor."""
     try:
-        raw = fcntl.fcntl(directory_fd, fcntl.F_GETPATH, b"\0" * 1024)
-        physical = raw.split(b"\0", 1)[0].decode("utf-8")
+        if sys.platform == "linux":
+            physical = os.readlink(f"/proc/self/fd/{directory_fd}".encode()).decode("utf-8")
+            if not os.path.samestat(os.fstat(directory_fd), os.stat(physical, follow_symlinks=False)):
+                raise ValueError("runtime sys.path directory identity changed")
+        elif sys.platform == "darwin":
+            raw = fcntl.fcntl(directory_fd, fcntl.F_GETPATH, b"\0" * 1024)
+            physical = raw.split(b"\0", 1)[0].decode("utf-8")
+        else:
+            raise ValueError("runtime sys.path directory lookup unsupported")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("runtime sys.path directory has no physical path") from exc
     if not physical.startswith("/") or os.path.normpath(physical) != physical:
@@ -289,7 +296,6 @@ def _preimport_runtime_sys_path(request: Mapping[str, object]) -> tuple[list[str
         path_text = f"{runtime_root}/{root_id}" if not relative_path else f"{runtime_root}/{root_id}/{relative_path}"
         path_fd = _preimport_open_absolute_directory(path_text)
         path_fds.append(path_fd)
-        _preimport_physical_path(path_fd)
         paths.append(_preimport_physical_path(path_fd))
     return paths, path_fds
 

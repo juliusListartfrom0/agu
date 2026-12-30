@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,22 @@ REAL_MATCH_DATA_AVAILABLE = bool(
 )
 
 
+@pytest.fixture
+def private_highlights():
+    """Keep the frozen four-player diagnostic selection outside the repository."""
+    assert MATCH_DIR is not None
+    roster = json.loads((MATCH_DIR / "highlight_test_players.json").read_text(encoding="utf-8"))
+    assert isinstance(roster, list) and len(roster) == 4
+    assert all(isinstance(player, str) and player and Path(player).name == player for player in roster)
+    assert len(set(roster)) == 4
+    clips = []
+    for player in roster:
+        matches = [MATCH_DIR / team / f"highlight_{player}.mov" for team in ("白队", "黑队")]
+        (clip,) = [path for path in matches if path.is_file()]
+        clips.append(clip)
+    return roster, clips
+
+
 def test_highlight_action_extraction(tmp_path: Path) -> None:
     """Verify that PlayerHighlightGenerator extracts structured highlight actions."""
     mock_vid = tmp_path / "part_1.mov"
@@ -44,7 +61,7 @@ def test_highlight_action_extraction(tmp_path: Path) -> None:
             end_frame=360,
             confidence=0.90,
             team_id="白队",
-            primary_player_id="Dao小帅",
+            primary_player_id="player-A",
             shot_value=2,
             outcome="made",
             status="vision_confirmed",
@@ -59,7 +76,7 @@ def test_highlight_action_extraction(tmp_path: Path) -> None:
             end_frame=660,
             confidence=0.85,
             team_id="白队",
-            primary_player_id="Dao小帅",
+            primary_player_id="player-A",
             shot_value=3,
             outcome="missed",
             status="vision_confirmed",
@@ -74,27 +91,27 @@ def test_highlight_action_extraction(tmp_path: Path) -> None:
             end_frame=960,
             confidence=0.88,
             team_id="白队",
-            primary_player_id="Dao小帅",
+            primary_player_id="player-A",
             status="vision_confirmed",
             source_video_id="video_01",
             evidence=[],
         ),
     ]
 
-    actions = generator.extract_player_highlights(fake_events, target_player_id="Dao小帅", category="offensive")
+    actions = generator.extract_player_highlights(fake_events, target_player_id="player-A", category="offensive")
     # Only fg_made_1 and ast_1 should be extracted as offensive highlights (missed is excluded)
     assert len(actions) == 2
     assert actions[0].action_label == "2PT MADE"
     assert actions[1].action_label == "ASSIST"
-    assert actions[0].player_id == "Dao小帅"
+    assert actions[0].player_id == "player-A"
 
 
 @pytest.mark.skipif(not REAL_MATCH_DATA_AVAILABLE, reason="Real match dataset is not configured")
-def test_original_highlight_video_segmentation() -> None:
+def test_original_highlight_video_segmentation(private_highlights) -> None:
     """Verify scene segmentation on real original highlight video."""
     assert MATCH_DIR is not None
-    dao_mov = MATCH_DIR / "白队/highlight_Dao小帅.mov"
-    scenes, fps = segment_highlight_video(dao_mov)
+    _, clips = private_highlights
+    scenes, fps = segment_highlight_video(clips[0])
     assert fps >= 25.0
     # Must contain at least 5 action scenes (excluding intro card)
     assert len(scenes) >= 5
@@ -104,7 +121,7 @@ def test_original_highlight_video_segmentation() -> None:
 
 
 @pytest.mark.skipif(not REAL_MATCH_DATA_AVAILABLE, reason="Real match dataset is not configured")
-def test_ground_truth_seeded_highlight_diagnostic_is_not_an_accuracy_gate() -> None:
+def test_ground_truth_seeded_highlight_diagnostic_is_not_an_accuracy_gate(private_highlights) -> None:
     """Keep highlight consistency explicitly ineligible for recognition acceptance."""
     assert MATCH_DIR is not None
     assert RAW_DIR is not None
@@ -112,7 +129,7 @@ def test_ground_truth_seeded_highlight_diagnostic_is_not_an_accuracy_gate() -> N
         match_dir=MATCH_DIR,
         raw_videos_dir=RAW_DIR,
         output_dir=Path("analysis_outputs/highlights"),
-        target_players=["Dao小帅", "卢德华", "首帅", "凯皇"],
+        target_players=private_highlights[0],
         category="offensive",
         generate_videos=False,  # Video generation verified in separate test
         min_consistency=0.85,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate AGU technical statistics and Box Score on real match data (20260128_早鸟jq3).
+"""Evaluate AGU technical statistics and Box Score on real match data.
 
 Enforces the target accuracy gate:
 1. Strict Event F1 >= 0.85
@@ -433,7 +433,7 @@ def run_real_match_evaluation(
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     default_match_dir = Path(settings.real_match_data_dir) if settings.real_match_data_dir else None
-    parser = argparse.ArgumentParser(description="Evaluate AGU Technical Statistics on real match 20260128_早鸟jq3")
+    parser = argparse.ArgumentParser(description="Evaluate AGU Technical Statistics on configured match data")
     parser.add_argument(
         "--match-dir",
         type=Path,
@@ -482,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--match-dir is required when BASKETBALL_REAL_MATCH_DATA_DIR is unset")
 
     print("=" * 70)
-    print(" AGU REAL-MATCH TECHNICAL STATISTICS ACCURACY EVALUATION (20260128)")
+    print(" AGU REAL-MATCH TECHNICAL STATISTICS ACCURACY EVALUATION")
     print("=" * 70)
     print(f" Match Directory : {args.match_dir}")
     print(f" VLM Backend     : {args.backend}")

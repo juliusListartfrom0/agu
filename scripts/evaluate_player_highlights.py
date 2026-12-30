@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate AGU Generated Player Highlights against Original Highlight Videos (20260128).
+"""Evaluate AGU Generated Player Highlights against Original Highlight Videos.
 
 Validates that:
 1. AGU technical statistics actions (field goals made, assists, blocks, steals)

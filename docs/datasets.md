@@ -3127,7 +3127,7 @@ The pinned [NUS Basketball Detection Hub release](https://huggingface.co/dataset
 organized by shot type and make/miss/background. A fixed 12-clip sample (`37,378,249` bytes)
 was downloaded, SHA/size checked against the Hub LFS metadata, and decoded as 640×360 H.264
 broadcast footage at about 30 fps. The sample was moved to
-`/Users/ppt/.Trash/agu-nus-basketball-20260807` after review.
+`$HOME/.Trash/agu-nus-basketball-20260807` after review.
 
 The source has no README, license tag, card metadata, LICENSE file, source-game provenance or
 underlying broadcast redistribution grant. Folder names expose labels, and the clips contain no

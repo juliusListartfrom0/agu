@@ -4,7 +4,7 @@ Use Codex and Astra to review a basketball game with local evidence, resumable d
 
 ## 快速安装 · Quick start
 
-On Apple Silicon the pinned PyAV wheel requires macOS 14 or later. Apple 芯片请使用 macOS 14 或更高版本。本地验证覆盖 macOS ARM64 上的 Codex CLI 和 Linux ARM64 容器中的独立 MCP。Windows 仅检查过依赖解析，尚未实机验证。
+On Apple Silicon the pinned PyAV wheel requires macOS 14 or later. Apple 芯片请使用 macOS 14 或更高版本。本地验证覆盖 macOS ARM64 上的 Codex CLI 和 Linux ARM64 容器中的独立 MCP。GitHub Actions 已在 Ubuntu、macOS 和 Windows 上验证从 ZIP 安装依赖、运行 doctor 和调用全部 28 个本地工具。Windows 上的 Codex 客户端注册和卸载尚未实机验证。
 
 Use a permanent directory for the unpacked ZIP or source checkout. Verify the ZIP against its separately provided SHA-256 first. The enclosed sbom.cdx.json lists locked dependencies across platforms. Keep the hidden `.agents` folder. Run commands at the package root. Choose **one** setup below. 安装时保留隐藏目录。源码包与 Git 仓库二选一。
 
